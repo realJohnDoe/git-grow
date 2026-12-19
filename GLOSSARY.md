@@ -1,0 +1,60 @@
+# git-grow
+
+git-grow plays back a repository's history as a growing tree of directories and files, so you can watch its structure appear, move and die over time.
+
+## Language
+
+### The tree
+
+**Node**:
+A File or a Directory in the drawn tree.
+_Avoid_: dot, vertex, item
+
+**File**:
+One file tracked by git, followed across its whole life. A File keeps its identity when it is moved, so it can have different Paths at different times.
+_Avoid_: blob, entry
+
+**Path**:
+Where a File or Directory lives at one point in history, relative to the Root.
+_Avoid_: filename, location
+
+**Directory**:
+A folder that exists exactly while at least one living File is under it. It never exists on its own, so an empty Directory cannot occur.
+_Avoid_: folder, tree (for a single directory)
+
+**Root**:
+The repository's top-level Directory. It always exists and sits at the center of the drawing.
+
+**Move**:
+A change that gives a File a new Path while it stays the same File, as detected by git's rename detection.
+_Avoid_: rename (as a separate concept), copy
+
+**Lifespan**:
+The stretch of history during which a Node exists.
+_Avoid_: lifetime, age
+
+### History
+
+**Commit**:
+One commit on the repository's main line, followed through first parents only. The tree shown at a Commit is the repository exactly as it was at that commit. Commits from merged branches are not Commits here: their changes arrive together in the merge.
+_Avoid_: step, revision, commit index
+
+**Commit Date**:
+The committer date of a Commit. It places the Commit on the Timeline.
+_Avoid_: author date, timestamp
+
+**Timeline**:
+Real time from the first Commit's Commit Date to the last one's. Playback moves through it at a chosen speed, and the tree shown is the one at the latest Commit not after the current time.
+_Avoid_: slider, history (for the axis)
+
+### Inputs
+
+**History File**:
+The Commits of one repository up to one commit, with the File changes of each, as written by the CLI and read by the app.
+_Avoid_: data file, log, JSON
+
+**Example Repo**:
+A well-known repository pinned at a specific commit, shipped with a precomputed History File.
+
+**Example Repo List**:
+The committed list of all Example Repos, naming each one's repository and the full commit it is pinned at, so its History File can be regenerated from the list alone.
