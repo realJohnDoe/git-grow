@@ -29,6 +29,10 @@ The repository's top-level Directory. It always exists and sits at the center of
 A change that gives a File a new Path while it stays the same File, as detected by git's rename detection.
 _Avoid_: rename (as a separate concept), copy
 
+**Change**:
+What one Commit does to one File: it is added, modified, deleted or moved. A Move that also edits the File's content counts as moved.
+_Avoid_: diff, edit, status
+
 **Lifespan**:
 The stretch of history during which a Node exists.
 _Avoid_: lifetime, age
