@@ -52,7 +52,7 @@ Real time from the first Commit's Commit Date to the last one's. Playback moves 
 _Avoid_: slider, history (for the axis)
 
 **Heat**:
-How much a Node or Author has changed recently. Every Change adds the same bump, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A Directory's Heat counts every Change under it. Nodes that are not hot are cold.
+How active a Node or Author has been recently. Every Change to a Node, and every Commit by an Author, adds the same bump, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A Directory's Heat counts every Change under it. Nodes that are not hot are cold.
 _Avoid_: hotness, temperature, age, activity
 
 **Author**:
