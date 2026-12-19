@@ -51,6 +51,14 @@ _Avoid_: author date, timestamp
 Real time from the first Commit's Commit Date to the last one's. Playback moves through it at a chosen speed, and the tree shown is the one at the latest Commit not after the current time.
 _Avoid_: slider, history (for the axis)
 
+**Heat**:
+How much a Node or Author has changed recently. Every Change adds the same bump, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A Directory's Heat counts every Change under it. Nodes that are not hot are cold.
+_Avoid_: hotness, temperature, age, activity
+
+**Author**:
+A person who makes Commits, identified by their email after `.mailmap` has merged their addresses.
+_Avoid_: committer, contributor, user
+
 ### Inputs
 
 **History File**:
