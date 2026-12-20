@@ -1,21 +1,22 @@
 name: pages
+# Production on main; a preview of each same-repo PR labelled `preview` under
+# pr-preview/pr-<N>/, removed when the PR closes or loses the label. Deploys go
+# to the gh-pages branch through the workshop's shared workflow
+# (realJohnDoe/joes-workshop, skills/dispatcher/SKILL.md, Configuring).
 on:
   push:
     branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, closed]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
 jobs:
-  deploy:
+  build:
+    if: >-
+      github.event.action != 'closed' && github.event.action != 'unlabeled' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview')
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -26,9 +27,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
-      - uses: actions/upload-pages-artifact@v3
+          BASE_PATH: ${{ github.event_name == 'pull_request' && format('/{0}/pr-preview/pr-{1}/', github.event.repository.name, github.event.number) || format('/{0}/', github.event.repository.name) }}
+      - run: touch dist/.nojekyll
+      - uses: actions/upload-artifact@v7
         with:
+          name: site
           path: dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          include-hidden-files: true
+  pages:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    uses: realJohnDoe/joes-workshop/.github/workflows/pages.yml@main
+    with:
+      artifact: site
+    permissions:
+      contents: write
+      pull-requests: write
