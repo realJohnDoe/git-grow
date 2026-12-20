@@ -27,6 +27,8 @@ export interface History {
   commits: HistoryCommit[]
   /** The Files that exist after the Commit at `index`. */
   filesAt(index: number): HistoryFileEntry[]
+  /** `filesAt(i)` for every Commit in order, computed in one pass. */
+  snapshots(): Generator<HistoryFileEntry[]>
 }
 
 export function loadHistory(json: unknown): History {
@@ -35,14 +37,23 @@ export function loadHistory(json: unknown): History {
   return {
     commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date) })),
     filesAt(index) {
+      let last: HistoryFileEntry[] = []
+      let i = 0
+      for (const files of this.snapshots()) {
+        last = files
+        if (i++ === index) break
+      }
+      return last
+    },
+    *snapshots() {
       const files = new Map<number, string>()
-      for (const commit of raw.commits.slice(0, index + 1)) {
+      for (const commit of raw.commits) {
         for (const ch of commit.changes) {
           if (ch.kind === 'deleted') files.delete(ch.file)
           else files.set(ch.file, ch.path)
         }
+        yield [...files].map(([id, path]) => ({ id, path }))
       }
-      return [...files].map(([id, path]) => ({ id, path }))
     },
   }
 }
