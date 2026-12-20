@@ -44,6 +44,10 @@ for (const repo of names.length ? list.filter((r) => names.includes(r.name)) : l
     else if (readFileSync(out).equals(readFileSync(target))) console.error(`${repo.name}: identical`)
     else {
       console.error(`${repo.name}: NOT byte-identical to ${target}`)
+      const [a, b] = [readFileSync(target, 'utf8').split('\n'), readFileSync(out, 'utf8').split('\n')]
+      const i = a.findIndex((l, n) => l !== b[n])
+      console.error(`first difference at line ${i + 1} (${a.length} committed lines, ${b.length} regenerated):`)
+      console.error(`committed:\n${a.slice(Math.max(0, i - 8), i + 8).join('\n')}\nregenerated:\n${b.slice(Math.max(0, i - 8), i + 8).join('\n')}`)
       failed = true
     }
   } finally {
