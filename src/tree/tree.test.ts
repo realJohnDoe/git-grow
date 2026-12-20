@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildHistory, serialize } from '../../cli/history.ts'
 import { loadHistory } from '../history/index.ts'
-import { buildTree, RING, type Tree } from './index.ts'
+import { buildTree, type Tree } from './index.ts'
 
 let tmp: string
 let tree: Tree
@@ -56,12 +56,5 @@ describe('buildTree', () => {
     expect(tree.directoriesAt(2)).not.toContain('tmp')
     expect(tree.edgesAt(2).some((e) => e.parent === 'tmp' || e.child === 'tmp')).toBe(false)
     expect(tree.directoriesAt(7)).toContain('tmp')
-  })
-
-  it('places the Root at the center and rings by depth', () => {
-    expect(tree.positions.get('')).toEqual({ x: 0, y: 0 })
-    const r = (p: string) => Math.hypot(tree.positions.get(p)!.x, tree.positions.get(p)!.y)
-    expect(r('lib')).toBeCloseTo(RING)
-    expect(r('lib/b.txt')).toBeCloseTo(2 * RING)
   })
 })

@@ -1,5 +1,6 @@
 import { Application, Graphics } from 'pixi.js'
 import { loadHistory, type History } from './history'
+import { Motion } from './layout/motion.ts'
 import { buildTree, type Tree } from './tree'
 
 const app = new Application()
@@ -15,6 +16,13 @@ app.stage.addChild(dots)
 
 let history: History | undefined
 let tree: Tree | undefined
+const motion = new Motion()
+
+function commit() {
+  if (!history) return
+  motion.go(history.filesAt(Number(slider.value)), performance.now())
+  draw()
+}
 
 function draw() {
   if (!history || !tree) return
@@ -25,8 +33,9 @@ function draw() {
   dots.clear()
   const cx = app.screen.width / 2
   const cy = app.screen.height / 2
+  const shown = motion.at(performance.now())
   const pos = (path: string) => {
-    const p = tree!.positions.get(path) ?? { x: 0, y: 0 }
+    const p = shown.get(path) ?? { x: 0, y: 0 }
     return { x: cx + p.x, y: cy + p.y }
   }
   for (const e of tree.edgesAt(index)) {
@@ -43,10 +52,12 @@ function show(json: unknown) {
   tree = buildTree(history)
   slider.max = String(Math.max(0, history.commits.length - 1))
   slider.value = slider.max
+  motion.go(history.filesAt(Number(slider.value)), -Infinity)
   draw()
 }
 
-slider.addEventListener('input', draw)
+slider.addEventListener('input', commit)
+app.ticker.add(() => motion.moving(performance.now()) && draw())
 app.renderer.on('resize', draw)
 const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
 const OWN = ''
