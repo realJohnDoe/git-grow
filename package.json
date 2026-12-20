@@ -1,0 +1,27 @@
+{
+  "name": "git-grow",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "fixture:history": "d=$(mktemp -d) && scripts/make-fixture.sh $d/repo && mkdir -p public && tsx cli/main.ts --repo $d/repo -o public/fixture.history.json && rm -rf $d",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
