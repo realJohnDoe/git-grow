@@ -1,7 +1,6 @@
 import { Application, Graphics } from 'pixi.js'
 import { loadHistory, type History } from './history'
-
-const RADIUS = 200
+import { buildTree, type Tree } from './tree'
 
 const app = new Application()
 await app.init({ resizeTo: window, background: '#101418', antialias: true })
@@ -14,9 +13,10 @@ const dots = new Graphics()
 app.stage.addChild(dots)
 
 let history: History | undefined
+let tree: Tree | undefined
 
 function draw() {
-  if (!history) return
+  if (!history || !tree) return
   const index = Number(slider.value)
   const files = history.filesAt(index)
   const commit = history.commits[index]
@@ -24,14 +24,22 @@ function draw() {
   dots.clear()
   const cx = app.screen.width / 2
   const cy = app.screen.height / 2
-  files.forEach((f, i) => {
-    const angle = (2 * Math.PI * i) / files.length
-    dots.circle(cx + RADIUS * Math.cos(angle), cy + RADIUS * Math.sin(angle), 5).fill('#7fd1ae')
-  })
+  const pos = (path: string) => {
+    const p = tree!.positions.get(path) ?? { x: 0, y: 0 }
+    return { x: cx + p.x, y: cy + p.y }
+  }
+  for (const e of tree.edgesAt(index)) {
+    const from = pos(e.parent)
+    const to = pos(e.child)
+    dots.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ width: 1, color: '#3a4652' })
+  }
+  for (const path of tree.directoriesAt(index)) dots.circle(pos(path).x, pos(path).y, 4).fill('#6b86a8')
+  for (const f of files) dots.circle(pos(f.path).x, pos(f.path).y, 5).fill('#7fd1ae')
 }
 
 function show(json: unknown) {
   history = loadHistory(json)
+  tree = buildTree(history)
   slider.max = String(Math.max(0, history.commits.length - 1))
   slider.value = slider.max
   draw()
