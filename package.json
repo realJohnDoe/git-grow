@@ -8,6 +8,7 @@
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "vitest run",
+    "measure": "tsx scripts/measure.ts",
     "examples:regen": "tsx scripts/examples.ts",
     "fixture:history": "d=$(mktemp -d) && scripts/make-fixture.sh $d/repo && mkdir -p public && tsx cli/main.ts --repo $d/repo -o public/fixture.history.json && rm -rf $d",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
@@ -20,6 +21,7 @@
     "@types/d3-hierarchy": "^3.1.7",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
+    "playwright": "1.63.0",
     "smol-toml": "^1.9.1",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
