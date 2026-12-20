@@ -10,6 +10,7 @@ document.body.appendChild(app.canvas)
 const slider = document.querySelector<HTMLInputElement>('#slider')!
 const label = document.querySelector<HTMLElement>('#label')!
 const picker = document.querySelector<HTMLInputElement>('#picker')!
+const repoMenu = document.querySelector<HTMLSelectElement>('#repo')!
 const dots = new Graphics()
 app.stage.addChild(dots)
 
@@ -39,11 +40,33 @@ function show(json: unknown) {
 
 slider.addEventListener('input', draw)
 app.renderer.on('resize', draw)
-picker.addEventListener('change', async () => {
-  const file = picker.files?.[0]
+const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
+const OWN = ''
+
+repoMenu.append(
+  ...__EXAMPLES__.map(({ name, release }) => new Option(`${name} ${release}`, name)),
+  new Option('Your own History File…', OWN),
+)
+
+async function showFile(file: File | undefined) {
   if (file) show(JSON.parse(await file.text()))
+}
+
+async function showExample(name: string) {
+  const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
+  if (res.ok) show(await res.json())
+}
+
+repoMenu.addEventListener('change', () => {
+  if (repoMenu.value === OWN) picker.click()
+  else void showExample(repoMenu.value)
+})
+picker.addEventListener('change', () => void showFile(picker.files?.[0]))
+// Dropped files are read in the browser and never uploaded.
+window.addEventListener('dragover', (e) => e.preventDefault())
+window.addEventListener('drop', (e) => {
+  e.preventDefault()
+  void showFile(e.dataTransfer?.files[0])
 })
 
-// `pnpm run fixture:history` writes this into public/ for local development.
-const res = await fetch('fixture.history.json')
-if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) show(await res.json())
+if (__EXAMPLES__[0]) await showExample(__EXAMPLES__[0].name)
