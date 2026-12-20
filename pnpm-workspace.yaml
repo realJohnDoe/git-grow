@@ -1,0 +1,8 @@
+# Refuse package versions published less than 24 h ago (stated here so
+# Dependabot's cooldown visibly matches it).
+minimumReleaseAge: 1440
+
+# Packages allowed to run install-time build scripts. Add one only after
+# reviewing what its script does.
+allowBuilds:
+  esbuild: true
