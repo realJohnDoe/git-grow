@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROTOTYPE · git-grow layouts</title>
+    <style>
+      body { margin: 0; overflow: hidden; font: 14px system-ui; color: #dde; background: #101418; }
+      .bar { position: fixed; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: #101418cc; z-index: 1; }
+      #top { top: 0; }
+      #bottom { bottom: 0; }
+      select, button { font: inherit; color: #dde; background: #1f2830; border: 1px solid #3a4652; border-radius: 6px; padding: 6px 8px; }
+      button { min-width: 44px; min-height: 40px; }
+      button.on { background: #2e4a3c; }
+      #slider { flex: 1 1 100%; }
+      #status { flex: 1 1 100%; font: 12px ui-monospace, monospace; color: #9ab; white-space: pre-wrap; }
+      #tag { position: fixed; right: 8px; bottom: 120px; font: 11px system-ui; color: #f0a050; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <div id="top" class="bar">
+      <select id="repo" aria-label="Repository"></select>
+      <select id="variant" aria-label="Layout">
+        <option value="a">(a) Free force</option>
+        <option value="b">(b) Anchored force</option>
+        <option value="c">(c) Keyframes</option>
+        <option value="d">(d) Radial tree</option>
+        <option value="e">(e) Icicle / sunburst</option>
+      </select>
+      <select id="over" aria-label="Computed over">
+        <option value="current">Current tree</option>
+        <option value="all">All-time tree</option>
+      </select>
+      <select id="shape" aria-label="Shape">
+        <option value="sunburst">Sunburst</option>
+        <option value="icicle">Icicle</option>
+      </select>
+      <button id="bake">Bake keyframes</button>
+      <div id="status"></div>
+    </div>
+    <div id="bottom" class="bar">
+      <input id="slider" type="range" min="0" max="0" value="0" aria-label="Commit" />
+      <button id="play">▶</button>
+      <button id="step">+1</button>
+      <select id="speed" aria-label="Commits per second">
+        <option value="2">2/s</option>
+        <option value="5">5/s</option>
+        <option value="10" selected>10/s</option>
+        <option value="30">30/s</option>
+        <option value="100">100/s</option>
+      </select>
+      <button id="jump">Random</button>
+      <button id="back">Back</button>
+    </div>
+    <div id="tag">PROTOTYPE (issue #5)</div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
