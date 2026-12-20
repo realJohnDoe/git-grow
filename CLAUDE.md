@@ -21,3 +21,7 @@ Before creating, labelling or ordering a ticket, or opening a PR, follow the [wo
 ## Before pushing
 
 Run `pnpm run check` (typecheck, lint, tests, build); CI runs the same on pull requests. Use pnpm, never npm or yarn. TypeScript is pinned to 6.0.x because `typescript-eslint` does not support 7.
+
+## Regenerating example History Files
+
+`pnpm run examples:regen` output depends on the git version (rename detection differs between releases), and CI byte-compares it. Regenerate only with the git of the CI `ubuntu-latest` runner (see the `git --version` line in an `example (...)` job log; 2.56.1 at the time of writing), never with a local git. If a runner image update turns the `example (...)` jobs red, regenerate the files from the runner's output.
