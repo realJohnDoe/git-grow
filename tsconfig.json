@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "cli", "prototypes", "*.ts"]
+  "include": ["src", "cli", "*.ts"]
 }
