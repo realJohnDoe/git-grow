@@ -1,4 +1,5 @@
-import { Application, Graphics } from 'pixi.js'
+import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
+import { mark, startFps, timed } from './fps.ts'
 import { loadHistory, type History } from './history'
 import { Motion } from './layout/motion.ts'
 import { buildTree, type Tree } from './tree'
@@ -20,11 +21,16 @@ const motion = new Motion()
 
 function commit() {
   if (!history) return
-  motion.go(history.filesAt(Number(slider.value)), performance.now())
+  const files = history.filesAt(Number(slider.value))
+  timed('layout', () => motion.go(files, performance.now()))
   draw()
 }
 
 function draw() {
+  timed('draw', drawNow)
+}
+
+function drawNow() {
   if (!history || !tree) return
   const index = Number(slider.value)
   const files = history.filesAt(index)
@@ -50,10 +56,13 @@ function draw() {
 function show(json: unknown) {
   history = loadHistory(json)
   tree = buildTree(history)
+  mark('parse-done')
   slider.max = String(Math.max(0, history.commits.length - 1))
   slider.value = slider.max
   motion.go(history.filesAt(Number(slider.value)), -Infinity)
   draw()
+  // Utility priority runs after the renderer, so this is when the frame is on screen.
+  app.ticker.addOnce(() => mark('first-frame'), undefined, UPDATE_PRIORITY.UTILITY)
 }
 
 slider.addEventListener('input', commit)
@@ -72,8 +81,12 @@ async function showFile(file: File | undefined) {
 }
 
 async function showExample(name: string) {
+  mark('fetch-start')
   const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
-  if (res.ok) show(await res.json())
+  if (!res.ok) return
+  const json: unknown = await res.json()
+  mark('fetch-done')
+  show(json)
 }
 
 repoMenu.addEventListener('change', () => {
@@ -88,4 +101,5 @@ window.addEventListener('drop', (e) => {
   void showFile(e.dataTransfer?.files[0])
 })
 
+startFps()
 if (__EXAMPLES__[0]) await showExample(__EXAMPLES__[0].name)
