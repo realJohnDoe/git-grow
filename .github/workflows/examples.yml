@@ -36,3 +36,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run examples:regen --check ${{ matrix.name }}
+      - if: always()
+        run: pnpm run examples:regen ${{ matrix.name }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regen-${{ matrix.name }}
+          path: examples/${{ matrix.name }}.history.json
