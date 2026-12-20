@@ -4,7 +4,9 @@
 # - `commit` (full SHA) is the pin. `release` is only a readable label, since
 #   tags can move.
 # - A pin changes only on purpose, in a PR that also regenerates that repo's
-#   History File (`pnpm run examples:regen <name>`).
+#   History File (`pnpm run examples:regen <name>`), generated with the git of
+#   the CI `ubuntu-latest` runner: rename detection differs between git
+#   versions, so a local git can produce different bytes. See CLAUDE.md.
 # - `license` is the upstream SPDX license expression. See NOTICE.md.
 # - The first entry is the one the app shows on first load.
 
