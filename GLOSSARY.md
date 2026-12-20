@@ -11,7 +11,7 @@ A File or a Directory in the drawn tree.
 _Avoid_: dot, vertex, item
 
 **File**:
-One file tracked by git, followed across its whole life. A File keeps its identity when it is moved, so it can have different Paths at different times.
+One file tracked by git, followed across its whole life. A File keeps its identity when it is moved, so it can have different Paths at different times. A file deleted and later added again at the same Path is a new File.
 _Avoid_: blob, entry
 
 **Path**:
@@ -34,7 +34,7 @@ What one Commit does to one File: it is added, modified, deleted or moved. A Mov
 _Avoid_: diff, edit, status
 
 **Lifespan**:
-The stretch of history during which a Node exists.
+The stretches of history during which a Node exists. A File has one stretch; a Directory can have several, when it empties and later gains Files again.
 _Avoid_: lifetime, age
 
 ### History
