@@ -38,6 +38,19 @@ Not asked for here (issue #10 is the flask and express run), but the same script
 
 Django (20 MB History File) was not run.
 
+## On the Pixel 7a
+
+Read by the maintainer from the PR preview with `?fps`, stepping through the Commits:
+
+| Repo | fps | Feel |
+|---|---|---|
+| structra | 60 | very smooth |
+| flask | 15 to 20 | reasonable |
+| express | 15 to 20 | reasonable |
+| django | does not load | unusable |
+
+The phone is faster than the throttled container for flask and express (4 to 5 fps there), so the container is a pessimistic stand-in, but it ranks the repos the same way. Django's 20 MB History File was not measured in the container; why it fails to load on the phone is not yet known (download, `JSON.parse`, `buildTree` memory and time are the suspects).
+
 ## Bottlenecks
 
 The layout is not one. Two costs in the data path are, and both grow with the number of Commits rather than with the number of Files:
