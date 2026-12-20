@@ -1,0 +1,37 @@
+# Example Repos: well-known repositories pinned at a commit, each shipped with a
+# precomputed History File (examples/<name>.history.json). See GLOSSARY.md.
+#
+# - `commit` (full SHA) is the pin. `release` is only a readable label, since
+#   tags can move.
+# - A pin changes only on purpose, in a PR that also regenerates that repo's
+#   History File (`pnpm run examples:regen <name>`).
+# - `license` is the upstream SPDX license expression. See NOTICE.md.
+# - The first entry is the one the app shows on first load.
+
+[[repo]]
+name = "structra"
+url = "https://github.com/realJohnDoe/structra"
+license = "MIT"
+release = "main (no releases yet)"
+commit = "4fe9f960cd454fd52f4468fcac62bd15e0937a9a"
+
+[[repo]]
+name = "flask"
+url = "https://github.com/pallets/flask"
+license = "BSD-3-Clause"
+release = "3.1.3"
+commit = "22d924701a6ae2e4cd01e9a15bbaf3946094af65"
+
+[[repo]]
+name = "express"
+url = "https://github.com/expressjs/express"
+license = "MIT"
+release = "v5.3.0"
+commit = "cf6722bf89a86905281d9160b6482e08166b5ef0"
+
+[[repo]]
+name = "django"
+url = "https://github.com/django/django"
+license = "BSD-3-Clause"
+release = "6.1.4"
+commit = "839abf0081a919cce3b73c11830df1a3482f2443"

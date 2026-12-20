@@ -1,0 +1,38 @@
+name: examples
+on: pull_request
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.names.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: names
+        run: echo "names=$(pnpm --silent run examples:regen --names)" >> "$GITHUB_OUTPUT"
+
+  # One job per Example Repo: clone at the pin with full history, regenerate
+  # the History File and byte-compare it with the committed one.
+  example:
+    needs: names
+    name: example (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.names.outputs.names) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run examples:regen --check ${{ matrix.name }}

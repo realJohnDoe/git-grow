@@ -1,0 +1,13 @@
+# Example Repo notice
+
+The History Files (`examples/<name>.history.json`) are derived from the
+third-party repositories below, each at the commit pinned in
+[`repos.toml`](repos.toml). They contain commit hashes, dates and file paths.
+Each stays under its upstream repository's license.
+
+| Example Repo | Upstream | License (SPDX) |
+| --- | --- | --- |
+| structra | [realJohnDoe/structra](https://github.com/realJohnDoe/structra) | `MIT` |
+| flask | [pallets/flask](https://github.com/pallets/flask) | `BSD-3-Clause` |
+| express | [expressjs/express](https://github.com/expressjs/express) | `MIT` |
+| django | [django/django](https://github.com/django/django) | `BSD-3-Clause` |
