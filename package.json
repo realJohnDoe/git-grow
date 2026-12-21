@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "measure": "tsx scripts/measure.ts",
+    "profile": "vite build --minify false --outDir dist-profile --logLevel warn && tsx scripts/profile.ts",
     "examples:regen": "tsx scripts/examples.ts",
     "fixture:history": "d=$(mktemp -d) && scripts/make-fixture.sh $d/repo && mkdir -p public && tsx cli/main.ts --repo $d/repo -o public/fixture.history.json && rm -rf $d",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
