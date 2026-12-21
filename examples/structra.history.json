@@ -709,6 +709,61 @@
      "kind": "deleted",
      "path": "structra/vite.config.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "235d1e2ddd0831013ff962e1ed333cb3d33c021b",
+     "date": "2026-11-07T21:56:19Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      0,
+      10,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      54
+     ]
+    },
+    {
+     "hash": "382fca3bb0e396d2fd110700d89f9f717c0b3429",
+     "date": "2026-11-07T21:58:03Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    },
+    {
+     "hash": "5fe8624567e41d07bbaa271b70dd137c270e1e54",
+     "date": "2026-11-07T21:59:15Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    }
    ]
   },
   {
@@ -726,6 +781,18 @@
      "file": 37,
      "kind": "modified",
      "path": "vite.config.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "770190074c73558d41640bf731b5f4ef127d0723",
+     "date": "2026-11-07T21:57:05Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      37,
+      64
+     ]
     }
    ]
   },
@@ -760,6 +827,45 @@
      "kind": "added",
      "path": "docs/research/tree-optimization-algorithms.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "24e1909db8c873abf99d8bf5b32e289808deee90",
+     "date": "2026-11-07T21:51:25Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63,
+      65
+     ]
+    },
+    {
+     "hash": "be7416e43c03ffaa18fa831b95f30089de4747c4",
+     "date": "2026-11-07T21:57:45Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      67
+     ]
+    },
+    {
+     "hash": "5727c993168976ceb9f325df0838a5eba91c0edc",
+     "date": "2026-11-07T22:02:05Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      66
+     ]
+    },
+    {
+     "hash": "1873adc8ba841ab59298fa75a36620b43b082301",
+     "date": "2026-11-07T22:11:23Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      68
+     ]
+    }
    ]
   },
   {
@@ -772,6 +878,17 @@
      "file": 65,
      "kind": "modified",
      "path": "CONTEXT.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "b397f0b54412f4ea4f6a455f9e5f5f5f3bbef01c",
+     "date": "2026-11-07T22:23:53Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65
+     ]
     }
    ]
   },
@@ -806,6 +923,30 @@
      "kind": "modified",
      "path": "docs/research/tree-optimization-algorithms.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "4b8c95fe311ea85cde0a4a7d232ac436fd94666b",
+     "date": "2026-11-07T22:30:13Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65,
+      69
+     ]
+    },
+    {
+     "hash": "ccc2ca15d527360fe424a7b4da8fdb0b142d650b",
+     "date": "2026-11-07T22:31:41Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63,
+      65,
+      67,
+      68
+     ]
+    }
    ]
   },
   {
@@ -823,6 +964,18 @@
      "file": 70,
      "kind": "added",
      "path": "docs/adr/0002-dendrogram-contraction-optimizer.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "58774dc6465fe4a14206c6afa0e968eb9d6b2c1a",
+     "date": "2026-11-08T14:27:08Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65,
+      70
+     ]
     }
    ]
   },
@@ -842,6 +995,27 @@
      "kind": "added",
      "path": "docs/adr/0003-parser-architecture.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "44453aeb4213e91a8aebf4d5e12c570ad325d6bb",
+     "date": "2026-11-08T17:18:33Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65,
+      71
+     ]
+    },
+    {
+     "hash": "5d5a9e003af0ca45321990e08e85c4135aed289a",
+     "date": "2026-11-08T19:09:11Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      71
+     ]
+    }
    ]
   },
   {
@@ -854,6 +1028,105 @@
      "file": 65,
      "kind": "modified",
      "path": "GLOSSARY.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "04d02dd71bf9e76405040441542af77b5b463720",
+     "date": "2026-11-08T19:21:33Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      15
+     ]
+    },
+    {
+     "hash": "0cfd19721fa6a9ed4e2e68c0ecbfda7d78fe3073",
+     "date": "2026-11-08T19:25:15Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "e39e7a80c8f2e64c2b40456c8d08763af82ab4fa",
+     "date": "2026-11-08T19:32:25Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "c923311e9e63106fa1084db79c58a623d854b247",
+     "date": "2026-11-08T20:54:11Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "24a576e41211a445ab82ce532e7a80e91b42f099",
+     "date": "2026-11-08T21:28:51Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "cdef2b6862f143dec89fe8d2767f3d176222d11a",
+     "date": "2026-11-09T06:56:37Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65
+     ]
+    },
+    {
+     "hash": "baa439fd296879b3782939880e56c17c609fc1be",
+     "date": "2026-11-09T07:04:25Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "7efbf56c231f528860d2b5ff50bbd74c14af410e",
+     "date": "2026-11-09T18:04:16Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "b998085812c4508f3c313ad6610319ef60a9b5fe",
+     "date": "2026-11-09T18:09:20Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "d1f2be5bd304150d40918424025c31744bb3985d",
+     "date": "2026-11-09T18:17:49Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "39af868493b8a9897479322f131671a0cebf03c6",
+     "date": "2026-11-09T18:19:53Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "b683bca1a8d5dadff4833aee2f98a36002b6b4d2",
+     "date": "2026-11-09T18:53:01Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "0e0364d5280ec7ae92a1725601b31d8a54ecda93",
+     "date": "2026-11-09T18:59:51Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      15
+     ]
     }
    ]
   },
@@ -873,6 +1146,18 @@
      "kind": "added",
      "path": "examples/repos.toml"
     }
+   ],
+   "merged": [
+    {
+     "hash": "a7bc8c06eed8338672294e49951f50ca6964462a",
+     "date": "2026-11-09T19:20:48Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65,
+      72
+     ]
+    }
    ]
   },
   {
@@ -886,6 +1171,26 @@
      "kind": "modified",
      "path": "CLAUDE.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "2c56aabc855bc51b4f43f1a595100e8b5aaf472b",
+     "date": "2026-11-09T19:42:28Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    },
+    {
+     "hash": "0e8f46a17ba985a302c15b1d6333eb0cb9b51908",
+     "date": "2026-11-09T19:45:46Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    }
    ]
   },
   {
@@ -898,6 +1203,26 @@
      "file": 70,
      "kind": "modified",
      "path": "docs/adr/0002-dendrogram-contraction-optimizer.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "a40a4411f8fea287837f3fac850a5f5c094767d3",
+     "date": "2026-11-09T19:57:44Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      70
+     ]
+    },
+    {
+     "hash": "cd21cdd02f964258ce982b6a949b5f553cb0d6ff",
+     "date": "2026-11-09T20:01:33Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      70
+     ]
     }
    ]
   },
@@ -952,6 +1277,33 @@
      "kind": "deleted",
      "path": "python/uv.lock"
     }
+   ],
+   "merged": [
+    {
+     "hash": "c1ee167088e3718307bac121dbf6876aaa75e585",
+     "date": "2026-11-09T20:58:14Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      44,
+      45,
+      46,
+      47,
+      49,
+      50,
+      52,
+      53
+     ]
+    },
+    {
+     "hash": "7f05e057aafdf0a050d82560074ac841a354d90f",
+     "date": "2026-11-09T20:58:52Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      71
+     ]
+    }
    ]
   },
   {
@@ -964,6 +1316,45 @@
      "file": 70,
      "kind": "modified",
      "path": "docs/adr/0002-dendrogram-contraction-optimizer.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "9b420aeb0bbd1b15e6b8048bc30513b18ae6c2c0",
+     "date": "2026-11-09T19:50:01Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "4369a973cdbfbfe34b9e96e5c9de745fbcf9cce0",
+     "date": "2026-11-09T20:01:56Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "3c3afe0b05b540308b2eadfa2db1e9d6ee1f6e89",
+     "date": "2026-11-09T20:43:14Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "1ef532fe37ce59dff42cb7fe4fd3a0c2ec15a81d",
+     "date": "2026-11-09T20:45:23Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": []
+    },
+    {
+     "hash": "cf341dc68bdab37fb719ad4a924b9c40b9cb1dcb",
+     "date": "2026-11-09T21:04:37Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      70
+     ]
     }
    ]
   },
@@ -982,6 +1373,18 @@
      "file": 70,
      "kind": "modified",
      "path": "docs/adr/0002-dendrogram-contraction-optimizer.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "9418bf804ce0dc6886802a9815e025e65971277b",
+     "date": "2026-11-09T22:12:48Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      65,
+      70
+     ]
     }
    ]
   },
@@ -1010,6 +1413,20 @@
      "file": 72,
      "kind": "modified",
      "path": "examples/repos.toml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "dbf90dd83be63975217d11280a332794f030cb1c",
+     "date": "2026-11-10T05:38:49Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      2,
+      72,
+      73,
+      74
+     ]
     }
    ]
   },
@@ -1144,6 +1561,41 @@
      "kind": "added",
      "path": "vitest.config.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "5eeff988fc6e6fdb5cedf98e38d24bae029a6ce4",
+     "date": "2026-11-10T05:47:58Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      5,
+      6,
+      36,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96
+     ]
+    }
    ]
   },
   {
@@ -1157,6 +1609,17 @@
      "kind": "modified",
      "path": "CLAUDE.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "46bb2c752bc922d3c63969e86c7fea0e0da2d97a",
+     "date": "2026-11-10T05:48:45Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    }
    ]
   },
   {
@@ -1169,6 +1632,17 @@
      "file": 97,
      "kind": "added",
      "path": ".github/workflows/test.yml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "c86623d6de58b5112271a5b81039a4bb15e08999",
+     "date": "2026-11-10T05:57:04Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      97
+     ]
     }
    ]
   },
@@ -1393,6 +1867,73 @@
      "kind": "added",
      "path": "scripts/examples-regen.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "5906ed41fb46d053191052fd66c94ad355da2de7",
+     "date": "2026-11-10T06:00:31Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      5,
+      6,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      137,
+      138
+     ]
+    },
+    {
+     "hash": "6c63d016a70e8075b4116881b64ad7cda65ea76b",
+     "date": "2026-11-10T06:05:50Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      98,
+      99,
+      100,
+      103,
+      117,
+      118,
+      131,
+      132
+     ]
+    }
    ]
   },
   {
@@ -1446,6 +1987,25 @@
      "kind": "added",
      "path": "examples/requests.snapshot.json"
     }
+   ],
+   "merged": [
+    {
+     "hash": "9797f4a69e07ce9a7e795acf629b4b5e6a12d4ed",
+     "date": "2026-11-10T06:10:29Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147
+     ]
+    }
    ]
   },
   {
@@ -1478,6 +2038,21 @@
      "file": 62,
      "kind": "modified",
      "path": "src/components/repo-explorer/types.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "30c550466e369fc775e6d6d4e21373c8bbba25ff",
+     "date": "2026-11-10T06:17:41Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      55,
+      59,
+      62,
+      148,
+      149
+     ]
     }
    ]
   },
@@ -1656,6 +2231,66 @@
      "file": 36,
      "kind": "modified",
      "path": "tsconfig.node.json"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "e52def5ef8eaa497f7cab01bbaab0a4e64128bdb",
+     "date": "2026-11-10T06:18:43Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      1,
+      5,
+      6,
+      8,
+      10,
+      11,
+      12,
+      13,
+      15,
+      35,
+      36,
+      43,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      64,
+      97,
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      157,
+      158,
+      159
+     ]
+    },
+    {
+     "hash": "12f48b46296e36832684b9bb2e052b6e890b2db6",
+     "date": "2026-11-10T06:28:47Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      152
+     ]
     }
    ]
   },
@@ -1945,6 +2580,120 @@
      "kind": "modified",
      "path": "scripts/examples-regen.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "1bd07438e9c8adcfd8451439137f5298d46c85ba",
+     "date": "2026-11-10T06:27:01Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      78,
+      138,
+      160,
+      161,
+      162,
+      163,
+      164,
+      165,
+      166,
+      167,
+      168,
+      169,
+      170,
+      171,
+      172,
+      173,
+      174,
+      175,
+      176,
+      177,
+      178,
+      181,
+      182,
+      183,
+      184,
+      185,
+      186,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197,
+      198,
+      199,
+      200,
+      201,
+      202,
+      203,
+      204,
+      205,
+      206,
+      207,
+      208,
+      209,
+      210,
+      211,
+      212
+     ]
+    },
+    {
+     "hash": "8d73546754a1bd543472e6c24e2439a3544ad27b",
+     "date": "2026-11-10T06:28:37Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      201,
+      202,
+      205,
+      206,
+      207
+     ]
+    },
+    {
+     "hash": "36c572f370b7d54dac451c35a288eea1bcaeb41d",
+     "date": "2026-11-10T06:30:20Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      205
+     ]
+    },
+    {
+     "hash": "89eee52f9f5fb0f9b536039030984d9f7a4a4385",
+     "date": "2026-11-10T11:04:25Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      171,
+      179,
+      180,
+      186,
+      201,
+      202,
+      204,
+      205,
+      206,
+      207,
+      209,
+      211
+     ]
+    },
+    {
+     "hash": "f7e880c84736b9578b4b191e0f86c7bfd957c4d0",
+     "date": "2026-11-10T16:49:12Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      152
+     ]
+    }
    ]
   },
   {
@@ -2083,6 +2832,58 @@
      "kind": "modified",
      "path": "scripts/examples-regen.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "f2be6e5d99d6238c47f0bd81a883e958c9846b8f",
+     "date": "2026-11-10T06:27:49Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      103,
+      127,
+      133,
+      134,
+      136,
+      138,
+      213,
+      214,
+      215,
+      216,
+      217,
+      218,
+      219,
+      220,
+      223,
+      224,
+      225,
+      226,
+      227,
+      228,
+      229,
+      230
+     ]
+    },
+    {
+     "hash": "2d5a56b49d785f849a04b0a77e3abbf367d15e39",
+     "date": "2026-11-10T06:30:12Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      221,
+      222,
+      230
+     ]
+    },
+    {
+     "hash": "d8a211f4a0302b3ec59509ceef21e05cab47bf60",
+     "date": "2026-11-10T16:43:20Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      97
+     ]
+    }
    ]
   },
   {
@@ -2191,6 +2992,59 @@
      "kind": "modified",
      "path": "scripts/examples-regen.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "d3dd6a71744ad29e98ac0f903f1800e533e21f44",
+     "date": "2026-11-10T06:22:21Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      103,
+      127,
+      133,
+      138,
+      231,
+      232,
+      233,
+      234,
+      235,
+      236,
+      237,
+      238,
+      239,
+      240,
+      241,
+      242,
+      243
+     ]
+    },
+    {
+     "hash": "30547e717bbe6278b86e595a9c2dd41077f644b2",
+     "date": "2026-11-10T06:24:07Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      133,
+      138,
+      243
+     ]
+    },
+    {
+     "hash": "bfdcf375cac7f465d657c71030f7227cb4bcff5f",
+     "date": "2026-11-10T16:44:16Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      71,
+      103,
+      127,
+      136,
+      239,
+      240,
+      243
+     ]
+    }
    ]
   },
   {
@@ -2249,6 +3103,40 @@
      "kind": "modified",
      "path": "src/styles.css"
     }
+   ],
+   "merged": [
+    {
+     "hash": "2be5ec223142c15614f682b0a62fcfbdbeecb664",
+     "date": "2026-11-10T16:57:00Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      43,
+      152,
+      154,
+      155,
+      156,
+      244,
+      245,
+      246,
+      247
+     ]
+    },
+    {
+     "hash": "11dd103f816dc4b47b38f9f32bf283d0af1d150c",
+     "date": "2026-11-10T17:00:13Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      43,
+      154,
+      156,
+      246,
+      247
+     ]
+    }
    ]
   },
   {
@@ -2301,6 +3189,43 @@
      "file": 138,
      "kind": "modified",
      "path": "scripts/examples-regen.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "eb5145ae4c16ccd1f09a111d36a8c6e278977418",
+     "date": "2026-11-10T16:53:12Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      64,
+      97,
+      138,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253
+     ]
+    },
+    {
+     "hash": "3ec5a4268f684c13b600bdd8c59b98bb078d9241",
+     "date": "2026-11-10T17:02:42Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      248
+     ]
+    },
+    {
+     "hash": "f877834dfe283c415e43ba8cff7785650f994243",
+     "date": "2026-11-10T17:05:39Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      248
+     ]
     }
    ]
   },
@@ -2360,6 +3285,40 @@
      "kind": "modified",
      "path": "src/styles.css"
     }
+   ],
+   "merged": [
+    {
+     "hash": "1848527aeba24d4372855e954a64841c1a06b5c9",
+     "date": "2026-11-10T17:18:23Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      43,
+      154,
+      156,
+      247,
+      254,
+      255,
+      256,
+      257,
+      258
+     ]
+    },
+    {
+     "hash": "a4d545bdf4eb639e5056061873aad265da7c1488",
+     "date": "2026-11-10T17:20:46Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      154,
+      254,
+      255,
+      256,
+      257,
+      258
+     ]
+    }
    ]
   },
   {
@@ -2417,6 +3376,36 @@
      "file": 43,
      "kind": "modified",
      "path": "src/styles.css"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "02f1ca6563a20b86149f3e679aa45644a694eda3",
+     "date": "2026-11-10T17:18:14Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      43,
+      150,
+      151,
+      152,
+      155,
+      158,
+      259,
+      260,
+      261
+     ]
+    },
+    {
+     "hash": "d079b8f7006f4a8453a88c7431e1b89cda239fff",
+     "date": "2026-11-10T17:20:13Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      259
+     ]
     }
    ]
   },
@@ -2486,6 +3475,39 @@
      "kind": "modified",
      "path": "tsconfig.node.json"
     }
+   ],
+   "merged": [
+    {
+     "hash": "8b462b57064e69ff069a955ca4f7ebfe84c40b98",
+     "date": "2026-11-10T18:30:21Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      2,
+      6,
+      36,
+      262,
+      263,
+      264,
+      265,
+      266,
+      267,
+      268,
+      269,
+      270
+     ]
+    },
+    {
+     "hash": "c457e22d0717695a65c6f0757097ebe3b37ba3fb",
+     "date": "2026-11-10T18:32:20Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      2,
+      262,
+      270
+     ]
+    }
    ]
   },
   {
@@ -2528,6 +3550,23 @@
      "file": 205,
      "kind": "modified",
      "path": "parsers/typescript/src/resolve.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "a31aae4d6bfaa0e505878fc63922ff17b6708784",
+     "date": "2026-11-10T21:53:05Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      166,
+      167,
+      168,
+      184,
+      205,
+      271,
+      272
+     ]
     }
    ]
   },
@@ -2586,6 +3625,26 @@
      "file": 43,
      "kind": "modified",
      "path": "src/styles.css"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "b81ba78242f8b198edb8f222fd1987b337ef241e",
+     "date": "2026-11-11T19:54:29Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      2,
+      4,
+      7,
+      10,
+      43,
+      273,
+      274,
+      275,
+      276,
+      277
+     ]
     }
    ]
   },
@@ -2690,6 +3749,35 @@
      "kind": "modified",
      "path": "scripts/readme-diagram.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "03a745db10d748ee3502d780a57e8d96a38ed439",
+     "date": "2026-11-11T20:20:27Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      2,
+      5,
+      6,
+      63,
+      64,
+      138,
+      153,
+      171,
+      199,
+      248,
+      250,
+      251,
+      262,
+      268,
+      270,
+      278,
+      279,
+      280,
+      281
+     ]
+    }
    ]
   },
   {
@@ -2707,6 +3795,18 @@
      "file": 248,
      "kind": "modified",
      "path": ".github/workflows/e2e.yml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "f7a1b78651c88f8bf71d267b94694c904b0084e5",
+     "date": "2026-11-12T07:32:00Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      64,
+      248
+     ]
     }
    ]
   },
@@ -2738,6 +3838,17 @@
      "file": 278,
      "kind": "modified",
      "path": ".github/dependabot.yml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "69cf35b8230e3118c823baeffb1bd4a6a3bf30ca",
+     "date": "2026-11-12T11:28:27Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      278
+     ]
     }
    ]
   },
@@ -2772,6 +3883,21 @@
      "kind": "modified",
      "path": "pnpm-lock.yaml"
     }
+   ],
+   "merged": [
+    {
+     "hash": "0b57e49fbd365bb9507ffe99445b72f4e46cd518",
+     "date": "2026-11-12T11:36:59Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      71,
+      171,
+      200,
+      278,
+      280
+     ]
+    }
    ]
   },
   {
@@ -2795,6 +3921,19 @@
      "kind": "modified",
      "path": "pnpm-lock.yaml"
     }
+   ],
+   "merged": [
+    {
+     "hash": "8a4f7f0b857412bf2dc2c7994f8e6f4ace211a66",
+     "date": "2026-11-12T12:53:14Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      6,
+      200,
+      280
+     ]
+    }
    ]
   },
   {
@@ -2808,6 +3947,17 @@
      "kind": "modified",
      "path": "CLAUDE.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "0648d5d02b5473f41f15ef8422d5b059182863ff",
+     "date": "2026-11-13T20:12:32Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    }
    ]
   },
   {
@@ -2820,6 +3970,35 @@
      "file": 63,
      "kind": "modified",
      "path": "CLAUDE.md"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "18f57b808e41cb060d1cb597bd14408e3aead56a",
+     "date": "2026-11-14T07:42:53Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    },
+    {
+     "hash": "32c27f8c8f2882d8d5b1303dab2892148899c03a",
+     "date": "2026-11-14T08:10:23Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    },
+    {
+     "hash": "9a619a5c5faf156616c1e512d9abb0a429d9f3a0",
+     "date": "2026-11-14T08:59:07Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
     }
    ]
   },
@@ -2839,6 +4018,18 @@
      "kind": "modified",
      "path": "CLAUDE.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "a5729b7597a6b792f9f0a26ca4b6d7a46c4eb274",
+     "date": "2026-11-14T10:06:41Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63,
+      279
+     ]
+    }
    ]
   },
   {
@@ -2857,6 +4048,27 @@
      "kind": "modified",
      "path": "CLAUDE.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "b2ab1a48b6176bde04f05619b3c0f67f32b2426b",
+     "date": "2026-11-14T11:06:23Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63,
+      279
+     ]
+    },
+    {
+     "hash": "9de07e445bec5672cf9f8d8b7d9279cb2af650ef",
+     "date": "2026-11-14T11:10:10Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63
+     ]
+    }
    ]
   },
   {
@@ -2874,6 +4086,18 @@
      "file": 250,
      "kind": "modified",
      "path": "scripts/ci-matrix.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "eb83a14337eb6cacef3adf6a7618487bd6de418a",
+     "date": "2026-11-14T00:35:25Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      250,
+      281
+     ]
     }
    ]
   },
@@ -2898,6 +4122,19 @@
      "kind": "modified",
      "path": "parsers/typescript/.nvmrc"
     }
+   ],
+   "merged": [
+    {
+     "hash": "9eeb895eb8f26b143b2f1b0b63443e3aea62512a",
+     "date": "2026-11-14T00:34:42Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      64,
+      170,
+      248
+     ]
+    }
    ]
   },
   {
@@ -2910,6 +4147,17 @@
      "file": 278,
      "kind": "modified",
      "path": ".github/dependabot.yml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "029a6a2e4f1ff412e411c72c60675723a64049d9",
+     "date": "2026-11-14T00:34:27Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      278
+     ]
     }
    ]
   },
@@ -2929,6 +4177,18 @@
      "kind": "modified",
      "path": "pnpm-lock.yaml"
     }
+   ],
+   "merged": [
+    {
+     "hash": "d2fb8d16cf4b7790d7f70924ba42975f28341a8e",
+     "date": "2026-11-14T12:35:19Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      6,
+      280
+     ]
+    }
    ]
   },
   {
@@ -2947,6 +4207,18 @@
      "kind": "modified",
      "path": "parsers/python/uv.lock"
     }
+   ],
+   "merged": [
+    {
+     "hash": "01c0d88d2cd6830d03cc443238fe2e310e53f7ff",
+     "date": "2026-11-14T12:34:14Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      127,
+      136
+     ]
+    }
    ]
   },
   {
@@ -2964,6 +4236,18 @@
      "file": 281,
      "kind": "modified",
      "path": "pnpm-workspace.yaml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "2fd7a305cbdee4d6530e30f6211f4e4604f19523",
+     "date": "2026-11-15T11:41:21Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      280,
+      281
+     ]
     }
    ]
   },
@@ -2988,6 +4272,19 @@
      "kind": "modified",
      "path": "vite.config.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "d90bc912cfd55e955c30bae5b6625c8b8eef27a4",
+     "date": "2026-11-16T16:28:35Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      37,
+      64,
+      282
+     ]
+    }
    ]
   },
   {
@@ -3000,6 +4297,17 @@
      "file": 273,
      "kind": "modified",
      "path": "docs/images/banner.jpg"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "13b70ae9b7a2d2100dec0d62a6326c1268a9ff0d",
+     "date": "2026-11-16T21:46:51Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      273
+     ]
     }
    ]
   },
@@ -3024,6 +4332,19 @@
      "kind": "modified",
      "path": "pnpm-lock.yaml"
     }
+   ],
+   "merged": [
+    {
+     "hash": "5f325a06921bcb6e24a1fd9aeb0a69d64604c0e8",
+     "date": "2026-11-19T09:37:48Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      6,
+      200,
+      280
+     ]
+    }
    ]
   },
   {
@@ -3036,6 +4357,17 @@
      "file": 136,
      "kind": "modified",
      "path": "parsers/python/uv.lock"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "2851ab6581c262982aefcf7b9cabb12d24bde804",
+     "date": "2026-11-19T09:35:33Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      136
+     ]
     }
    ]
   },
@@ -3055,6 +4387,18 @@
      "kind": "modified",
      "path": "src/App.tsx"
     }
+   ],
+   "merged": [
+    {
+     "hash": "8b64406a74e0b5b5eb6843597c5767794fb0e9b6",
+     "date": "2026-11-19T12:45:17Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      259
+     ]
+    }
    ]
   },
   {
@@ -3072,6 +4416,18 @@
      "file": 281,
      "kind": "modified",
      "path": "pnpm-workspace.yaml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "6f246d281e03b5d2ed639b450281091bc5366662",
+     "date": "2026-11-19T12:44:17Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      280,
+      281
+     ]
     }
    ]
   },
@@ -3095,6 +4451,19 @@
      "file": 136,
      "kind": "modified",
      "path": "parsers/python/uv.lock"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "04d341c6eb97f3afa5ee186c40d51aaeac9a465f",
+     "date": "2026-11-19T13:16:09Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      127,
+      136,
+      248
+     ]
     }
    ]
   },
@@ -3133,6 +4502,22 @@
      "file": 283,
      "kind": "added",
      "path": "src/core/validateGraphFile.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "bac18be6162042dd3aa5a2373182c4ae770bb578",
+     "date": "2026-11-19T12:45:05Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      10,
+      81,
+      85,
+      86,
+      261,
+      283
+     ]
     }
    ]
   },
@@ -3270,6 +4655,19 @@
      "kind": "modified",
      "path": "src/core/graphFile.test.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "ee13778d1ea8e2dcc7014e4ae17a12d11c0dda83",
+     "date": "2026-11-19T13:50:57Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      71,
+      85,
+      130
+     ]
+    }
    ]
   },
   {
@@ -3282,6 +4680,17 @@
      "file": 152,
      "kind": "modified",
      "path": "e2e/icicle.spec.ts"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "227cb213cd260743b68603e1638e56d067e9d21a",
+     "date": "2026-11-19T16:53:32Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      152
+     ]
     }
    ]
   },
@@ -3301,6 +4710,18 @@
      "kind": "modified",
      "path": "playwright.config.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "96fe4c5a588035d6061598dd9cc753c19c54aba2",
+     "date": "2026-11-19T16:52:50Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63,
+      153
+     ]
+    }
    ]
   },
   {
@@ -3313,6 +4734,17 @@
      "file": 282,
      "kind": "modified",
      "path": ".github/workflows/preview.yml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "ea9efa04735a2e9d2b505e09a62a36c82ba823e2",
+     "date": "2026-11-19T16:51:41Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      282
+     ]
     }
    ]
   },
@@ -3331,6 +4763,18 @@
      "file": 6,
      "kind": "modified",
      "path": "package.json"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "f15bbb3ce23e2e7eb5779fb64bdc367a53fea84a",
+     "date": "2026-11-19T18:33:22Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      6,
+      63
+     ]
     }
    ]
   },
@@ -3360,6 +4804,20 @@
      "kind": "modified",
      "path": "src/core/sweep.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "de5c36fefc51f4d910a1cf6ff32d1a3a0eeca2d7",
+     "date": "2026-11-19T17:03:04Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      92,
+      93,
+      156,
+      247
+     ]
+    }
    ]
   },
   {
@@ -3383,6 +4841,19 @@
      "kind": "modified",
      "path": "pnpm-workspace.yaml"
     }
+   ],
+   "merged": [
+    {
+     "hash": "e81b862b9fef07d968c0e44a54657e52907c0cf8",
+     "date": "2026-11-21T08:49:28Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      6,
+      280,
+      281
+     ]
+    }
    ]
   },
   {
@@ -3400,6 +4871,18 @@
      "file": 280,
      "kind": "modified",
      "path": "pnpm-lock.yaml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "fa3796922014de29de6189bb96e03b601dd424e8",
+     "date": "2026-11-21T09:59:16Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      6,
+      280
+     ]
     }
    ]
   },
@@ -3423,6 +4906,19 @@
      "file": 136,
      "kind": "modified",
      "path": "parsers/python/uv.lock"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "5d1613428a75367134b9025b835ead6adddf4d5d",
+     "date": "2026-11-21T09:59:13Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      102,
+      127,
+      136
+     ]
     }
    ]
   },
@@ -3457,6 +4953,21 @@
      "kind": "modified",
      "path": "vite.config.ts"
     }
+   ],
+   "merged": [
+    {
+     "hash": "ce16c523f9dba13fec53dae8e943fe95e6e3d42a",
+     "date": "2026-11-21T22:06:10Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      37,
+      64,
+      248,
+      282,
+      286
+     ]
+    }
    ]
   },
   {
@@ -3480,6 +4991,19 @@
      "kind": "modified",
      "path": "CLAUDE.md"
     }
+   ],
+   "merged": [
+    {
+     "hash": "da07af2cb667dfa6e93a71b16dd4be311c3d0cd1",
+     "date": "2026-11-22T17:19:34Z",
+     "email": "noreply@anthropic.com",
+     "name": "Claude",
+     "files": [
+      63,
+      279,
+      286
+     ]
+    }
    ]
   },
   {
@@ -3497,6 +5021,18 @@
      "file": 136,
      "kind": "modified",
      "path": "parsers/python/uv.lock"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "43dc77a925619008a93b48cbf0b48d82e64b20ff",
+     "date": "2026-12-17T09:34:28Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      127,
+      136
+     ]
     }
    ]
   },
@@ -3520,6 +5056,19 @@
      "file": 280,
      "kind": "modified",
      "path": "pnpm-lock.yaml"
+    }
+   ],
+   "merged": [
+    {
+     "hash": "95ad550373f95f1492aab3242e388053a5c2d744",
+     "date": "2026-12-03T09:37:39Z",
+     "email": "49699333+dependabot[bot]@users.noreply.github.com",
+     "name": "dependabot[bot]",
+     "files": [
+      6,
+      200,
+      280
+     ]
     }
    ]
   }
