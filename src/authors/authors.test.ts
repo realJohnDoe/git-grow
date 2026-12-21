@@ -16,11 +16,8 @@ const history = loadHistory({
   commits: [commit(0, 'a@x.org', 'right/a.ts'), commit(1, 'b@x.org', 'left/b.ts'), commit(2, 'a@x.org', 'right/c.ts')],
 })
 const heat = buildHeat(history)
-const shown = new Map([
-  ['right/a.ts', { x: 80, y: 0 }],
-  ['right/c.ts', { x: 80, y: 10 }],
-  ['left/b.ts', { x: -80, y: 0 }],
-])
+const ids = new Map([['right/a.ts', 0], ['right/c.ts', 1], ['left/b.ts', 2]])
+const shown = new Float32Array([80, 0, 80, 10, -80, 0])
 
 describe('authorColor', () => {
   it('is the same for the same email and differs between emails', () => {
@@ -37,7 +34,7 @@ describe('lastCommits', () => {
 })
 
 describe('placeAuthors', () => {
-  const marks = (time: number, index = 2) => placeAuthors(history, heat, lastCommits(history, index), shown, time)
+  const marks = (time: number, index = 2) => placeAuthors(history, heat, lastCommits(history, index), ids, shown, time)
 
   it('puts each Author outside the tree, on the side of the Files they changed', () => {
     const [a, b] = ['a@x.org', 'b@x.org'].map((e) => marks(t0 + 2 * DAY).find((m) => m.email === e)!)
@@ -53,8 +50,8 @@ describe('placeAuthors', () => {
   })
 
   it('keeps Authors facing the same way apart', () => {
-    const same = new Map([['right/a.ts', { x: 80, y: 0 }], ['right/c.ts', { x: 80, y: 0 }], ['left/b.ts', { x: 80, y: 0 }]])
-    const [p, q] = placeAuthors(history, heat, lastCommits(history, 2), same, t0 + 2 * DAY)
+    const same = new Float32Array([80, 0, 80, 0, 80, 0])
+    const [p, q] = placeAuthors(history, heat, lastCommits(history, 2), ids, same, t0 + 2 * DAY)
     expect(Math.hypot(p!.x - q!.x, p!.y - q!.y)).toBeGreaterThan(10)
   })
 })

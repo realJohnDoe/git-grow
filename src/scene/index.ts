@@ -1,7 +1,7 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type Renderer } from 'pixi.js'
 import type { AuthorMark } from '../authors'
 import { easeOutBack, progress, type Beam, type Effect } from '../effects'
-import type { Position } from '../layout'
+import type { Layout } from '../layout'
 import type { Edge } from '../tree'
 
 /** The radius of the circle texture, large enough to stay sharp at the deepest zoom. */
@@ -36,7 +36,8 @@ export class Scene {
   /** The particle of each Node, by id. */
   nodes: Particle[] = []
   private ends: [number, number][] = []
-  private ids = new Map<string, number>()
+  /** The id of each Node by Path. */
+  ids = new Map<string, number>()
   private directories = 0
   /** The Heat colour of each Node, by id. */
   private colors: ArrayLike<number> = []
@@ -63,11 +64,11 @@ export class Scene {
     this.root.addChild(this.edges, this.circles, this.overlay, this.authors)
   }
 
-  /** Makes the particles for a Commit's Directories, Files and edges. */
-  rebuild(directories: string[], files: string[], edges: Edge[]) {
-    this.paths = [...directories, ...files]
+  /** Makes the particles for a Commit's Nodes, indexed as its layout is, and its edges. */
+  rebuild(layout: Layout, edges: Edge[]) {
+    this.paths = layout.paths
     const id = (this.ids = new Map(this.paths.map((p, i) => [p, i])))
-    this.directories = directories.length
+    this.directories = layout.directories
     this.touched = []
     this.nodes = this.paths.map((_, i) => {
       const { radius, color } = this.look(i)
@@ -91,12 +92,11 @@ export class Scene {
     for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = colors[i] ?? 0
   }
 
-  /** Moves every Node to its Position, offset by `(cx, cy)`, and stretches the edges between them. */
-  place(shown: Map<string, Position>, cx: number, cy: number, effects: Effect[] = [], now = 0) {
+  /** Moves Node `i` to `(xy[2i], xy[2i + 1])`, offset by `(cx, cy)`, and stretches the edges between them. */
+  place(xy: Float32Array, cx: number, cy: number, effects: Effect[] = [], now = 0) {
     for (let i = 0; i < this.nodes.length; i++) {
-      const p = shown.get(this.paths[i]!)
-      this.nodes[i]!.x = cx + (p?.x ?? 0)
-      this.nodes[i]!.y = cy + (p?.y ?? 0)
+      this.nodes[i]!.x = cx + xy[2 * i]!
+      this.nodes[i]!.y = cy + xy[2 * i + 1]!
     }
     const lines = this.edges.particleChildren
     for (let i = 0; i < lines.length; i++) {

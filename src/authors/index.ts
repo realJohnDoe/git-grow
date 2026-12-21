@@ -49,9 +49,9 @@ export function lastCommits(history: History, index: number): Map<string, number
  * direction of the Files of their latest Commit that are shown now. Authors close in direction
  * are pushed apart along the rim so none sits on another.
  */
-export function placeAuthors(history: History, heat: Heat, last: Map<string, number>, shown: Map<string, Position>, time: number): AuthorMark[] {
+export function placeAuthors(history: History, heat: Heat, last: Map<string, number>, ids: Map<string, number>, xy: Float32Array, time: number): AuthorMark[] {
   let reach = 0
-  for (const p of shown.values()) reach = Math.max(reach, Math.hypot(p.x, p.y))
+  for (let i = 0; i < xy.length; i += 2) reach = Math.max(reach, Math.hypot(xy[i]!, xy[i + 1]!))
   const radius = reach + RING
   const marks: (AuthorMark & { angle: number })[] = []
   for (const [email, index] of last) {
@@ -60,11 +60,13 @@ export function placeAuthors(history: History, heat: Heat, last: Map<string, num
     let x = 0
     let y = 0
     for (const change of history.changesAt(index)) {
-      const p = shown.get(change.path)
-      const r = p && Math.hypot(p.x, p.y)
-      if (p && r) {
-        x += p.x / r
-        y += p.y / r
+      const i = ids.get(change.path)
+      if (i === undefined) continue
+      const [px, py] = [xy[2 * i]!, xy[2 * i + 1]!]
+      const r = Math.hypot(px, py)
+      if (r) {
+        x += px / r
+        y += py / r
       }
     }
     const angle = x || y ? Math.atan2(y, x) : ((hash(email) % 3600) / 3600) * 2 * Math.PI

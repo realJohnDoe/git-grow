@@ -5,6 +5,7 @@ import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildHeat, heatColor, type Heat } from './heat'
 import { loadHistory, type History } from './history'
+import type { Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline } from './timeline'
@@ -33,8 +34,8 @@ const gestures = new Gestures()
 const effects = new Effects()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
-/** The Commit the scene's particles are built for. */
-let built: number | undefined
+/** The layout the scene's particles are built for. */
+let built: Layout | undefined
 /** The time the scene's colours are for. */
 let tinted: number | undefined
 /** Each Author's latest Commit up to the Commit shown. */
@@ -47,6 +48,12 @@ let info: { key: string; text: string } | undefined
 let dirty = false
 mount(Controls, { target: document.querySelector('#ui')! })
 
+/** Where each Node is shown at `now`, by Path. */
+function positions(now: number) {
+  const xy = motion.at(now)
+  return new Map(motion.layout.paths.map((p, i) => [p, { x: xy[2 * i]!, y: xy[2 * i + 1]! }]))
+}
+
 /**
  * Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes.
  * A tween that starts at `now = -Infinity` has already ended, so the new layout shows at once.
@@ -58,7 +65,7 @@ function seek(time: number, now = performance.now()) {
   const index = timeline.commitAt(view.time)
   if (index === view.index) return
   // Only a step forward plays the landed Commit's effects; a jump back or a first show plays none.
-  const before = now > -Infinity && index > view.index && view.index >= 0 ? motion.at(now) : undefined
+  const before = now > -Infinity && index > view.index && view.index >= 0 ? positions(now) : undefined
   const previous = view.index
   view.index = index
   view.files = history.filesAt(index).length
@@ -86,16 +93,15 @@ function draw() {
 
 function drawNow() {
   if (!history || !tree || !heat) return
-  const index = view.index
-  const files = history.filesAt(index)
-  if (built !== index) {
-    scene.rebuild(tree.directoriesAt(index), files.map((f) => f.path), tree.edgesAt(index))
-    built = index
+  if (built !== motion.layout) {
+    built = motion.layout
+    scene.rebuild(built, tree.edgesAt(view.index))
     tinted = undefined
   }
   if (tinted !== view.time) {
-    const dirs = scene.paths.length - files.length
-    scene.tint(scene.paths.map((path, i) => heatColor(i < dirs ? heat!.directory(path, view.time) : heat!.file(files[i - dirs]!.id, view.time))))
+    const ids = new Map(history.filesAt(view.index).map((f) => [f.path, f.id]))
+    const dirs = built.directories
+    scene.tint(built.paths.map((path, i) => heatColor(i < dirs ? heat!.directory(path, view.time) : heat!.file(ids.get(path)!, view.time))))
     tinted = view.time
   }
   scene.root.position.set(gestures.view.x, gestures.view.y)
@@ -104,8 +110,8 @@ function drawNow() {
   const [cx, cy] = [app.screen.width / 2, app.screen.height / 2]
   const now = performance.now()
   scene.place(shown, cx, cy, effects.live(now), now)
-  if (lastOf?.index !== index) lastOf = { index, last: lastCommits(history, index) }
-  scene.drawAuthors(placeAuthors(history, heat, lastOf.last, shown, view.time), effects.liveBeams(now), cx, cy)
+  if (lastOf?.index !== view.index) lastOf = { index: view.index, last: lastCommits(history, view.index) }
+  scene.drawAuthors(placeAuthors(history, heat, lastOf.last, scene.ids, shown, view.time), effects.liveBeams(now), cx, cy)
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
   ring.clear()
