@@ -36,6 +36,8 @@ export interface Heat {
   file(id: number, t: number): number
   /** The Heat of a Directory: every Change to a File under it, at the Path the File had then. */
   directory(path: string, t: number): number
+  /** The Heat of an Author: one bump per Commit by them. */
+  author(email: string, t: number): number
 }
 
 /**
@@ -47,7 +49,7 @@ export interface Heat {
 export function buildHeat(history: History): Heat {
   const t0 = history.commits[0]?.date.getTime() ?? 0
   const weight = (time: number) => 2 ** ((time - t0) / HALF_LIFE_MS)
-  const collected = { files: new Map<number, number[]>(), directories: new Map<string, number[]>() }
+  const collected = { files: new Map<number, number[]>(), directories: new Map<string, number[]>(), authors: new Map<string, number[]>() }
   const push = <K>(map: Map<K, number[]>, key: K, time: number) => {
     const list = map.get(key)
     if (list) list.push(time)
@@ -56,6 +58,7 @@ export function buildHeat(history: History): Heat {
 
   history.commits.forEach((commit, index) => {
     const time = commit.date.getTime()
+    push(collected.authors, commit.email, time)
     for (const ch of history.changesAt(index)) {
       push(collected.files, ch.file, time)
       push(collected.directories, '', time)
@@ -76,6 +79,7 @@ export function buildHeat(history: History): Heat {
     )
   const files = finish(collected.files)
   const directories = finish(collected.directories)
+  const authors = finish(collected.authors)
 
   const at = (bumps: Bumps | undefined, t: number) => {
     if (!bumps) return 0
@@ -90,5 +94,5 @@ export function buildHeat(history: History): Heat {
     return bumps.sums[lo]! / weight(t)
   }
 
-  return { file: (id, t) => at(files.get(id), t), directory: (path, t) => at(directories.get(path), t) }
+  return { file: (id, t) => at(files.get(id), t), directory: (path, t) => at(directories.get(path), t), author: (email, t) => at(authors.get(email), t) }
 }

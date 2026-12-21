@@ -9,6 +9,9 @@ export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.com
 export GIT_COMMITTER_NAME=Fixture GIT_COMMITTER_EMAIL=fixture@example.com
 git init -q -b main
 git config commit.gpgsign false
+# The Author "Alias" is merged into "Fixture" by this mailmap.
+echo 'Fixture <fixture@example.com> Alias <alias@example.com>' > .git/mailmap
+git config mailmap.file "$PWD/.git/mailmap"
 git remote add origin https://example.com/fixture.git
 
 n=0
@@ -34,11 +37,11 @@ commit "add files"
 
 # modify
 echo more >> README.md
-commit "modify"
+GIT_AUTHOR_NAME=Alias GIT_AUTHOR_EMAIL=alias@example.com commit "modify"
 
 # delete; tmp/ empties out
 git rm -q src/a.txt tmp/x.txt
-commit "delete"
+GIT_AUTHOR_NAME=Other GIT_AUTHOR_EMAIL=other@example.com commit "delete"
 
 # Move
 git mv docs/guide.md docs/manual.md

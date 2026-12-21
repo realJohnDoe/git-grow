@@ -42,6 +42,13 @@ describe('buildHistory', () => {
     expect(summary(c[4]!)).toEqual(['moved:3:lib/b.txt'])
   })
 
+  it('records each Commit\'s Author after .mailmap', () => {
+    const authors = buildHistory(repo).commits.map((c) => `${c.name} <${c.email}>`)
+    expect(authors[1]).toBe('Fixture <fixture@example.com>') // authored as alias@example.com
+    expect(authors[2]).toBe('Other <other@example.com>')
+    expect(new Set(authors)).toEqual(new Set(['Fixture <fixture@example.com>', 'Other <other@example.com>']))
+  })
+
   it('has a Commit with all four kinds of Change', () => {
     const last = byMessage().at(-1)!
     expect(new Set(last.map((c) => c.kind))).toEqual(new Set(['added', 'modified', 'deleted', 'moved']))
