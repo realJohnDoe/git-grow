@@ -2,6 +2,7 @@ import { mount } from 'svelte'
 import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
 import { mark, startFps, timed } from './fps.ts'
 import { loadHistory, type History } from './history'
+import type { Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline } from './timeline'
@@ -28,8 +29,8 @@ const motion = new Motion()
 const gestures = new Gestures()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
-/** The Commit the scene's particles are built for. */
-let built: number | undefined
+/** The layout the scene's particles are built for. */
+let built: Layout | undefined
 let grid: Grid | undefined
 let selected: string | undefined
 let hovered: string | undefined
@@ -72,15 +73,13 @@ function draw() {
 
 function drawNow() {
   if (!history || !tree) return
-  const index = view.index
-  if (built !== index) {
-    scene.rebuild(tree.directoriesAt(index), history.filesAt(index).map((f) => f.path), tree.edgesAt(index))
-    built = index
+  if (built !== motion.layout) {
+    built = motion.layout
+    scene.rebuild(built, tree.edgesAt(view.index))
   }
   scene.root.position.set(gestures.view.x, gestures.view.y)
   scene.root.scale.set(gestures.view.k)
-  const shown = motion.at(performance.now())
-  scene.place(shown, app.screen.width / 2, app.screen.height / 2)
+  scene.place(motion.at(performance.now()), app.screen.width / 2, app.screen.height / 2)
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
   ring.clear()

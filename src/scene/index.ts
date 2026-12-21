@@ -1,5 +1,5 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type Renderer } from 'pixi.js'
-import type { Position } from '../layout'
+import type { Layout } from '../layout'
 import type { Edge } from '../tree'
 
 /** The radius of the circle texture, large enough to stay sharp at the deepest zoom. */
@@ -41,12 +41,12 @@ export class Scene {
     this.root.addChild(this.edges, this.circles)
   }
 
-  /** Makes the particles for a Commit's Directories, Files and edges. */
-  rebuild(directories: string[], files: string[], edges: Edge[]) {
-    this.paths = [...directories, ...files]
+  /** Makes the particles for a Commit's Nodes, indexed as its layout is, and its edges. */
+  rebuild(layout: Layout, edges: Edge[]) {
+    this.paths = layout.paths
     const id = new Map(this.paths.map((p, i) => [p, i]))
     this.nodes = this.paths.map((_, i) => {
-      const { radius, color } = i < directories.length ? DIRECTORY : FILE
+      const { radius, color } = i < layout.directories ? DIRECTORY : FILE
       const scale = radius / TEXTURE_RADIUS
       return new Particle({ texture: this.circle, anchorX: 0.5, anchorY: 0.5, scaleX: scale, scaleY: scale, tint: color })
     })
@@ -57,12 +57,11 @@ export class Scene {
     this.edges.update()
   }
 
-  /** Moves every Node to its Position, offset by `(cx, cy)`, and stretches the edges between them. */
-  place(shown: Map<string, Position>, cx: number, cy: number) {
+  /** Moves Node `i` to `(xy[2i], xy[2i + 1])`, offset by `(cx, cy)`, and stretches the edges between them. */
+  place(xy: Float32Array, cx: number, cy: number) {
     for (let i = 0; i < this.nodes.length; i++) {
-      const p = shown.get(this.paths[i]!)
-      this.nodes[i]!.x = cx + (p?.x ?? 0)
-      this.nodes[i]!.y = cy + (p?.y ?? 0)
+      this.nodes[i]!.x = cx + xy[2 * i]!
+      this.nodes[i]!.y = cy + xy[2 * i + 1]!
     }
     const lines = this.edges.particleChildren
     for (let i = 0; i < lines.length; i++) {
