@@ -1,6 +1,6 @@
-# Measurement run 3: where django's frame goes
+# Profile: where django's frame goes
 
-For #33. Run 2 said django steps at 2.2 fps and that the layout recompute (66 ms per Commit step) and the draw (97 ms per frame) explain only part of a 460 ms frame. This run profiles the frame to account for the rest.
+For #33, between measurement runs 2 and 3 (run 3 is #15). Run 2 said django steps at 2.2 fps and that the layout recompute (66 ms per Commit step) and the draw (97 ms per frame) explain only part of a 460 ms frame. This profiles the frame to account for the rest.
 
 ## Method
 
