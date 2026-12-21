@@ -21,16 +21,37 @@ interface RawChange {
   path: string
 }
 
+interface RawCommit {
+  hash: string
+  date: string
+  email: string
+  name: string
+}
+
 interface RawHistory {
-  commits: { hash: string; date: string; email: string; name: string; changes: RawChange[] }[]
+  /** `merged` is there on merges only. */
+  commits: (RawCommit & { changes: RawChange[]; merged?: (RawCommit & { files: number[] })[] })[]
 }
 
 /** What one Commit does to one File (a Change). */
 export type HistoryChange = RawChange
 
+/** One Author's work on some Files at one time. */
+export interface Contribution {
+  /** The commit it was made in, which is not a Commit of the main line if a merge brought it in. */
+  hash: string
+  date: Date
+  email: string
+  name: string
+  /** The ids of the Files. Empty when the work never reached the main line. */
+  files: readonly number[]
+}
+
 export interface History {
   /** The Commits, oldest first. */
   commits: HistoryCommit[]
+  /** The Contributions, by date, oldest first. */
+  contributions: readonly Contribution[]
   /** The Changes of the Commit at `index`. */
   changesAt(index: number): readonly HistoryChange[]
   /**
@@ -49,6 +70,24 @@ function apply(files: Map<number, string>, changes: RawChange[]) {
     if (ch.kind === 'deleted') files.delete(ch.file)
     else files.set(ch.file, ch.path)
   }
+}
+
+function contributionsOf(commits: RawHistory['commits']): Contribution[] {
+  const all: Contribution[] = []
+  const add = ({ hash, date, email, name }: RawCommit, files: number[]) => all.push({ hash, date: new Date(date), email, name, files })
+  for (const c of commits) {
+    const changed = c.changes.map((ch) => ch.file)
+    if (!c.merged) {
+      add(c, changed)
+      continue
+    }
+    for (const m of c.merged) add(m, m.files)
+    // The merger only did what no merged commit accounts for.
+    const credited = new Set(c.merged.flatMap((m) => m.files))
+    const own = changed.filter((file) => !credited.has(file))
+    if (own.length) add(c, own)
+  }
+  return all.sort((a, b) => a.date.getTime() - b.date.getTime())
 }
 
 export function loadHistory(json: unknown): History {
@@ -72,6 +111,7 @@ export function loadHistory(json: unknown): History {
 
   return {
     commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date), email: c.email, name: c.name })),
+    contributions: contributionsOf(raw.commits),
     changesAt: (index) => raw.commits[index]?.changes ?? [],
     filesAt(index) {
       if (last?.index === index) return last.files
