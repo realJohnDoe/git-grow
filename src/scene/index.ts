@@ -1,5 +1,6 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type Renderer } from 'pixi.js'
-import { easeOutBack, progress, type Effect } from '../effects'
+import type { AuthorMark } from '../authors'
+import { easeOutBack, progress, type Beam, type Effect } from '../effects'
 import type { Position } from '../layout'
 import type { Edge } from '../tree'
 
@@ -13,6 +14,7 @@ const MOVED_TINT = 0xff70d4
 const RING_COLOR = 0xecfff0
 /** How far a modified ring travels past the Node's edge, in world units. */
 const RING_REACH = 12
+const AUTHOR_RADIUS = 6
 
 const channel = (c: number, shift: number) => (c >> shift) & 255
 const mix = (a: number, b: number, f: number) =>
@@ -42,6 +44,8 @@ export class Scene {
   private touched: number[] = []
   /** What effects draw besides the particles: rings, trails and the dying. */
   private readonly overlay = new Graphics()
+  /** The Authors and their lines to the Files they changed. */
+  private readonly authors = new Graphics()
   private readonly edges = layer()
   private readonly circles = layer()
   private readonly circle: Texture
@@ -56,7 +60,7 @@ export class Scene {
       textureSourceOptions: { autoGenerateMipmaps: true },
     })
     disc.destroy()
-    this.root.addChild(this.edges, this.circles, this.overlay)
+    this.root.addChild(this.edges, this.circles, this.overlay, this.authors)
   }
 
   /** Makes the particles for a Commit's Directories, Files and edges. */
@@ -106,6 +110,23 @@ export class Scene {
       line.rotation = Math.atan2(to.y - from.y, to.x - from.x)
     }
     this.applyEffects(effects, now, cx, cy)
+  }
+
+  /** Draws the Authors as Nodes at `(cx, cy)` plus their place, and the fading lines of `beams` to the Files they changed. */
+  drawAuthors(marks: AuthorMark[], beams: { beam: Beam; alpha: number }[], cx: number, cy: number) {
+    const g = this.authors.clear()
+    const by = new Map(marks.map((m) => [m.email, m]))
+    for (const { beam, alpha } of beams) {
+      const from = by.get(beam.email)
+      if (!from) continue
+      for (const path of beam.paths) {
+        const id = this.ids.get(path)
+        const to = id === undefined ? undefined : this.nodes[id]
+        if (to) g.moveTo(cx + from.x, cy + from.y).lineTo(to.x, to.y)
+      }
+      g.stroke({ width: 1, color: from.color, alpha: 0.6 * alpha })
+    }
+    for (const m of marks) g.circle(cx + m.x, cy + m.y, AUTHOR_RADIUS).fill({ color: m.color, alpha: m.alpha })
   }
 
   /** Grows and tints the Nodes of running effects, and draws the rings, trails and dying Nodes. */

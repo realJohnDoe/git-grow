@@ -1,5 +1,6 @@
 import { mount } from 'svelte'
 import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
+import { lastCommits, placeAuthors } from './authors'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildHeat, heatColor, type Heat } from './heat'
@@ -36,6 +37,8 @@ let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
 let built: number | undefined
 /** The time the scene's colours are for. */
 let tinted: number | undefined
+/** Each Author's latest Commit up to the Commit shown. */
+let lastOf: { index: number; last: Map<string, number> } | undefined
 let grid: Grid | undefined
 let selected: string | undefined
 let hovered: string | undefined
@@ -60,7 +63,7 @@ function seek(time: number, now = performance.now()) {
   view.index = index
   view.files = history.filesAt(index).length
   timed('layout', () => motion.go(history!.filesAt(index), now))
-  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now)
+  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now, history.commits[index]!.email)
   else effects.clear()
   dirty = true
 }
@@ -98,7 +101,11 @@ function drawNow() {
   scene.root.position.set(gestures.view.x, gestures.view.y)
   scene.root.scale.set(gestures.view.k)
   const shown = motion.at(performance.now())
-  scene.place(shown, app.screen.width / 2, app.screen.height / 2, effects.live(performance.now()), performance.now())
+  const [cx, cy] = [app.screen.width / 2, app.screen.height / 2]
+  const now = performance.now()
+  scene.place(shown, cx, cy, effects.live(now), now)
+  if (lastOf?.index !== index) lastOf = { index, last: lastCommits(history, index) }
+  scene.drawAuthors(placeAuthors(history, heat, lastOf.last, shown, view.time), effects.liveBeams(now), cx, cy)
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
   ring.clear()
@@ -183,7 +190,7 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  selected = hovered = built = undefined
+  selected = hovered = built = lastOf = undefined
   tree = buildTree(history)
   heat = buildHeat(history)
   mark('parse-done')
@@ -202,7 +209,7 @@ app.ticker.add((ticker) => {
     seek(advance(view.timeline, view.time, ticker.deltaMS))
     if (view.time >= view.timeline.end) view.playing = false
   }
-  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0
+  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0 || effects.liveBeams(performance.now()).length > 0
   if (dirty || moving) {
     draw()
     // Stay due while moving, so the first tick after the tween draws its end state.

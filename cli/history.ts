@@ -10,6 +10,9 @@ export interface Change {
 export interface Commit {
   hash: string
   date: string
+  /** The Author's email and name after `.mailmap`. */
+  email: string
+  name: string
   changes: Change[]
 }
 
@@ -59,7 +62,7 @@ function parseLog(out: string) {
     .slice(1)
     .map((chunk) => {
       const [header = '', ...rest] = chunk.split('\0')
-      const [hash = '', date = ''] = header.split('\x1f')
+      const [hash = '', date = '', email = '', name = ''] = header.split('\x1f')
       const tokens = rest.filter((t) => t !== '')
       const raw: { status: string; from: string; path: string }[] = []
       for (let i = 0; i < tokens.length; ) {
@@ -68,7 +71,7 @@ function parseLog(out: string) {
         const isMove = status.startsWith('R')
         raw.push({ status: status.charAt(0), from: first, path: isMove ? (tokens[i++] ?? '') : first })
       }
-      return { hash, date, raw }
+      return { hash, date, email, name, raw }
     })
 }
 
@@ -79,14 +82,15 @@ export function buildHistory(repo: string, exclude: string[] = []): HistoryFile 
     '--first-parent',
     '--diff-merges=first-parent',
     '--reverse',
+    '--use-mailmap',
     '-z',
     '-M',
     '--name-status',
-    '--format=%x01%H%x1f%cI',
+    '--format=%x01%H%x1f%cI%x1f%aE%x1f%aN',
   ])
   const live = new Map<string, number>() // Path -> File id
   let nextId = 0
-  const commits = parseLog(out).map(({ hash, date, raw }) => {
+  const commits = parseLog(out).map(({ hash, date, email, name, raw }) => {
     const changes: Change[] = []
     const add = (path: string) => {
       const file = nextId++
@@ -117,7 +121,7 @@ export function buildHistory(repo: string, exclude: string[] = []): HistoryFile 
         if (file !== undefined) changes.push({ file, kind: 'modified', path })
       }
     }
-    return { hash, date, changes }
+    return { hash, date, email, name, changes }
   })
   let repository: string | null = null
   try {
