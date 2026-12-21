@@ -7,6 +7,7 @@
     <style>
       body { margin: 0; overflow: hidden; font: 14px system-ui; color: #dde; background: #101418; }
       #controls { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; }
+      #panel { position: fixed; bottom: 8px; left: 8px; right: 8px; padding: 8px 12px; border-radius: 6px; background: #1b222acc; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; }
       #slider { flex: 1; }
     </style>
   </head>
@@ -17,6 +18,7 @@
       <input id="slider" type="range" min="0" max="0" value="0" aria-label="Commit" />
       <span id="label"></span>
     </div>
+    <div id="panel" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
