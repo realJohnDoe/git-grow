@@ -66,7 +66,7 @@ try {
     await page.selectOption('#repo', name)
     await page.waitForFunction(() => performance.getEntriesByName('first-frame').length > 0)
   }
-  const total = Number(await page.getAttribute('#slider', 'max')) + 1
+  const total = await page.evaluate(() => (window as unknown as { __gitGrow: { total(): number } }).__gitGrow.total())
 
   await page.evaluate(() => {
     const g = (window as unknown as { __gitGrow: { samples: Record<string, number[]> } }).__gitGrow.samples
@@ -86,8 +86,8 @@ try {
   await page.evaluate(
     ([count, stepMs, seconds]) =>
       new Promise<void>((done) => {
-        const slider = document.querySelector<HTMLInputElement>('#slider')!
-        let index = Number(slider.value)
+        const probe = (window as unknown as { __gitGrow: { goTo(i: number): void; index(): number } }).__gitGrow
+        let index = probe.index()
         let dir = -1
         const t0 = performance.now()
         const timer = setInterval(() => {
@@ -98,8 +98,7 @@ try {
           }
           if (index + dir < 0 || index + dir >= count) dir = -dir
           index += dir
-          slider.value = String(index)
-          slider.dispatchEvent(new Event('input'))
+          probe.goTo(index)
         }, stepMs)
       }),
     [total, STEP_MS, SECONDS] as const,

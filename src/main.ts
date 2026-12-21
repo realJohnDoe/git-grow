@@ -5,6 +5,7 @@ import { loadHistory, type History } from './history'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline } from './timeline'
+import { Scene } from './scene'
 import { buildTree, type Tree } from './tree'
 import Controls from './ui/Controls.svelte'
 import { actions, view } from './ui/state.svelte.ts'
@@ -16,8 +17,10 @@ document.body.appendChild(app.canvas)
 const picker = document.querySelector<HTMLInputElement>('#picker')!
 const repoMenu = document.querySelector<HTMLSelectElement>('#repo')!
 const panel = document.querySelector<HTMLElement>('#panel')!
-const dots = new Graphics()
-app.stage.addChild(dots)
+const scene = new Scene(app.renderer)
+const ring = new Graphics()
+scene.root.addChild(ring)
+app.stage.addChild(scene.root)
 
 let history: History | undefined
 let tree: Tree | undefined
@@ -25,6 +28,8 @@ const motion = new Motion()
 const gestures = new Gestures()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
+/** The Commit the scene's particles are built for. */
+let built: number | undefined
 let grid: Grid | undefined
 let selected: string | undefined
 let hovered: string | undefined
@@ -65,31 +70,20 @@ function draw() {
 function drawNow() {
   if (!history || !tree) return
   const index = view.index
-  const files = history.filesAt(index)
-  dots.clear()
-  dots.position.set(gestures.view.x, gestures.view.y)
-  dots.scale.set(gestures.view.k)
-  const cx = app.screen.width / 2
-  const cy = app.screen.height / 2
+  if (built !== index) {
+    scene.rebuild(tree.directoriesAt(index), history.filesAt(index).map((f) => f.path), tree.edgesAt(index))
+    built = index
+  }
+  scene.root.position.set(gestures.view.x, gestures.view.y)
+  scene.root.scale.set(gestures.view.k)
   const shown = motion.at(performance.now())
-  const pos = (path: string) => {
-    const p = shown.get(path) ?? { x: 0, y: 0 }
-    return { x: cx + p.x, y: cy + p.y }
-  }
-  for (const e of tree.edgesAt(index)) {
-    const from = pos(e.parent)
-    const to = pos(e.child)
-    dots.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ width: 1, color: '#3a4652' })
-  }
-  for (const path of tree.directoriesAt(index)) dots.circle(pos(path).x, pos(path).y, 4).fill('#6b86a8')
-  for (const f of files) dots.circle(pos(f.path).x, pos(f.path).y, 5).fill('#7fd1ae')
-  placed = { paths: [...shown.keys()], points: [...shown.keys()].map(pos) }
+  scene.place(shown, app.screen.width / 2, app.screen.height / 2)
+  placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
-  if (selected !== undefined && !shown.has(selected)) selected = undefined
-  if (selected !== undefined) {
-    const { x, y } = pos(selected)
-    dots.circle(x, y, 9).stroke({ width: 2 / gestures.view.k, color: '#ffd166' })
-  }
+  ring.clear()
+  const node = selected === undefined ? undefined : scene.nodes[scene.paths.indexOf(selected)]
+  if (node) ring.circle(node.x, node.y, 9).stroke({ width: 2 / gestures.view.k, color: '#ffd166' })
+  else selected = undefined
   showPanel()
 }
 
@@ -168,7 +162,7 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  selected = hovered = undefined
+  selected = hovered = built = undefined
   tree = buildTree(history)
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
