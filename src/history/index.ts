@@ -53,11 +53,12 @@ export function loadHistory(json: unknown): History {
   if (!Array.isArray(raw?.commits)) throw new Error('Not a History File')
 
   // checkpoints[j] is the Files before Commit j * CHECKPOINT_EVERY, so any Commit is
-  // at most CHECKPOINT_EVERY Commits of Changes away from one.
-  const checkpoints: Map<number, string>[] = []
+  // at most CHECKPOINT_EVERY Commits of Changes away from one. Kept as two arrays,
+  // which are several times cheaper to copy than a Map.
+  const checkpoints: { ids: number[]; paths: string[] }[] = []
   const running = new Map<number, string>()
   raw.commits.forEach((c, i) => {
-    if (i % CHECKPOINT_EVERY === 0) checkpoints.push(new Map(running))
+    if (i % CHECKPOINT_EVERY === 0) checkpoints.push({ ids: [...running.keys()], paths: [...running.values()] })
     apply(running, c.changes)
   })
 
@@ -74,7 +75,8 @@ export function loadHistory(json: unknown): History {
       const target = Math.min(Math.max(index, -1), raw.commits.length - 1)
       const base = Math.floor(Math.max(target, 0) / CHECKPOINT_EVERY) * CHECKPOINT_EVERY
       if (at > target || at < base - 1) {
-        cursor = new Map(checkpoints[base / CHECKPOINT_EVERY])
+        const { ids, paths } = checkpoints[base / CHECKPOINT_EVERY]!
+        cursor = new Map(ids.map((id, i) => [id, paths[i]!]))
         at = base - 1
       }
       for (; at < target; at++) apply(cursor, raw.commits[at + 1]!.changes)

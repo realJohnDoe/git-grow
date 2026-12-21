@@ -78,6 +78,8 @@ export function buildTree(history: History): Tree {
         openFiles.delete(ch.file)
         continue
       }
+      // Most Changes modify a File in place, which no Directory notices.
+      if (was === ch.path) continue
       if (was !== undefined) move(was, -1)
       else {
         let node = files.get(ch.file)

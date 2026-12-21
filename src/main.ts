@@ -33,8 +33,11 @@ let info: { key: string; text: string } | undefined
 let dirty = false
 mount(Controls, { target: document.querySelector('#ui')! })
 
-/** Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes. */
-function seek(time: number) {
+/**
+ * Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes.
+ * A tween that starts at `now = -Infinity` has already ended, so the new layout shows at once.
+ */
+function seek(time: number, now = performance.now()) {
   const timeline = view.timeline
   if (!history || !timeline) return
   view.time = Math.min(timeline.end, Math.max(timeline.start, time))
@@ -42,7 +45,7 @@ function seek(time: number) {
   if (index === view.index) return
   view.index = index
   view.files = history.filesAt(index).length
-  timed('layout', () => motion.go(history!.filesAt(index), performance.now()))
+  timed('layout', () => motion.go(history!.filesAt(index), now))
   dirty = true
 }
 
@@ -176,9 +179,7 @@ function show(json: unknown) {
   view.timeline = timeline
   view.total = history.commits.length
   view.index = -2 // so the first seek always lays out
-  seek(timeline.end)
-  motion.go(history.filesAt(view.index), -Infinity)
-  draw()
+  seek(timeline.end, -Infinity)
   // Utility priority runs after the renderer, so this is when the frame is on screen.
   app.ticker.addOnce(() => mark('first-frame'), undefined, UPDATE_PRIORITY.UTILITY)
 }
