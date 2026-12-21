@@ -29,6 +29,8 @@ let grid: Grid | undefined
 let selected: string | undefined
 let hovered: string | undefined
 let info: { key: string; text: string } | undefined
+/** A draw is due: the ticker draws, so a Commit step never builds a frame Pixi won't render. */
+let dirty = false
 mount(Controls, { target: document.querySelector('#ui')! })
 
 /** Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes. */
@@ -41,7 +43,7 @@ function seek(time: number) {
   view.index = index
   view.files = history.filesAt(index).length
   timed('layout', () => motion.go(history!.filesAt(index), performance.now()))
-  draw()
+  dirty = true
 }
 
 actions.seek = (time) => {
@@ -186,7 +188,12 @@ app.ticker.add((ticker) => {
     seek(advance(view.timeline, view.time, ticker.deltaMS))
     if (view.time >= view.timeline.end) view.playing = false
   }
-  if (motion.moving(performance.now())) draw()
+  const moving = motion.moving(performance.now())
+  if (dirty || moving) {
+    draw()
+    // Stay due while moving, so the first tick after the tween draws its end state.
+    dirty = moving
+  }
 })
 app.renderer.on('resize', draw)
 const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
