@@ -6,7 +6,7 @@ import type { Edge } from '../tree'
 const TEXTURE_RADIUS = 64
 const FILE = { radius: 5, color: 0x7fd1ae }
 const DIRECTORY = { radius: 4, color: 0x6b86a8 }
-const EDGE_COLOR = 0x3a4652
+const EDGE_COLOR = 0x2a333d
 
 /** Particles whose position, size, angle, tint and alpha may change every frame without a rebuild. */
 const layer = () =>
@@ -55,6 +55,11 @@ export class Scene {
     this.edges.particleChildren = this.ends.map(() => new Particle({ texture: Texture.WHITE, anchorY: 0.5, tint: EDGE_COLOR }))
     this.circles.update()
     this.edges.update()
+  }
+
+  /** Colours every Node; `colors[i]` is for the Node with id `i`. */
+  tint(colors: ArrayLike<number>) {
+    for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = colors[i] ?? 0
   }
 
   /** Moves every Node to its Position, offset by `(cx, cy)`, and stretches the edges between them. */
