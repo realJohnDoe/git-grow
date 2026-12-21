@@ -5,16 +5,19 @@
  *
  * Headless Chromium with 4x CPU throttling stands in for weak hardware. Per repo:
  * Commits and Files, History File size, load time (fetch, parse, first frame),
- * fps while stepping through the Commits at a fixed rate, and the JS heap.
+ * fps while stepping through the Commits at a fixed rate, the JS heap, the latency
+ * of a tap that selects a Node, and the time from a Timeline jump to a settled frame.
  * The numbers depend on the machine that runs this, so compare runs from one machine.
  */
 import { statSync } from 'node:fs'
-import { chromium } from 'playwright'
+import { chromium, type Page } from 'playwright'
 import { preview } from 'vite'
 
 const THROTTLE = 4
 const STEP_MS = 250 // 4 Commits per second, so a tween (350 ms) is always running
 const STEP_SECONDS = 30
+const TAPS = 5
+const JUMPS = 6 // alternating between the first and the last Commit
 
 interface Samples {
   frame: number[]
@@ -25,6 +28,69 @@ interface Samples {
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 const percentile = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * p)] ?? 0
 const ms = (x: number) => `${x.toFixed(1)} ms`
+const median = (xs: number[]) => percentile(xs, 0.5)
+
+/**
+ * Taps the middle of the canvas with a touch (so nothing hovers first) and times from the
+ * pointer-up to the panel showing the Node, then taps empty space to deselect. Median of TAPS.
+ */
+async function selectMs(page: Page): Promise<number> {
+  // Records the pointer-up time, then the first time the panel is shown after it.
+  await page.evaluate(() => {
+    const w = window as unknown as { __tap: { up?: number; shown?: number } }
+    w.__tap = {}
+    window.addEventListener('pointerup', () => (w.__tap = { up: performance.now() }), { capture: true })
+    const panel = document.querySelector('#panel')!
+    new MutationObserver(() => {
+      if (w.__tap.up !== undefined && w.__tap.shown === undefined && !panel.hidden) w.__tap.shown = performance.now()
+    }).observe(panel, { attributes: true, childList: true, characterData: true, subtree: true })
+  })
+  const point = (fx: number, fy: number) =>
+    page.evaluate(
+      ([fx, fy]) => {
+        const r = document.querySelector('canvas')!.getBoundingClientRect()
+        return { x: r.left + r.width * fx, y: r.top + r.height * fy }
+      },
+      [fx, fy] as const,
+    )
+  const times: number[] = []
+  for (let i = 0; i < TAPS; i++) {
+    const middle = await page.evaluate(() => (window as unknown as { __gitGrow: { centreNode(): { x: number; y: number } } }).__gitGrow.centreNode())
+    await page.evaluate(() => ((window as unknown as { __tap: object }).__tap = {}))
+    await page.touchscreen.tap(middle.x, middle.y)
+    await page.waitForFunction(() => (window as unknown as { __tap: { shown?: number } }).__tap.shown !== undefined)
+    times.push(
+      await page.evaluate(async () => {
+        const t = (window as unknown as { __tap: { up: number } }).__tap
+        await new Promise((r) => requestAnimationFrame(r)) // to the frame that shows the panel
+        return performance.now() - t.up
+      }),
+    )
+    // Deselect: a tap in a corner, which is empty space at this zoom.
+    const corner = await point(0.05, 0.95)
+    await page.touchscreen.tap(corner.x, corner.y)
+  }
+  return median(times)
+}
+
+/** Jumps the Timeline between the first and the last Commit; times from the call to the first frame after the tween. Median of JUMPS. */
+async function jumpMs(page: Page, total: number): Promise<number> {
+  const times: number[] = []
+  for (let i = 0; i < JUMPS; i++) {
+    const target = i % 2 ? total - 1 : 0
+    times.push(
+      await page.evaluate(async (target) => {
+        const probe = (window as unknown as { __gitGrow: { goTo(i: number): void; moving(): boolean } }).__gitGrow
+        const t0 = performance.now()
+        probe.goTo(target)
+        do await new Promise((r) => requestAnimationFrame(r))
+        while (probe.moving())
+        return performance.now() - t0
+      }, target),
+    )
+  }
+  return median(times)
+}
 
 const names = process.argv.slice(2)
 if (names.length === 0) names.push('structra')
@@ -41,8 +107,10 @@ const rows: string[][] = []
 const layoutNotes: string[] = []
 try {
   for (const name of names) {
-    const page = await browser.newPage({ viewport: { width: 412, height: 915 } }) // Pixel 7a-ish
-    const cdp = await page.context().newCDPSession(page)
+    // Pixel 7a-ish; touch, so a tap does not hover first.
+    const context = await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true })
+    const page = await context.newPage()
+    const cdp = await context.newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
     await cdp.send('Performance.enable')
     await page.goto(`${url}?fps`)
@@ -92,6 +160,8 @@ try {
     await cdp.send('HeapProfiler.collectGarbage') // so the heap is what is live, not what is waiting for a collection
     const metrics = await cdp.send('Performance.getMetrics')
     const heap = metrics.metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0
+    const select = await selectMs(page)
+    const jump = await jumpMs(page, total)
 
     const fps = (1000 / mean(samples.frame)).toFixed(1)
     const p95 = percentile(samples.frame, 0.95)
@@ -108,6 +178,8 @@ try {
       `${(frame! - start!).toFixed(0)} ms (fetch ${(fetched! - start!).toFixed(0)}, parse ${(parsed! - fetched!).toFixed(0)}, first frame ${(frame! - parsed!).toFixed(0)})`,
       `${fps} (p95 frame ${ms(p95)})`,
       `${(heap / 1024 / 1024).toFixed(1)} MiB`,
+      ms(select),
+      ms(jump),
     ])
     const frameMean = mean(samples.frame)
     layoutNotes.push(
@@ -115,15 +187,19 @@ try {
         `draw ${ms(mean(samples.draw))} mean, ${ms(percentile(samples.draw, 0.95))} p95 per frame, ` +
         `${((100 * mean(samples.draw)) / frameMean).toFixed(0)}% of a ${ms(frameMean)} frame.`,
     )
-    await page.close()
+    await context.close()
   }
 } finally {
   await browser.close()
   await server.close()
 }
 
-console.log('| Repo | Commits | Files | History File | Load | fps | JS heap |')
-console.log('|---|---|---|---|---|---|---|')
+console.log('| Repo | Commits | Files | History File | Load | fps | JS heap | Select | Jump |')
+console.log('|---|---|---|---|---|---|---|---|---|')
 for (const row of rows) console.log(`| ${row.join(' | ')} |`)
-console.log(`\nStepping ${1000 / STEP_MS} Commits/s for ${STEP_SECONDS} s, CPU throttled ${THROTTLE}x.\n`)
+console.log(
+  `\nStepping ${1000 / STEP_MS} Commits/s for ${STEP_SECONDS} s, CPU throttled ${THROTTLE}x. ` +
+    `Select: median of ${TAPS} taps on the middle of the canvas, pointer-up to the panel. ` +
+    `Jump: median of ${JUMPS} Timeline jumps between the first and last Commit, call to the first frame after the tween.\n`,
+)
 console.log(layoutNotes.join('\n'))

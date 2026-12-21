@@ -230,6 +230,14 @@ if (probe) {
     goTo: (index: number) => view.timeline && seek(view.timeline.start + view.timeline.fractionOf(index) * (view.timeline.end - view.timeline.start)),
     total: () => view.total,
     index: () => view.index,
+    moving: () => motion.moving(performance.now()),
+    // The screen point of the Node nearest the middle of the canvas, to tap in scripts/measure.ts.
+    centreNode: () => {
+      const cx = app.screen.width / 2
+      const cy = app.screen.height / 2
+      const near = placed.points.reduce((a, b) => (Math.hypot(b.x - cx, b.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? b : a))
+      return { x: gestures.view.x + near.x * gestures.view.k, y: gestures.view.y + near.y * gestures.view.k }
+    },
   })
 }
 if (__EXAMPLES__[0]) await showExample(__EXAMPLES__[0].name)
