@@ -43,6 +43,8 @@ export interface Contribution {
   date: Date
   email: string
   name: string
+  /** The index of the Commit that brought it to the main line. */
+  commit: number
   /** The ids of the Files. Empty when the work never reached the main line. */
   files: readonly number[]
 }
@@ -74,19 +76,20 @@ function apply(files: Map<number, string>, changes: RawChange[]) {
 
 function contributionsOf(commits: RawHistory['commits']): Contribution[] {
   const all: Contribution[] = []
-  const add = ({ hash, date, email, name }: RawCommit, files: number[]) => all.push({ hash, date: new Date(date), email, name, files })
-  for (const c of commits) {
+  const add = ({ hash, date, email, name }: RawCommit, commit: number, files: number[]) =>
+    all.push({ hash, date: new Date(date), email, name, commit, files })
+  commits.forEach((c, i) => {
     const changed = c.changes.map((ch) => ch.file)
     if (!c.merged) {
-      add(c, changed)
-      continue
+      add(c, i, changed)
+      return
     }
-    for (const m of c.merged) add(m, m.files)
+    for (const m of c.merged) add(m, i, m.files)
     // The merger only did what no merged commit accounts for.
     const credited = new Set(c.merged.flatMap((m) => m.files))
     const own = changed.filter((file) => !credited.has(file))
-    if (own.length) add(c, own)
-  }
+    if (own.length) add(c, i, own)
+  })
   return all.sort((a, b) => a.date.getTime() - b.date.getTime())
 }
 
