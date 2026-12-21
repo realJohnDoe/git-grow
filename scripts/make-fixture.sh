@@ -69,3 +69,10 @@ git rm -q README.md
 commit "delete readme"
 echo again > README.md
 commit "re-add readme"
+
+# all four kinds of Change in one Commit
+echo more >> README.md
+echo new > added.txt
+git rm -q main.txt
+git mv feature2.txt feature2-renamed.txt
+commit "add, modify, delete and move"

@@ -28,7 +28,7 @@ describe('buildHistory', () => {
     expect(h.commit).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim())
     expect(h.commits.map((c) => c.date.slice(0, 10))).toEqual([
       '2024-01-01', '2024-01-02', '2024-01-03', '2024-01-04', '2024-01-05',
-      '2024-01-09', '2024-01-10', '2024-01-11', '2024-01-12', '2024-01-13',
+      '2024-01-09', '2024-01-10', '2024-01-11', '2024-01-12', '2024-01-13', '2024-01-14',
     ])
   })
 
@@ -40,6 +40,11 @@ describe('buildHistory', () => {
     expect(summary(c[2]!)).toEqual(['deleted:2:src/a.txt', 'deleted:4:tmp/x.txt'])
     expect(summary(c[3]!)).toEqual(['moved:1:docs/manual.md'])
     expect(summary(c[4]!)).toEqual(['moved:3:lib/b.txt'])
+  })
+
+  it('has a Commit with all four kinds of Change', () => {
+    const last = byMessage().at(-1)!
+    expect(new Set(last.map((c) => c.kind))).toEqual(new Set(['added', 'modified', 'deleted', 'moved']))
   })
 
   it('shows the files of a merged branch in the merge Commit', () => {

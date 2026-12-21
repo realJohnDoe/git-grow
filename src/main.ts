@@ -1,5 +1,6 @@
 import { mount } from 'svelte'
 import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
+import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { loadHistory, type History } from './history'
 import { Motion } from './layout/motion.ts'
@@ -26,6 +27,7 @@ let history: History | undefined
 let tree: Tree | undefined
 const motion = new Motion()
 const gestures = new Gestures()
+const effects = new Effects()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
 /** The Commit the scene's particles are built for. */
@@ -48,9 +50,14 @@ function seek(time: number, now = performance.now()) {
   view.time = Math.min(timeline.end, Math.max(timeline.start, time))
   const index = timeline.commitAt(view.time)
   if (index === view.index) return
+  // Only a step forward plays the landed Commit's effects; a jump back or a first show plays none.
+  const before = now > -Infinity && index > view.index && view.index >= 0 ? motion.at(now) : undefined
+  const previous = view.index
   view.index = index
   view.files = history.filesAt(index).length
   timed('layout', () => motion.go(history!.filesAt(index), now))
+  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now)
+  else effects.clear()
   dirty = true
 }
 
@@ -80,7 +87,7 @@ function drawNow() {
   scene.root.position.set(gestures.view.x, gestures.view.y)
   scene.root.scale.set(gestures.view.k)
   const shown = motion.at(performance.now())
-  scene.place(shown, app.screen.width / 2, app.screen.height / 2)
+  scene.place(shown, app.screen.width / 2, app.screen.height / 2, effects.live(performance.now()), performance.now())
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
   ring.clear()
@@ -183,7 +190,7 @@ app.ticker.add((ticker) => {
     seek(advance(view.timeline, view.time, ticker.deltaMS))
     if (view.time >= view.timeline.end) view.playing = false
   }
-  const moving = motion.moving(performance.now())
+  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0
   if (dirty || moving) {
     draw()
     // Stay due while moving, so the first tick after the tween draws its end state.

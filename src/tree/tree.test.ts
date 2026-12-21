@@ -21,24 +21,24 @@ describe('buildTree', () => {
   it('gives a Directory several stretches when it empties and refills', () => {
     expect(tree.directories.get('tmp')!.lifespan).toEqual([
       { start: 0, end: 1 },
-      { start: 7, end: 9 },
+      { start: 7, end: 10 },
     ])
   })
 
   it('empties a Directory by a Move, without any delete', () => {
     // src/b.txt moves to lib/ at Commit 4 and src/a.txt was deleted at 2.
     expect(tree.directories.get('src')!.lifespan).toEqual([{ start: 0, end: 3 }])
-    expect(tree.directories.get('lib')!.lifespan).toEqual([{ start: 4, end: 9 }])
-    expect(tree.directories.get('docs')!.lifespan).toEqual([{ start: 0, end: 9 }])
+    expect(tree.directories.get('lib')!.lifespan).toEqual([{ start: 4, end: 10 }])
+    expect(tree.directories.get('docs')!.lifespan).toEqual([{ start: 0, end: 10 }])
   })
 
   it('keeps the Root alive throughout', () => {
-    expect(tree.directories.get('')!.lifespan).toEqual([{ start: 0, end: 9 }])
+    expect(tree.directories.get('')!.lifespan).toEqual([{ start: 0, end: 10 }])
   })
 
   it('gives a File one stretch, and a re-added Path a new File', () => {
     expect(tree.files.get(0)!.lifespan).toEqual([{ start: 0, end: 7 }])
-    expect(tree.files.get(11)!.lifespan).toEqual([{ start: 9, end: 9 }])
+    expect(tree.files.get(11)!.lifespan).toEqual([{ start: 9, end: 10 }])
   })
 
   it('changes a moved File parent from the Move Commit on', () => {

@@ -48,6 +48,11 @@ export class Motion {
     return out
   }
 
+  /** Where `path` started the current tween, if it is a Node of it. */
+  origin(path: string): Position | undefined {
+    return this.from.get(path)
+  }
+
   /** True while a tween is still moving. */
   moving(now: number) {
     return now - this.start < this.duration
