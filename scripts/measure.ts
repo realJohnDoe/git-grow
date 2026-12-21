@@ -63,7 +63,7 @@ try {
     const files = await page.evaluate(() => Number(document.querySelector('#label')?.textContent?.match(/(\d+) files/)?.[1] ?? 0))
 
     // Step through the Commits back and forth at a fixed rate.
-    const total = Number(await page.getAttribute('#slider', 'max')) + 1
+    const total = await page.evaluate(() => (window as unknown as { __gitGrow: { total(): number } }).__gitGrow.total())
     await page.evaluate(() => {
       const g = (window as unknown as { __gitGrow: { samples: Samples } }).__gitGrow.samples
       for (const list of Object.values(g)) list.length = 0
@@ -71,8 +71,8 @@ try {
     await page.evaluate(
       ([count, stepMs, seconds]) =>
         new Promise<void>((done) => {
-          const slider = document.querySelector<HTMLInputElement>('#slider')!
-          let index = Number(slider.value)
+          const probe = (window as unknown as { __gitGrow: { goTo(i: number): void; index(): number } }).__gitGrow
+          let index = probe.index()
           let dir = -1
           const t0 = performance.now()
           const timer = setInterval(() => {
@@ -83,8 +83,7 @@ try {
             }
             if (index + dir < 0 || index + dir >= count) dir = -dir
             index += dir
-            slider.value = String(index)
-            slider.dispatchEvent(new Event('input'))
+            probe.goTo(index)
           }, stepMs)
         }),
       [total, STEP_MS, STEP_SECONDS] as const,
