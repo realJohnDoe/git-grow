@@ -40,7 +40,7 @@ _Avoid_: lifetime, age
 ### History
 
 **Commit**:
-One commit on the repository's main line, followed through first parents only. The tree shown at a Commit is the repository exactly as it was at that commit. Commits from merged branches are not Commits here: their changes arrive together in the merge.
+One commit on the repository's main line, followed through first parents only. The tree shown at a Commit is the repository exactly as it was at that commit. Commits from merged branches are not Commits here: their changes arrive together in the merge, and each of them is a Contribution.
 _Avoid_: step, revision, commit index
 
 **Commit Date**:
@@ -56,13 +56,17 @@ How active a Node or Author has been recently. Every Change to a Node, and every
 _Avoid_: hotness, temperature, age, activity
 
 **Author**:
-A person who makes Commits, identified by their email after `.mailmap` has merged their addresses.
-_Avoid_: committer, contributor, user
+A person who made Contributions, identified by their email after `.mailmap` has merged their addresses. Whoever only merges the work of others is not its Author.
+_Avoid_: committer, contributor, merger, user
+
+**Contribution**:
+One Author's work on some Files at one time. A Commit that is not a merge is one Contribution. A merge brings in one for every non-merge commit it adds to the main line, each at that commit's own committer date, plus one by the merger if the merge itself changed Files that none of those commits touched.
+_Avoid_: credit, work, merged commit
 
 ### Inputs
 
 **History File**:
-The Commits of one repository up to one commit, with the File changes of each, as written by the CLI and read by the app.
+The Commits of one repository up to one commit, with the File changes of each and the commits each merge brought in, as written by the CLI and read by the app.
 _Avoid_: data file, log, JSON
 
 **Example Repo**:
