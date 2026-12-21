@@ -2,6 +2,7 @@ import { mount } from 'svelte'
 import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
+import { buildHeat, heatColor, type Heat } from './heat'
 import { loadHistory, type History } from './history'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
@@ -12,7 +13,7 @@ import Controls from './ui/Controls.svelte'
 import { actions, view } from './ui/state.svelte.ts'
 
 const app = new Application()
-await app.init({ resizeTo: window, background: '#101418', antialias: true })
+await app.init({ resizeTo: window, background: '#0c0f13', antialias: true })
 document.body.appendChild(app.canvas)
 
 const picker = document.querySelector<HTMLInputElement>('#picker')!
@@ -25,6 +26,7 @@ app.stage.addChild(scene.root)
 
 let history: History | undefined
 let tree: Tree | undefined
+let heat: Heat | undefined
 const motion = new Motion()
 const gestures = new Gestures()
 const effects = new Effects()
@@ -32,6 +34,8 @@ const effects = new Effects()
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
 /** The Commit the scene's particles are built for. */
 let built: number | undefined
+/** The time the scene's colours are for. */
+let tinted: number | undefined
 let grid: Grid | undefined
 let selected: string | undefined
 let hovered: string | undefined
@@ -78,11 +82,18 @@ function draw() {
 }
 
 function drawNow() {
-  if (!history || !tree) return
+  if (!history || !tree || !heat) return
   const index = view.index
+  const files = history.filesAt(index)
   if (built !== index) {
-    scene.rebuild(tree.directoriesAt(index), history.filesAt(index).map((f) => f.path), tree.edgesAt(index))
+    scene.rebuild(tree.directoriesAt(index), files.map((f) => f.path), tree.edgesAt(index))
     built = index
+    tinted = undefined
+  }
+  if (tinted !== view.time) {
+    const dirs = scene.paths.length - files.length
+    scene.tint(scene.paths.map((path, i) => heatColor(i < dirs ? heat!.directory(path, view.time) : heat!.file(files[i - dirs]!.id, view.time))))
+    tinted = view.time
   }
   scene.root.position.set(gestures.view.x, gestures.view.y)
   scene.root.scale.set(gestures.view.k)
@@ -174,6 +185,7 @@ function show(json: unknown) {
   history = loadHistory(json)
   selected = hovered = built = undefined
   tree = buildTree(history)
+  heat = buildHeat(history)
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
   view.playing = false

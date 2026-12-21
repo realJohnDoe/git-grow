@@ -7,7 +7,7 @@ import type { Edge } from '../tree'
 const TEXTURE_RADIUS = 64
 const FILE = { radius: 5, color: 0x7fd1ae }
 const DIRECTORY = { radius: 4, color: 0x6b86a8 }
-const EDGE_COLOR = 0x3a4652
+const EDGE_COLOR = 0x2a333d
 /** The tint a moved File starts with, fading back to its own colour; and the colour of a modified ring. */
 const MOVED_TINT = 0xff70d4
 const RING_COLOR = 0xecfff0
@@ -36,6 +36,8 @@ export class Scene {
   private ends: [number, number][] = []
   private ids = new Map<string, number>()
   private directories = 0
+  /** The Heat colour of each Node, by id. */
+  private colors: ArrayLike<number> = []
   /** The Nodes whose size or tint an effect changed last frame, to put back. */
   private touched: number[] = []
   /** What effects draw besides the particles: rings, trails and the dying. */
@@ -79,6 +81,12 @@ export class Scene {
     return id < this.directories ? DIRECTORY : FILE
   }
 
+  /** Colours every Node; `colors[i]` is for the Node with id `i`. */
+  tint(colors: ArrayLike<number>) {
+    this.colors = colors
+    for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = colors[i] ?? 0
+  }
+
   /** Moves every Node to its Position, offset by `(cx, cy)`, and stretches the edges between them. */
   place(shown: Map<string, Position>, cx: number, cy: number, effects: Effect[] = [], now = 0) {
     for (let i = 0; i < this.nodes.length; i++) {
@@ -104,9 +112,8 @@ export class Scene {
   private applyEffects(effects: Effect[], now: number, cx: number, cy: number) {
     for (const id of this.touched) {
       const node = this.nodes[id]!
-      const { radius, color } = this.look(id)
-      node.scaleX = node.scaleY = radius / TEXTURE_RADIUS
-      node.tint = color
+      node.scaleX = node.scaleY = this.look(id).radius / TEXTURE_RADIUS
+      node.tint = this.colors[id] ?? 0
     }
     this.touched = []
     const g = this.overlay.clear()
@@ -119,11 +126,11 @@ export class Scene {
         g.circle(cx + e.at.x, cy + e.at.y, radius * (1 - p)).fill({ color, alpha: 1 - p })
       }
       if (id === undefined || !node) continue
-      const { radius, color } = this.look(id)
+      const { radius } = this.look(id)
       if (e.kind === 'added') node.scaleX = node.scaleY = (radius / TEXTURE_RADIUS) * Math.max(0, easeOutBack(p))
       else if (e.kind === 'modified') g.circle(node.x, node.y, radius + RING_REACH * p).stroke({ width: 2, color: RING_COLOR, alpha: 1 - p })
       else if (e.kind === 'moved') {
-        node.tint = mix(MOVED_TINT, color, p)
+        node.tint = mix(MOVED_TINT, this.colors[id] ?? 0, p)
         if (e.at) g.moveTo(cx + e.at.x, cy + e.at.y).lineTo(node.x, node.y).stroke({ width: 2, color: MOVED_TINT, alpha: 0.7 * (1 - p) })
       }
       this.touched.push(id)
