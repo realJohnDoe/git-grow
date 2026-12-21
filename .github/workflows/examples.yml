@@ -36,3 +36,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run examples:regen --check ${{ matrix.name }}
+      - if: always()
+        run: |
+          pnpm run examples:regen ${{ matrix.name }}
+          git --version
+          echo "BEGIN-B64"; gzip -9 < examples/${{ matrix.name }}.history.json | base64 -w 200; echo "END-B64"
