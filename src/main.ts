@@ -1,6 +1,8 @@
 import { mount } from 'svelte'
 import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
+import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
+import { buildHeat, heatColor, type Heat } from './heat'
 import { loadHistory, type History } from './history'
 import type { Layout } from './layout'
 import { Motion } from './layout/motion.ts'
@@ -12,7 +14,7 @@ import Controls from './ui/Controls.svelte'
 import { actions, view } from './ui/state.svelte.ts'
 
 const app = new Application()
-await app.init({ resizeTo: window, background: '#101418', antialias: true })
+await app.init({ resizeTo: window, background: '#0c0f13', antialias: true })
 document.body.appendChild(app.canvas)
 
 const picker = document.querySelector<HTMLInputElement>('#picker')!
@@ -25,12 +27,16 @@ app.stage.addChild(scene.root)
 
 let history: History | undefined
 let tree: Tree | undefined
+let heat: Heat | undefined
 const motion = new Motion()
 const gestures = new Gestures()
+const effects = new Effects()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
 /** The layout the scene's particles are built for. */
 let built: Layout | undefined
+/** The time the scene's colours are for. */
+let tinted: number | undefined
 let grid: Grid | undefined
 let selected: string | undefined
 let hovered: string | undefined
@@ -38,6 +44,12 @@ let info: { key: string; text: string } | undefined
 /** A draw is due: the ticker draws, so a Commit step never builds a frame Pixi won't render. */
 let dirty = false
 mount(Controls, { target: document.querySelector('#ui')! })
+
+/** Where each Node is shown at `now`, by Path. */
+function positions(now: number) {
+  const xy = motion.at(now)
+  return new Map(motion.layout.paths.map((p, i) => [p, { x: xy[2 * i]!, y: xy[2 * i + 1]! }]))
+}
 
 /**
  * Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes.
@@ -49,9 +61,14 @@ function seek(time: number, now = performance.now()) {
   view.time = Math.min(timeline.end, Math.max(timeline.start, time))
   const index = timeline.commitAt(view.time)
   if (index === view.index) return
+  // Only a step forward plays the landed Commit's effects; a jump back or a first show plays none.
+  const before = now > -Infinity && index > view.index && view.index >= 0 ? positions(now) : undefined
+  const previous = view.index
   view.index = index
   view.files = history.filesAt(index).length
   timed('layout', () => motion.go(history!.filesAt(index), now))
+  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now)
+  else effects.clear()
   dirty = true
 }
 
@@ -72,14 +89,22 @@ function draw() {
 }
 
 function drawNow() {
-  if (!history || !tree) return
+  if (!history || !tree || !heat) return
   if (built !== motion.layout) {
     built = motion.layout
     scene.rebuild(built, tree.edgesAt(view.index))
+    tinted = undefined
+  }
+  if (tinted !== view.time) {
+    const ids = new Map(history.filesAt(view.index).map((f) => [f.path, f.id]))
+    const dirs = built.directories
+    scene.tint(built.paths.map((path, i) => heatColor(i < dirs ? heat!.directory(path, view.time) : heat!.file(ids.get(path)!, view.time))))
+    tinted = view.time
   }
   scene.root.position.set(gestures.view.x, gestures.view.y)
   scene.root.scale.set(gestures.view.k)
-  scene.place(motion.at(performance.now()), app.screen.width / 2, app.screen.height / 2)
+  const now = performance.now()
+  scene.place(motion.at(now), app.screen.width / 2, app.screen.height / 2, effects.live(now), now)
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
   ring.clear()
@@ -166,6 +191,7 @@ function show(json: unknown) {
   history = loadHistory(json)
   selected = hovered = built = undefined
   tree = buildTree(history)
+  heat = buildHeat(history)
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
   view.playing = false
@@ -182,7 +208,7 @@ app.ticker.add((ticker) => {
     seek(advance(view.timeline, view.time, ticker.deltaMS))
     if (view.time >= view.timeline.end) view.playing = false
   }
-  const moving = motion.moving(performance.now())
+  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0
   if (dirty || moving) {
     draw()
     // Stay due while moving, so the first tick after the tween draws its end state.

@@ -4,6 +4,11 @@ import type { HistoryFileEntry } from '../history'
 /** Distance between rings: a Node's ring is its depth. */
 export const RING = 40
 
+export interface Position {
+  x: number
+  y: number
+}
+
 /**
  * The Positions of every living Node at one Commit. A Node's index is its place in
  * `paths`: Directories first, each after its parent, then Files.

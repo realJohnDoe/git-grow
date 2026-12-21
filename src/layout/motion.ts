@@ -1,5 +1,5 @@
 import type { HistoryFileEntry } from '../history'
-import { layoutAt, type Layout } from './index.ts'
+import { layoutAt, type Layout, type Position } from './index.ts'
 
 /** The tween between two Commits' layouts, at most this long. */
 export const TWEEN_MS = 350
@@ -58,6 +58,12 @@ export class Motion {
     if (k === 1) return to
     for (let i = 0; i < to.length; i++) shown[i] = from[i]! + (to[i]! - from[i]!) * k
     return shown
+  }
+
+  /** Where `path` started the current tween, if it is a Node of it. */
+  origin(path: string): Position | undefined {
+    const i = this.index.get(path)
+    return i === undefined ? undefined : { x: this.from[2 * i]!, y: this.from[2 * i + 1]! }
   }
 
   /** True while a tween is still moving. */
