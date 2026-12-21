@@ -1,3 +1,4 @@
 node_modules
 dist
 public/fixture.history.json
+dist-profile
