@@ -5,6 +5,9 @@ export type ChangeKind = 'added' | 'modified' | 'deleted' | 'moved'
 export interface HistoryCommit {
   hash: string
   date: Date
+  /** The Author's email (their identity) and name, after `.mailmap`. */
+  email: string
+  name: string
 }
 
 export interface HistoryFileEntry {
@@ -19,7 +22,7 @@ interface RawChange {
 }
 
 interface RawHistory {
-  commits: { hash: string; date: string; changes: RawChange[] }[]
+  commits: { hash: string; date: string; email: string; name: string; changes: RawChange[] }[]
 }
 
 /** What one Commit does to one File (a Change). */
@@ -68,7 +71,7 @@ export function loadHistory(json: unknown): History {
   let last: { index: number; files: HistoryFileEntry[] } | undefined
 
   return {
-    commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date) })),
+    commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date), email: c.email, name: c.name })),
     changesAt: (index) => raw.commits[index]?.changes ?? [],
     filesAt(index) {
       if (last?.index === index) return last.files
