@@ -110,3 +110,16 @@ describe('a selection with no Contributions', () => {
     expect(buildContributions(loadHistory({ commits: [] })).query({})).toMatchObject({ people: [], places: [], bars: [] })
   })
 })
+
+describe('two Authors who share a name', () => {
+  const by = (date: string, email: string, name: string, file: number, path: string) => ({ ...commit(date, name, [[file, 'added', path]]), email })
+  const twins = buildContributions(
+    loadHistory({ commits: [by('2010-01-01', 'ann@x.org', 'Ann', 0, 'a/f'), by('2011-01-01', 'ann@y.org', 'Ann', 1, 'b/f'), by('2012-01-01', 'bob@x.org', 'Bob', 2, 'b/g')] }),
+  )
+
+  it('are told apart by their email, in every selection, and nobody else', () => {
+    expect(twins.topAuthors.map((a) => a.name)).toEqual(['Ann (ann@x.org)', 'Ann (ann@y.org)', 'Bob'])
+    expect(names(twins.query({ path: 'a' }).people)).toEqual(['Ann (ann@x.org)'])
+    expect(twins.author('ann@y.org').name).toBe('Ann (ann@y.org)')
+  })
+})
