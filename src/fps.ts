@@ -7,8 +7,8 @@
 const enabled = new URLSearchParams(location.search).has('fps')
 const KEEP = 20_000
 
-/** Milliseconds per sample, by name: `frame`, `layout` (per Commit) and `draw` (per frame). */
-const samples: Record<string, number[]> = { frame: [], layout: [], draw: [] }
+/** Milliseconds per sample, by name: `frame`, `layout` and `effects` (per Commit) and `draw` (per frame). */
+const samples: Record<string, number[]> = { frame: [], layout: [], effects: [], draw: [] }
 
 function record(name: string, ms: number) {
   const list = (samples[name] ??= [])
