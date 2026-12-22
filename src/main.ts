@@ -5,12 +5,11 @@ import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
 import { buildFileHeat, heatColor, NONE_COLOR } from './heat'
 import { loadHistory, type History } from './history'
-import { RING, type Layout } from './layout'
+import { buildLayouts, RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
-import { buildTree, type Tree } from './tree'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
 import { directoryOf, personColor, rgb } from './ui/words.ts'
@@ -43,18 +42,19 @@ const MAX_FIT = 1.5
 const MIN_SPAN = 0.2
 
 let history: History | undefined
-let tree: Tree | undefined
 /** The Heat of each File, counting what is selected. */
 let fileHeat: ReturnType<typeof buildFileHeat> | undefined
-const motion = new Motion()
+let motion = new Motion(buildLayouts([]))
 const gestures = new Gestures()
 const effects = new Effects()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
 let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
 /** The layout the scene's particles are built for. */
 let built: Layout | undefined
-/** The time the scene's colours are for. */
+/** The time the scene's colours are for, or during a drag were last worked out for. */
 let tinted: number | undefined
+/** The colour of each File coloured since then, by File id. */
+const colors = new Map<number, number>()
 let grid: Grid | undefined
 let contributions: Contributions | undefined
 /** The tree is scaled about the middle of the box to fit it; `fit` is that scale. */
@@ -65,12 +65,6 @@ let hovered: string | undefined
 let info: { key: string; text: string } | undefined
 /** A draw is due: the ticker draws, so a Commit step never builds a frame Pixi won't render. */
 let dirty = false
-
-/** Where each Node is shown at `now`, by Path. */
-function positions(now: number) {
-  const xy = motion.at(now)
-  return new Map(motion.layout.paths.map((p, i) => [p, { x: xy[2 * i]!, y: xy[2 * i + 1]! }]))
-}
 
 /**
  * Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes.
@@ -83,12 +77,15 @@ function seek(time: number, now = performance.now()) {
   const index = timeline.commitAt(view.time)
   if (index === view.index) return
   // Only a step forward plays the landed Commit's effects; a jump back or a first show plays none.
-  const before = now > -Infinity && index > view.index && view.index >= 0 ? positions(now) : undefined
-  const previous = view.index
+  const forward = now > -Infinity && index > view.index && view.index >= 0
+  const { filesAt, changesAt } = history
   view.index = index
-  view.files = history.filesAt(index).length
-  timed('layout', () => motion.go(history!.filesAt(index), now))
-  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now)
+  timed('layout', () => {
+    const files = filesAt(index)
+    view.files = files.length
+    motion.go(files, now)
+  })
+  if (forward) timed('effects', () => effects.start(changesAt(index), motion, now))
   else effects.clear()
   dirty = true
 }
@@ -198,24 +195,33 @@ function play(ms: number) {
   if (done) view.playing = false
 }
 
+/** The colour of a File at the time shown. */
+function fileColor(file: number) {
+  const hit = fileHeat!(file, view.time)
+  return hit ? heatColor(rgb(personColor(hit.email, shown.top, view.author?.email)), hit.heat) : NONE_COLOR
+}
+
 function draw() {
   timed('draw', drawNow)
 }
 
 function drawNow() {
-  if (!history || !tree) return
-  if (built !== motion.layout) {
-    built = motion.layout
-    scene.rebuild(built, tree.edgesAt(view.index))
-    tinted = undefined
-  }
-  if (tinted !== view.time) {
-    const ids = new Map(history.filesAt(view.index).map((f) => [f.path, f.id]))
-    scene.tint((path) => {
-      const hit = fileHeat!(ids.get(path)!, view.time)
-      return hit ? heatColor(rgb(personColor(hit.email, shown.top, view.author?.email)), hit.heat) : NONE_COLOR
-    })
+  if (!history) return
+  const rebuilt = built !== motion.layout
+  if (rebuilt) scene.rebuild((built = motion.layout))
+  // During a drag the colours catch up together with the lists, which ask for it by clearing
+  // `tinted`. Until then only Files that have no colour yet get one.
+  const recolour = tinted === undefined || (!behind && tinted !== view.time)
+  if (recolour) {
+    colors.clear()
     tinted = view.time
+  }
+  if (recolour || rebuilt) {
+    scene.tint((file) => {
+      let color = colors.get(file)
+      if (color === undefined) colors.set(file, (color = fileColor(file)))
+      return color
+    })
   }
   const [width, height] = [app.screen.width, app.screen.height]
   const [cx, cy] = [width / 2, height / 2]
@@ -223,7 +229,8 @@ function drawNow() {
   const at = motion.at(now)
   // Fit the tree to the box, leaving room for the names.
   let reach = 0
-  for (let i = 0; i < at.length; i += 2) reach = Math.max(reach, Math.hypot(at[i]!, at[i + 1]!))
+  for (let i = 0; i < at.length; i += 2) reach = Math.max(reach, at[i]! ** 2 + at[i + 1]! ** 2)
+  reach = Math.sqrt(reach)
   const radius = Math.min((width - 2 * ROOM_X) / 2, (height - 2 * ROOM_Y) / 2)
   fit = Math.min(MAX_FIT, Math.max(0.05, radius / (reach + RING + 8)))
   const k = gestures.view.k
@@ -232,7 +239,7 @@ function drawNow() {
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
   app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
   scene.place(at, cx, cy, effects.live(now), now)
-  placed = { paths: scene.paths, points: scene.nodes }
+  placed = { paths: built!.paths, points: scene.nodes }
   grid = undefined
   drawSelection(cx, cy, k * fit)
   drawNames(width, height, radius)
@@ -242,8 +249,8 @@ function drawNow() {
 /** Outlines the selected Directory's wedge, or rings the selected File. */
 function drawSelection(cx: number, cy: number, scale: number) {
   ring.clear()
-  const id = view.path ? scene.ids.get(view.path) : undefined
-  if (id === undefined || !built) return
+  const id = view.path && built ? built.find(view.path) : -1
+  if (id < 0 || !built) return
   const stroke = { width: 2 / scale, color: '#f2f6fa' }
   if (id >= built.directories) {
     const node = scene.nodes[id]!
@@ -282,8 +289,8 @@ function drawNames(width: number, height: number, radius: number) {
   if (layout) {
     const sel = view.path
     const near = (p: string) => !!sel && (p === sel || p.startsWith(sel + '/') || sel.startsWith(p + '/'))
-    const id = sel ? scene.ids.get(sel) : undefined
-    if (id !== undefined && id < layout.directories) wanted.push({ path: sel, angle: (layout.spans[2 * id]! + layout.spans[2 * id + 1]!) / 2, picked: true })
+    const id = sel ? layout.find(sel) : -1
+    if (id >= 0 && id < layout.directories) wanted.push({ path: sel, angle: (layout.spans[2 * id]! + layout.spans[2 * id + 1]!) / 2, picked: true })
     for (let i = 1; i < layout.directories; i++) {
       const path = layout.paths[i]!
       const [a0, a1] = [layout.spans[2 * i]!, layout.spans[2 * i + 1]!]
@@ -431,7 +438,7 @@ canvas.addEventListener(
 function show(json: unknown) {
   history = loadHistory(json)
   hovered = built = wedge = info = topOf = undefined
-  tree = buildTree(history)
+  motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   shown.top = contributions.topAuthors
   view.author = undefined

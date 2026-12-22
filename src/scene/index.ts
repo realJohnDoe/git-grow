@@ -1,7 +1,6 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type Renderer } from 'pixi.js'
 import { easeOutBack, progress, type Effect } from '../effects'
 import type { Layout } from '../layout'
-import type { Edge } from '../tree'
 
 /** The radius of the circle texture, large enough to stay sharp at the deepest zoom. */
 const TEXTURE_RADIUS = 64
@@ -22,23 +21,29 @@ const mix = (a: number, b: number, f: number) =>
 const layer = () =>
   new ParticleContainer({ dynamicProperties: { position: true, vertex: true, rotation: true, color: true } })
 
+/** Gives a layer `count` particles, keeping the ones it has. */
+function resize(layer: ParticleContainer, count: number, make: () => Particle) {
+  const particles = layer.particleChildren
+  // Pixi must hear only of new particles: what it uploads once is the same for all of a layer.
+  if (particles.length < count) layer.update()
+  while (particles.length < count) particles.push(make())
+  particles.length = count
+}
+
 /**
  * The drawn tree: a particle per Node and per edge, so a frame only moves them and
- * Pixi never re-tessellates. The particles are rebuilt only when the Commit changes.
+ * Pixi never re-tessellates. Any particle can stand for any Node, so a new Commit reuses them.
  * Edges are under Directories, which are under Files.
  */
 export class Scene {
   readonly root = new Container()
-  /** The Paths of the Nodes, Directories first; a Node's id is its index. */
-  paths: string[] = []
-  /** The particle of each Node, by id. */
-  nodes: Particle[] = []
-  private ends: [number, number][] = []
-  /** The id of each Node by Path. */
-  ids = new Map<string, number>()
-  private directories = 0
+  /** The particle of each Node, by id: its index in the layout. */
+  readonly nodes: Particle[] = []
+  /** The edge to each Node from its Directory: edge `i` is Node `i + 1`'s, as the Root has none. */
+  private readonly lines: Particle[] = []
+  private layout: Layout | undefined
   /** The colour of each Node, by id. */
-  private colors: ArrayLike<number> = []
+  private colors: number[] = []
   /** The Nodes whose size or tint an effect changed last frame, to put back. */
   private touched: number[] = []
   /** What effects draw besides the particles: rings, trails and the dying. */
@@ -57,34 +62,33 @@ export class Scene {
       textureSourceOptions: { autoGenerateMipmaps: true },
     })
     disc.destroy()
+    this.circles.particleChildren = this.nodes
+    this.edges.particleChildren = this.lines
     this.root.addChild(this.edges, this.circles, this.overlay)
   }
 
-  /** Makes the particles for a Commit's Nodes, indexed as its layout is, and its edges. */
-  rebuild(layout: Layout, edges: Edge[]) {
-    this.paths = layout.paths
-    const id = (this.ids = new Map(this.paths.map((p, i) => [p, i])))
-    this.directories = layout.directories
+  /** Shows a Commit's Nodes, indexed as its layout is, and their edges. `tint` must follow, as it gives them their colours. */
+  rebuild(layout: Layout) {
+    this.layout = layout
     this.touched = []
-    this.nodes = this.paths.map((_, i) => {
-      const { radius, color } = this.look(i)
-      const scale = radius / TEXTURE_RADIUS
-      return new Particle({ texture: this.circle, anchorX: 0.5, anchorY: 0.5, scaleX: scale, scaleY: scale, tint: color })
-    })
-    this.ends = edges.map((e) => [id.get(e.parent) ?? 0, id.get(e.child) ?? 0])
-    this.circles.particleChildren = this.nodes
-    this.edges.particleChildren = this.ends.map(() => new Particle({ texture: Texture.WHITE, anchorY: 0.5, tint: EDGE_COLOR }))
-    this.circles.update()
-    this.edges.update()
+    const count = layout.paths.length
+    resize(this.circles, count, () => new Particle({ texture: this.circle, anchorX: 0.5, anchorY: 0.5 }))
+    resize(this.edges, count - 1, () => new Particle({ texture: Texture.WHITE, anchorY: 0.5, tint: EDGE_COLOR }))
+    // A reused particle may have been another kind of Node, or in the middle of an effect.
+    for (let i = 0; i < count; i++) {
+      const node = this.nodes[i]!
+      node.scaleX = node.scaleY = this.look(i).radius / TEXTURE_RADIUS
+    }
   }
 
   private look(id: number) {
-    return id < this.directories ? DIRECTORY : FILE
+    return id < this.layout!.directories ? DIRECTORY : FILE
   }
 
-  /** Colours every Node: Files by `fileColor`, Directories always the same. */
-  tint(fileColor: (path: string) => number) {
-    this.colors = this.paths.map((path, i) => (i < this.directories ? DIRECTORY.color : fileColor(path)))
+  /** Colours every Node: Files by `fileColor`, given the File id, Directories always the same. */
+  tint(fileColor: (file: number) => number) {
+    const { files, directories } = this.layout!
+    this.colors = Array.from(files, (file, i) => (i < directories ? DIRECTORY.color : fileColor(file)))
     for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = this.colors[i]!
   }
 
@@ -94,16 +98,18 @@ export class Scene {
       this.nodes[i]!.x = cx + xy[2 * i]!
       this.nodes[i]!.y = cy + xy[2 * i + 1]!
     }
-    const lines = this.edges.particleChildren
-    for (let i = 0; i < lines.length; i++) {
-      const [a, b] = this.ends[i]!
-      const from = this.nodes[a]!
-      const to = this.nodes[b]!
-      const line = lines[i]!
+    const { parents } = this.layout!
+    for (let i = 0; i < this.lines.length; i++) {
+      const from = this.nodes[parents[i + 1]!]!
+      const to = this.nodes[i + 1]!
+      const line = this.lines[i]!
+      const dx = to.x - from.x
+      const dy = to.y - from.y
       line.x = from.x
       line.y = from.y
-      line.scaleX = Math.hypot(to.x - from.x, to.y - from.y)
-      line.rotation = Math.atan2(to.y - from.y, to.x - from.x)
+      // Not `Math.hypot`, which is several times slower.
+      line.scaleX = Math.sqrt(dx * dx + dy * dy)
+      line.rotation = Math.atan2(dy, dx)
     }
     this.applyEffects(effects, now, cx, cy)
   }
@@ -119,13 +125,13 @@ export class Scene {
     const g = this.overlay.clear()
     for (const e of effects) {
       const p = progress(e, now)
-      const id = this.ids.get(e.path)
-      const node = id === undefined ? undefined : this.nodes[id]
+      const id = this.layout!.find(e.path)
+      const node = this.nodes[id]
       if (e.kind === 'deleted' && e.at) {
         const { radius, color } = e.directory ? DIRECTORY : FILE
         g.circle(cx + e.at.x, cy + e.at.y, radius * (1 - p)).fill({ color, alpha: 1 - p })
       }
-      if (id === undefined || !node) continue
+      if (!node) continue
       const { radius } = this.look(id)
       if (e.kind === 'added') node.scaleX = node.scaleY = (radius / TEXTURE_RADIUS) * Math.max(0, easeOutBack(p))
       else if (e.kind === 'modified') g.circle(node.x, node.y, radius + RING_REACH * p).stroke({ width: 2, color: RING_COLOR, alpha: 1 - p })
