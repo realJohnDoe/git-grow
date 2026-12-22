@@ -328,7 +328,31 @@ function drawNames(width: number, height: number, radius: number) {
   for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
 }
 
-/** The Commit Date of the last Change to a File, or to anything under a Directory. */
+/** The last answer of `topAuthor`, kept while only the Commit shown changes, as playing does often. */
+let topOf: { key: string; name?: string } | undefined
+
+/** The name of who made the most Contributions to a Path, in the selected period. */
+function topAuthor(path: string): string | undefined {
+  const period = view.period
+  const key = `${period?.from}:${period?.to}:${path}`
+  if (topOf?.key === key) return topOf.name
+  const counts = new Map<string, { name: string; n: number }>()
+  let top: { name: string; n: number } | undefined
+  let previous: unknown
+  contributions?.work({ path, period }, (c) => {
+    // Visited once per File, and also after the period ends.
+    if (c === previous || (period && c.date.getTime() >= period.to)) return
+    previous = c
+    const who = counts.get(c.email) ?? { name: c.name, n: 0 }
+    counts.set(c.email, who)
+    who.n++
+    if (!top || who.n > top.n) top = who
+  })
+  topOf = { key, name: top?.name }
+  return top?.name
+}
+
+/** A Node's Path, the Commit Date of the last Change to it or anything under it, and its top Author. */
 function describe(path: string): string {
   if (!history) return ''
   const index = view.index
@@ -339,7 +363,8 @@ function describe(path: string): string {
     if (hit) last = history.commits[i]!.date
   }
   const date = last ? ` · last changed ${last.toISOString().slice(0, 10)}` : ''
-  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}`
+  const by = topAuthor(path)
+  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}${by ? ` · most by ${by}` : ''}`
 }
 
 function showPanel() {
@@ -348,7 +373,7 @@ function showPanel() {
     panel.hidden = true
     return
   }
-  const key = `${view.index}:${path}`
+  const key = `${view.index}:${view.period?.from}:${view.period?.to}:${path}`
   if (info?.key !== key) info = { key, text: describe(path) }
   panel.textContent = info.text
   panel.hidden = false
@@ -420,7 +445,7 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  hovered = built = wedge = undefined
+  hovered = built = wedge = info = topOf = undefined
   tree = buildTree(history)
   contributions = buildContributions(history)
   shown.top = contributions.topAuthors

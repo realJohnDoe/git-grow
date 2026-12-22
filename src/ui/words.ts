@@ -68,7 +68,7 @@ export function headlineText(h: Headline, o: { author?: Author; path: string; re
 
 /** The line under the headline. */
 export function subText(h: Headline, o: { author?: Author; path: string }): string {
-  if (!h.contributions) return 'Nothing here. Clear one of the choices below to see more.'
+  if (!h.contributions) return 'Nothing here. Clear one of your choices to see more.'
   if (o.author) {
     const parts = []
     if (h.place) parts.push(`Most in ${shortPath(h.place, o.path)}.`)
