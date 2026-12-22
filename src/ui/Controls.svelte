@@ -345,7 +345,8 @@
     height: 100dvh;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    /* A small phone has no room for everything above the lists, so the page scrolls. */
+    overflow: hidden auto;
     font-family: system-ui, sans-serif;
     color: #f2f6fa;
   }
@@ -423,9 +424,10 @@
     color: #c3ceda;
   }
   #stage {
-    flex: none;
     position: relative;
+    /* Gives the lists some room before the page has to scroll. */
     height: clamp(220px, 36dvh, 420px);
+    min-height: 200px;
     overflow: hidden;
   }
   #stage :global(canvas) {
@@ -636,8 +638,9 @@
     cursor: pointer;
   }
   .lists {
-    flex: 1;
-    min-height: 0;
+    /* At least four rows of 52 px. The height stays bounded, so the list draws only the rows in view. */
+    flex: 1 0 208px;
+    min-height: 208px;
     display: flex;
     flex-direction: column;
   }
