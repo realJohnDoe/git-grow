@@ -10,7 +10,7 @@ export const view = $state<{
   timeline: Timeline | undefined
   /** The time of the tree shown: the end of the period. */
   time: number
-  /** The selected period; `undefined` is all time. */
+  /** From the first Commit to `time`; `undefined` is all time. */
   period: Period | undefined
   /** The Commit shown, -1 before the first. */
   index: number
@@ -39,12 +39,8 @@ export const shown = new Shown()
 
 /** What the controls ask for, set by main.ts. */
 export const actions: {
-  /** Moves the end of the period. */
+  /** Moves the end of the period, which always starts at the first Commit. */
   moveEnd(time: number): void
-  /** Selects a period while it is being dragged. */
-  dragPeriod(period: Period): void
-  /** Selects a period, or clears it, and opens the list that goes with it. */
-  pickPeriod(period: Period | undefined): void
   toggle(): void
   /** Selects an Author, or clears them when they are selected already. */
   pickAuthor(author: Author): void
@@ -56,8 +52,6 @@ export const actions: {
   openRepo(value: string): void
 } = {
   moveEnd() {},
-  dragPeriod() {},
-  pickPeriod() {},
   toggle() {},
   pickAuthor() {},
   pickPath() {},

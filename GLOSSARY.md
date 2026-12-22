@@ -52,7 +52,7 @@ Real time from the first Commit's Commit Date to the last one's. Playback moves 
 _Avoid_: slider, history (for the axis)
 
 **Period**:
-A selected stretch of the Timeline. Who, where and when are answered for it, and the tree shown is the one at its end. Without one, everything is all time.
+The stretch of the Timeline from the first Commit to a selected end. Its start cannot be changed. Who and where are answered for it, and the tree shown is the one at its end. When it ends at the last Commit, it is all time.
 _Avoid_: range, window, time filter
 
 **Heat**:

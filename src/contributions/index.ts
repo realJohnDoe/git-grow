@@ -37,15 +37,6 @@ export interface Place {
   top: Author
 }
 
-export interface Year {
-  year: number
-  contributions: number
-  people: number
-  top?: Author
-  /** The Path of the place with the most Contributions that year. */
-  place?: string
-}
-
 export interface Bar {
   year: number
   /** 1 to 4. */
@@ -73,8 +64,6 @@ export interface Answer {
   people: Person[]
   /** What is directly under the Path at the end of the period, most Contributions first. */
   places: Place[]
-  /** Every year of the history, newest first, whichever period is selected. */
-  years: Year[]
   /** Every quarter of the history, oldest first, whichever period is selected. */
   bars: Bar[]
 }
@@ -282,7 +271,7 @@ export function buildContributions(history: History): Contributions {
       for (let q = firstQuarter; q <= lastQuarter; q++) {
         bars.push({ year: Math.floor(q / 4), quarter: (q % 4) + 1, counts: new Array<number>(top.length + 1).fill(0), total: totalPerQuarter.get(q) ?? 0 })
       }
-      const years = new Map<number, { n: number; by: Map<string, number>; at: Map<string, number> }>()
+      const years = new Map<number, number>()
       const places = new Map<Child, { n: number; by: Map<string, number> }>()
       const by = new Map<string, number>()
       let count = 0
@@ -291,16 +280,11 @@ export function buildContributions(history: History): Contributions {
         const slot = top.indexOf(c.email)
         bars[quarterOf(c.date) - firstQuarter]!.counts[slot < 0 ? top.length : slot]!++
         const y = c.date.getUTCFullYear()
-        let year = years.get(y)
-        if (!year) years.set(y, (year = { n: 0, by: new Map(), at: new Map() }))
-        year.n++
-        bump(year.by, c.email)
-        const children = placesOf(i)
-        for (const child of children) if (notable(child)) bump(year.at, child.path)
+        bump(years, y)
         if (!within(c, period)) continue
         count++
         bump(by, c.email)
-        for (const child of children) {
+        for (const child of placesOf(i)) {
           let place = places.get(child)
           if (!place) places.set(child, (place = { n: 0, by: new Map() }))
           place.n++
@@ -309,17 +293,10 @@ export function buildContributions(history: History): Contributions {
       }
 
       const placeList = [...places].sort(([a, p], [b, q]) => q.n - p.n || byName(a.path, b.path))
-      const yearList: Year[] = []
-      for (let y = Math.floor(lastQuarter / 4); y >= Math.floor(firstQuarter / 4); y--) {
-        const year = years.get(y)
-        const who = year && most(year.by, byRank)
-        yearList.push({ year: y, contributions: year?.n ?? 0, people: year?.by.size ?? 0, top: who === undefined ? undefined : authors.get(who), place: year && most(year.at, byName) })
-      }
-
       const from = period ? new Date(period.from).getUTCFullYear() : -Infinity
       const to = period ? new Date(period.to - 1).getUTCFullYear() : Infinity
-      const busiest = yearList.filter((y) => y.year >= from && y.year <= to && y.contributions)
-      busiest.sort((a, b) => b.contributions - a.contributions)
+      // The latest of equally busy years.
+      const busiest = most(new Map([...years].filter(([y]) => y >= from && y <= to)), (a, b) => b - a)
 
       return {
         headline: {
@@ -330,11 +307,10 @@ export function buildContributions(history: History): Contributions {
             .slice(0, 2)
             .map(([email, n]) => ({ author: authors.get(email)!, contributions: n })),
           place: placeList.find(([child]) => notable(child))?.[0].path,
-          busiestYear: from === to ? undefined : busiest[0]?.year,
+          busiestYear: from === to ? undefined : busiest,
         },
         people,
         places: placeList.map(([child, p]) => ({ ...child, contributions: p.n, people: p.by.size, top: authors.get(most(p.by, byRank)!)! })),
-        years: yearList,
         bars,
       }
     },

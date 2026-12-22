@@ -8,12 +8,12 @@ import { loadHistory, type History } from './history'
 import { RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
-import { advance, buildTimeline, type Period } from './timeline'
+import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import { buildTree, type Tree } from './tree'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { afterPath, afterPeriod, afterPerson, directoryOf, personColor, rgb } from './ui/words.ts'
+import { directoryOf, personColor, rgb } from './ui/words.ts'
 
 mount(Controls, { target: document.querySelector('#ui')! })
 const stage = document.querySelector<HTMLElement>('#stage')!
@@ -106,61 +106,40 @@ function ask() {
   dirty = true
 }
 
-function choose(author: Author | undefined, path: string, tab: typeof view.tab) {
+function choose(author: Author | undefined, path: string) {
   view.author = author
   view.path = path
-  view.tab = tab
   info = undefined
   ask()
 }
 
-actions.pickAuthor = (author) => {
-  const next = afterPerson({ author: view.author?.email, path: view.path }, author.email)
-  choose(next.author ? author : undefined, view.path, next.tab)
-}
-actions.pickPath = (path) => {
-  const next = afterPath({ author: view.author?.email, path: view.path }, path)
-  choose(view.author, next.path, next.tab)
-}
-actions.clearAuthor = () => choose(undefined, view.path, 'who')
-actions.clearPath = () => (view.path === '' ? undefined : choose(view.author, '', 'where'))
-/** Selects a period and shows the tree at its end. */
-function setPeriod(period: Period | undefined) {
-  view.period = period
+actions.pickAuthor = (author) => choose(author.email === view.author?.email ? undefined : author, view.path)
+actions.pickPath = (path) => choose(view.author, path === view.path ? '' : path)
+actions.clearAuthor = () => choose(undefined, view.path)
+actions.clearPath = () => (view.path === '' ? undefined : choose(view.author, ''))
+
+/** The period from the first Commit to `time`, or all time at the end of the Timeline. */
+const until = (timeline: Timeline, time: number): Period | undefined => (time < timeline.end ? { from: timeline.start, to: time + 1 } : undefined)
+
+/** Ends the period at `time` and shows the tree there. */
+function endAt(timeline: Timeline, time: number) {
+  view.period = until(timeline, time)
   ask()
-  if (view.timeline) seek(period ? period.to - 1 : view.timeline.end)
+  seek(time)
 }
-
-/** The period was made by playing without one, so more playing grows it rather than slides it. */
-let growing = false
-
-/** A period the user selects, which ends any playing. */
-function select(period: Period | undefined) {
-  view.playing = growing = false
-  setPeriod(period)
-}
-
-/** The period, or all time if it covers the whole Timeline. */
-const narrowed = (p: Period) => (view.timeline && p.from <= view.timeline.start && p.to > view.timeline.end ? undefined : p)
 
 actions.moveEnd = (time) => {
   const timeline = view.timeline
   if (!timeline) return
   const end = Math.min(timeline.end, Math.max(timeline.start, time))
-  select(narrowed({ from: Math.min(view.period?.from ?? timeline.start, end), to: end + 1 }))
-}
-actions.dragPeriod = (period) => {
-  const next = narrowed(period)
   // Most moves of a drag stay in the same quarter.
-  if (next?.from !== view.period?.from || next?.to !== view.period?.to) select(next)
-}
-actions.pickPeriod = (period) => {
-  view.tab = afterPeriod({ author: view.author?.email, path: view.path }, period)
-  select(period)
+  if (!view.playing && end === view.time) return
+  view.playing = false
+  endAt(timeline, end)
 }
 actions.reset = () => {
-  select(undefined)
-  choose(undefined, '', 'who')
+  if (view.timeline) actions.moveEnd(view.timeline.end)
+  choose(undefined, '')
 }
 
 /** While playing, how often the period and the lists catch up with the tree. */
@@ -172,11 +151,9 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 /** Wall clock since the period caught up, or since the last step. */
 let waited = 0
 
-/** Moves the end of the period to the tree's time, taking the start along unless it grows. */
+/** Moves the end of the period to the tree's time. */
 function follow() {
-  const { period, time } = view
-  if (!period) return
-  view.period = { from: growing ? period.from : time + 1 - (period.to - period.from), to: time + 1 }
+  view.period = until(view.timeline!, view.time)
   ask()
 }
 
@@ -188,14 +165,8 @@ actions.toggle = () => {
     follow()
     return
   }
-  const period = view.period
-  if (!period) {
-    growing = true
-    setPeriod({ from: timeline.start, to: timeline.start + 1 })
-  } else if (!growing && period.to > timeline.end) {
-    // A period at the end slides again from the start.
-    setPeriod({ from: timeline.start, to: timeline.start + period.to - period.from })
-  }
+  // From the end, it plays again from the first Commit.
+  if (!view.period) endAt(timeline, timeline.start)
   waited = 0
   view.playing = true
 }
@@ -211,8 +182,7 @@ function play(ms: number) {
   // A large history takes long to answer, so it is asked less often.
   if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return
   waited = 0
-  if (done && growing) select(undefined)
-  else follow()
+  follow()
   if (done) view.playing = false
 }
 
@@ -451,9 +421,8 @@ function show(json: unknown) {
   shown.top = contributions.topAuthors
   view.author = undefined
   view.path = ''
-  view.tab = 'who'
   view.period = undefined
-  view.playing = growing = false
+  view.playing = false
   ask()
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))

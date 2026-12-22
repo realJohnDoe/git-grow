@@ -7,17 +7,11 @@ export interface Period {
   to: number
 }
 
-/** The calendar year, in UTC. */
-export const yearPeriod = (year: number): Period => ({ from: Date.UTC(year, 0, 1), to: Date.UTC(year + 1, 0, 1) })
-
-/** The first moment of the quarter `later` quarters after the one holding `time`, in UTC. */
-function quarterStart(time: number, later: number): number {
+/** The last moment of the quarter, a bar of the Timeline, that holds `time`, in UTC. */
+export function quarterEnd(time: number): number {
   const date = new Date(time)
-  return Date.UTC(date.getUTCFullYear(), (Math.floor(date.getUTCMonth() / 3) + later) * 3, 1)
+  return Date.UTC(date.getUTCFullYear(), (Math.floor(date.getUTCMonth() / 3) + 1) * 3, 1) - 1
 }
-
-/** The whole quarters, the Timeline's bars, from one time to another, in either order. */
-export const quarters = (a: number, b: number): Period => ({ from: quarterStart(Math.min(a, b), 0), to: quarterStart(Math.max(a, b), 1) })
 
 export interface Timeline {
   /** The first Commit's Commit Date, in ms. */
