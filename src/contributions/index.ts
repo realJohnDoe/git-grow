@@ -1,6 +1,7 @@
 /** Who contributed, where and when: what the screens draw for a selection. No DOM, no Pixi. */
 
 import type { Contribution, History } from '../history'
+import { latest } from '../latest.ts'
 import { barMonths, barOf, barStart, buildTimeline, type Period } from '../timeline'
 
 export interface Selection {
@@ -74,6 +75,11 @@ export interface Contributions {
   topAuthors: Author[]
   query(selection: Selection): Answer
   /**
+   * Says of a File whether all its work counts for the Path, because it is there at the end of the
+   * period or at the last Commit. Of any other File only the work done while it was there counts.
+   */
+  holds(path: string, period?: Period): (file: number) => boolean
+  /**
    * Visits every File of every Contribution the selection counts, oldest first. The end of the
    * period only says where Files are: what is dated after it is visited too, for the caller to
    * bound by time, so that playing does not have to ask again for the tree.
@@ -93,11 +99,14 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 const bump = <K>(map: Map<K, number>, key: K) => map.set(key, (map.get(key) ?? 0) + 1)
 
 /** The key with the highest count; `tie` orders equal counts. */
-function most<K>(counts: Map<K, number>, tie: (a: K, b: K) => number): K | undefined {
+function most<K>(counts: Iterable<[K, number]>, tie: (a: K, b: K) => number): K | undefined {
   let best: [K, number] | undefined
   for (const [key, n] of counts) if (!best || n > best[1] || (n === best[1] && tie(key, best[0]) < 0)) best = [key, n]
   return best?.[0]
 }
+
+/** The number of no Path at all, or of nothing else that is numbered. */
+const NONE = -1
 
 interface Child {
   path: string
@@ -132,186 +141,234 @@ export function buildContributions(history: History): Contributions {
   const lastCommit = history.commits.length - 1
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
 
+  // Every question goes over every File of every Contribution, 150,000 of them in django, so these and
+  // the Paths are numbered and kept in flat arrays. What a Path means for a question is worked out once per Path.
+  const paths: string[] = []
+  const numbers = new Map<string, number>()
+  const numberOf = (path: string) => {
+    let n = numbers.get(path)
+    if (n === undefined) numbers.set(path, (n = paths.push(path) - 1))
+    return n
+  }
+
   // Where each File was from each Commit that added, moved or deleted (no Path) it.
-  const moves = new Map<number, { commit: number; path?: string }[]>()
+  const moves = new Map<number, { commit: number; path: number }[]>()
   history.commits.forEach((_, commit) => {
     for (const ch of history.changesAt(commit)) {
-      if (ch.kind !== 'modified') push(moves, ch.file, { commit, path: ch.kind === 'deleted' ? undefined : ch.path })
+      if (ch.kind !== 'modified') push(moves, ch.file, { commit, path: ch.kind === 'deleted' ? NONE : numberOf(ch.path) })
     }
   })
   /** The last Path the File had up to `commit`, or its first one if it was not on the main line yet. */
   const pathBy = (file: number, commit: number) => {
     const list = moves.get(file)
-    return list?.findLast((m) => m.commit <= commit && m.path !== undefined)?.path ?? list?.[0]?.path
+    return list?.findLast((m) => m.commit <= commit && m.path !== NONE)?.path ?? list?.[0]?.path ?? NONE
   }
 
-  // Per Contribution, the Paths of its Files at the time. Merged work is timed by its own date.
-  const then = all.map((c) => {
+  // The Files of Contribution `i` are `fileAt[k]` for `k` from `starts[i]` to `starts[i + 1]`, and
+  // `thenAt[k]` is the Path of each at the time. Merged work is timed by its own date.
+  const starts = [0]
+  for (const c of all) starts.push(starts[starts.length - 1]! + c.files.length)
+  const fileAt = new Int32Array(starts[all.length]!)
+  const thenAt = new Int32Array(fileAt.length)
+  let files = 0
+  for (const file of moves.keys()) files = Math.max(files, file + 1)
+  all.forEach((c, i) => {
     const commit = c.hash === history.commits[c.commit]!.hash ? c.commit : Math.min(c.commit, timeline.commitAt(c.date.getTime()))
-    return c.files.map((file) => pathBy(file, commit))
+    c.files.forEach((file, j) => {
+      fileAt[starts[i]! + j] = file
+      thenAt[starts[i]! + j] = pathBy(file, commit)
+      files = Math.max(files, file + 1)
+    })
   })
 
-  const byFile = new Map<number, number[]>()
   const byAuthor = new Map<string, number[]>()
   const authors = new Map<string, Author>()
-  const totals = new Map<string, number>()
   all.forEach((c, i) => {
-    for (const file of c.files) push(byFile, file, i)
     push(byAuthor, c.email, i)
     authors.set(c.email, { email: c.email, name: c.name })
-    bump(totals, c.email)
   })
-  const ranked = [...totals.keys()].sort((a, b) => totals.get(b)! - totals.get(a)! || (a < b ? -1 : 1))
+  /** The Authors, most Contributions first, and the place of each in that order. */
+  const ranked = [...byAuthor].sort(([a, m], [b, n]) => n.length - m.length || (a < b ? -1 : 1)).map(([email]) => email)
   const rank = new Map(ranked.map((email, i) => [email, i]))
-  const byRank = (a: string, b: string) => rank.get(a)! - rank.get(b)!
-  const byName = (a: string, b: string) => (a < b ? -1 : 1)
   const top = ranked.slice(0, 3)
+  const byName = (a: string, b: string) => (a < b ? -1 : 1)
 
-  const final = new Map(history.filesAt(lastCommit).map((f) => [f.id, f.path]))
-  const everything = all.map((_, i) => i)
   const months = barMonths(timeline)
-  const barAt = (date: Date) => barOf(date.getTime(), months)
-  const firstBar = all.length ? barAt(all[0]!.date) : 0
-  const lastBar = all.length ? barAt(all[all.length - 1]!.date) : -1
-  const within = (c: Contribution, period: Selection['period']) => !period || (c.date.getTime() >= period.from && c.date.getTime() < period.to)
+  const times = all.map((c) => c.date.getTime())
+  const ranks = all.map((c) => rank.get(c.email)!)
+  const barAt = times.map((time) => barOf(time, months))
+  const yearAt = all.map((c) => c.date.getUTCFullYear())
+  const firstBar = barAt[0] ?? 0
+  const lastBar = barAt[barAt.length - 1] ?? -1
+
   const endOf = (period: Selection['period']) => (period ? timeline.commitAt(period.to - 1) : lastCommit)
-  const pathsAt = (commit: number) => new Map(history.filesAt(commit).map((f) => [f.id, f.path]))
-  /** True if File `k` of Contribution `i` was under `path` then, is at the end of the period or is at the last Commit. */
-  const isUnder = (i: number, k: number, atEnd: Map<number, string>, path: string) => {
-    const file = all[i]!.files[k]!
-    return under(then[i]![k], path) || under(atEnd.get(file), path) || under(final.get(file), path)
+  /** The Path of each File after a Commit, by File id. */
+  const pathsAt = (commit: number) => {
+    const at = new Int32Array(files).fill(NONE)
+    for (const [file, list] of moves) {
+      let i = list.length - 1
+      while (i >= 0 && list[i]!.commit > commit) i--
+      if (i >= 0) at[file] = list[i]!.path
+    }
+    return at
   }
+  const final = pathsAt(lastCommit)
+
+  /** For each Path, whether it is `dir` or under it, and which of `segments` it continues `dir` with. */
+  const inside = latest((dir: string) => {
+    const prefix = dir && dir + '/'
+    const segments: string[] = []
+    const seen = new Map<string, number>()
+    const segmentOf = new Int32Array(paths.length).fill(NONE)
+    const isUnder = Uint8Array.from(paths, (path, n) => {
+      if (path.startsWith(prefix)) {
+        const segment = path.slice(prefix.length).split('/', 1)[0]!
+        if (!seen.has(segment)) seen.set(segment, segments.push(segment) - 1)
+        segmentOf[n] = seen.get(segment)!
+      }
+      return under(path, dir) ? 1 : 0
+    })
+    return { isUnder, segments, segmentOf }
+  })
 
   /** Everything that does not depend on the Author, so that switching Authors does not redo it. */
-  function scope(path: string, period: Selection['period']) {
-    const atEnd = pathsAt(endOf(period))
-    const children = childrenOf(atEnd.values(), path)
-
-    let matches = everything
-    if (path) {
-      // Only the Files that were ever under the Path can put a Contribution there.
-      const found = new Set<number>()
-      for (const [file, list] of moves) {
-        if (list.some((m) => under(m.path, path))) for (const i of byFile.get(file) ?? []) found.add(i)
-      }
-      matches = [...found]
-        .filter((i) => all[i]!.files.some((_, k) => isUnder(i, k, atEnd, path)))
-        .sort((a, b) => a - b)
-    }
-
-    // A large history names the same Paths over and over, so each is looked up once, as is each Contribution.
-    const prefix = path && path + '/'
-    const childByPath = new Map<string, Child | null>()
-    const childAt = (p: string) => {
-      let child = childByPath.get(p)
-      if (child === undefined) {
-        const found = p.startsWith(prefix) ? children.get(p.slice(prefix.length).split('/', 1)[0]!) : undefined
-        childByPath.set(p, (child = found && under(p, found.path) ? found : null))
-      }
-      return child
-    }
-    const cache = new Array<Child[] | undefined>(all.length)
-    /** The places the Contribution is in: each of its Files at the time, at the end of the period and at the last Commit. */
-    const placesOf = (i: number) => {
-      let places = cache[i]
-      if (places) return places
-      places = cache[i] = []
-      const files = all[i]!.files
-      for (let k = 0; k < files.length; k++) {
-        const now = atEnd.get(files[k]!)
-        const later = final.get(files[k]!)
-        for (const p of [then[i]![k], now, later === now ? undefined : later]) {
-          const child = p === undefined ? null : childAt(p)
-          if (child && !places.includes(child)) places.push(child)
-        }
-      }
-      return places
-    }
+  const scope = latest((path: string, from: number, to: number, end: number) => {
+    const { isUnder, segments, segmentOf } = inside(path)
+    const atEnd = pathsAt(end)
+    const byPath = childrenOf(Array.from(atEnd.filter((p) => p !== NONE), (p) => paths[p]!), path)
+    const children = segments.map((segment) => byPath.get(segment))
+    // Which child each Path is in. A child that is a chain of Directories does not hold all of its first one.
+    const childAt = segmentOf.map((s, p) => (s !== NONE && children[s] && under(paths[p], children[s].path) ? s : NONE))
     // At the Root, only Directories count as the place someone worked in most.
     const notable = (child: Child) => path !== '' || child.kind === 'directory'
 
-    const people = new Map<string, { n: number; first: Date; last: Date; places: Map<string, number> }>()
-    const totalPerBar = new Map<number, number>()
-    for (const i of matches) {
-      const c = all[i]!
-      bump(totalPerBar, barAt(c.date))
-      if (!within(c, period)) continue
-      let person = people.get(c.email)
-      if (!person) people.set(c.email, (person = { n: 0, first: c.date, last: c.date, places: new Map() }))
-      person.n++
-      person.last = c.date
-      for (const child of placesOf(i)) if (notable(child)) bump(person.places, child.path)
+    /** An Author's Contributions to each child, and the last Contribution counted there. */
+    const counts = new Int32Array(segments.length)
+    const counted = new Int32Array(segments.length).fill(NONE)
+    let touched: number[] = []
+    const count = (p: number, i: number) => {
+      const s = p === NONE ? NONE : childAt[p]!
+      if (s === NONE || counted[s] === i) return
+      counted[s] = i
+      if (counts[s]!++ === 0) touched.push(s)
     }
-    const list: Person[] = [...people]
-      .sort(([a, p], [b, q]) => q.n - p.n || byRank(a, b))
-      .map(([email, p]) => ({ author: authors.get(email)!, contributions: p.n, first: p.first, last: p.last, place: most(p.places, byName) }))
+    // These run once per Contribution or File, and are functions of their own so that the browser
+    // compiles them early: written out in the loop over the Authors, the first answers took about twice as long.
+    /** Whether a File of the Contribution was under the Path then, is at the end of the period or is at the last Commit. */
+    const isIn = (i: number) => {
+      for (let k = starts[i]!; k < starts[i + 1]!; k++) {
+        const file = fileAt[k]!
+        // NONE is under nothing.
+        if (isUnder[thenAt[k]!] || isUnder[atEnd[file]!] || isUnder[final[file]!]) return true
+      }
+      return false
+    }
+    /** Counts a Contribution once in every child that one of its Files was in at those same three times. */
+    const countPlaces = (i: number) => {
+      for (let k = starts[i]!; k < starts[i + 1]!; k++) {
+        const file = fileAt[k]!
+        count(thenAt[k]!, i)
+        count(atEnd[file]!, i)
+        count(final[file]!, i)
+      }
+    }
 
-    return { matches, set: new Set(matches), placesOf, notable, people: list, totalPerBar }
-  }
+    /** Whether each Contribution is in the Path, whatever its date. */
+    const matches = new Uint8Array(all.length)
+    /** Who contributed in the period, by rank, with their Contributions to each child. */
+    const workers: { person: Person; places: [Child, number][] }[] = []
+    for (const email of ranked) {
+      let contributions = 0
+      let first = NONE
+      let last = NONE
+      for (const i of byAuthor.get(email)!) {
+        if (path && !isIn(i)) continue
+        matches[i] = 1
+        if (times[i]! < from || times[i]! >= to) continue
+        contributions++
+        if (first === NONE) first = i
+        last = i
+        countPlaces(i)
+      }
+      if (!contributions) continue
+      const places = touched.map((s): [Child, number] => [children[s]!, counts[s]!])
+      for (const s of touched) counts[s] = 0
+      touched = []
+      const place = most(places.filter(([child]) => notable(child)), (a, b) => byName(a.path, b.path))?.path
+      workers.push({ person: { author: authors.get(email)!, contributions, first: all[first]!.date, last: all[last]!.date, place }, places })
+    }
+    // The sort is stable, so equal counts stay by rank.
+    const people = workers.map((w) => w.person).sort((a, b) => b.contributions - a.contributions)
 
-  let memo: { key: string; value: ReturnType<typeof scope> } | undefined
+    return { matches, notable, workers, people }
+  })
 
   return {
     topAuthors: top.map((email) => authors.get(email)!),
+    holds(path, period) {
+      const { isUnder } = inside(path)
+      const atEnd = period ? pathsAt(endOf(period)) : final
+      return (file) => !path || !!(isUnder[atEnd[file]!] || isUnder[final[file]!])
+    },
     work({ author, path = '', period }, visit) {
+      const { isUnder } = inside(path)
       const atEnd = period ? pathsAt(endOf(period)) : final
       all.forEach((c, i) => {
-        if ((author !== undefined && c.email !== author) || (period && c.date.getTime() < period.from)) return
-        c.files.forEach((file, k) => {
-          if (isUnder(i, k, atEnd, path)) visit(c, file)
-        })
+        if ((author !== undefined && c.email !== author) || (period && times[i]! < period.from)) return
+        for (let k = starts[i]!; k < starts[i + 1]!; k++) {
+          const file = fileAt[k]!
+          if (!path || isUnder[thenAt[k]!] || isUnder[atEnd[file]!] || isUnder[final[file]!]) visit(c, file)
+        }
       })
     },
     query({ author, path = '', period }) {
-      const key = JSON.stringify([path, period?.from, period?.to])
-      if (memo?.key !== key) memo = { key, value: scope(path, period) }
-      const { matches, set, placesOf, notable, people, totalPerBar } = memo.value
-      const mine = author === undefined ? matches : (byAuthor.get(author) ?? []).filter((i) => set.has(i))
+      const { matches, notable, workers, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
+      const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
+      const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
       const bars: Bar[] = []
       for (let q = firstBar; q <= lastBar; q++) {
-        bars.push({ from: barStart(q, months), to: barStart(q + 1, months), counts: new Array<number>(top.length + 1).fill(0), total: totalPerBar.get(q) ?? 0 })
+        bars.push({ from: barStart(q, months), to: barStart(q + 1, months), counts: new Array<number>(top.length + 1).fill(0), total: 0 })
       }
       const years = new Map<number, number>()
-      const places = new Map<Child, { n: number; by: Map<string, number> }>()
-      const by = new Map<string, number>()
-      let count = 0
-      for (const i of mine) {
-        const c = all[i]!
-        const slot = top.indexOf(c.email)
-        bars[barAt(c.date) - firstBar]!.counts[slot < 0 ? top.length : slot]!++
-        const y = c.date.getUTCFullYear()
-        bump(years, y)
-        if (!within(c, period)) continue
-        count++
-        bump(by, c.email)
-        for (const child of placesOf(i)) {
-          let place = places.get(child)
-          if (!place) places.set(child, (place = { n: 0, by: new Map() }))
-          place.n++
-          bump(place.by, c.email)
-        }
+      for (let i = 0; i < matches.length; i++) {
+        if (!matches[i]) continue
+        const bar = bars[barAt[i]! - firstBar]!
+        bar.total++
+        if (only !== undefined && ranks[i] !== only) continue
+        bar.counts[Math.min(ranks[i]!, top.length)]!++
+        bump(years, yearAt[i]!)
       }
 
-      const placeList = [...places].sort(([a, p], [b, q]) => q.n - p.n || byName(a.path, b.path))
+      const places = new Map<Child, { contributions: number; people: number; top: Author; most: number }>()
+      for (const { person, places: worked } of chosen) {
+        for (const [child, n] of worked) {
+          let place = places.get(child)
+          if (!place) places.set(child, (place = { contributions: 0, people: 0, top: person.author, most: n }))
+          place.contributions += n
+          place.people++
+          // By rank, so of equal counts the first one stays.
+          if (n > place.most) [place.top, place.most] = [person.author, n]
+        }
+      }
+      const placeList = [...places].sort(([a, p], [b, q]) => q.contributions - p.contributions || byName(a.path, b.path))
+
       const from = period ? new Date(period.from).getUTCFullYear() : -Infinity
       const to = period ? new Date(period.to - 1).getUTCFullYear() : Infinity
       // The latest of equally busy years.
-      const busiest = most(new Map([...years].filter(([y]) => y >= from && y <= to)), (a, b) => b - a)
+      const busiest = most([...years].filter(([y]) => y >= from && y <= to), (a, b) => b - a)
+      const leaders = author === undefined ? people : chosen.map((w) => w.person)
 
       return {
         headline: {
-          contributions: count,
-          people: by.size,
-          top: [...by]
-            .sort(([a, m], [b, n]) => n - m || byRank(a, b))
-            .slice(0, 2)
-            .map(([email, n]) => ({ author: authors.get(email)!, contributions: n })),
+          contributions: chosen.reduce((sum, w) => sum + w.person.contributions, 0),
+          people: chosen.length,
+          top: leaders.slice(0, 2).map((p) => ({ author: p.author, contributions: p.contributions })),
           place: placeList.find(([child]) => notable(child))?.[0].path,
           busiestYear: from === to ? undefined : busiest,
         },
         people,
-        places: placeList.map(([child, p]) => ({ ...child, contributions: p.n, people: p.by.size, top: authors.get(most(p.by, byRank)!)! })),
+        places: placeList.map(([child, { contributions, people, top }]) => ({ ...child, contributions, people, top })),
         bars,
       }
     },

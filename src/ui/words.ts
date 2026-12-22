@@ -60,4 +60,33 @@ export function subText(h: Headline, o: { author?: Author; path: string }): stri
   return `Most by ${first.author.name} (${share(first.contributions, h.contributions)}), then ${second.author.name} (${share(second.contributions, h.contributions)}).`
 }
 
+/** A piece of a one-line slot. Only a name is cut short when the line is too long. */
+export interface Part {
+  text: string
+  name?: boolean
+}
+
+/** The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the period does. */
+export function slotLines(h: Headline, o: { author?: Author; path: string; repo: string; period?: Period }): [string, Part[], Part[]] {
+  const dot = { text: ' · ' }
+  const name = (text: string): Part => ({ text, name: true })
+  const where: Part[] = [o.author ? name(o.author.name) : { text: count(h.people, 'person', 'people') }, dot, name(o.path || o.repo)]
+  if (o.period) where.push(dot, { text: periodText(o.period) })
+  const detail: Part[] = []
+  if (!h.contributions) detail.push({ text: 'Nothing here. Clear a choice to see more.' })
+  else if (o.author) {
+    if (h.place) detail.push({ text: 'Most in ' }, name(shortPath(h.place, o.path)))
+    if (h.busiestYear !== undefined) {
+      if (detail.length) detail.push(dot)
+      detail.push({ text: `Busiest ${h.busiestYear}` })
+    }
+  } else {
+    for (const t of h.top) {
+      if (detail.length) detail.push(dot)
+      detail.push(name(t.author.name), { text: ` ${share(t.contributions, h.contributions)}` })
+    }
+  }
+  return [count(h.contributions, 'contribution'), where, detail]
+}
+
 export { count }

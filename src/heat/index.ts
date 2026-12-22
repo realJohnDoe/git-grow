@@ -1,4 +1,6 @@
+import type { Contributions, Selection } from '../contributions'
 import type { Contribution, History } from '../history'
+import { latest } from '../latest.ts'
 
 /** Heat halves every this long (ADR 0004). */
 export const HALF_LIFE_MS = 90 * 86_400_000
@@ -66,17 +68,17 @@ export interface FileHeat {
   email: string
 }
 
+/** The Heat of a File at time `t`; nothing if no counted Contribution has touched it by then. */
+export type HeatAt = (file: number, t: number) => FileHeat | undefined
+
 /**
  * The Heat of each File from the Contributions `work` visits, oldest first: one bump per
- * Contribution and File. Returns nothing for a File none of them has touched by time `t`.
+ * Contribution and File.
  *
  * All bumps decay at the same rate, so the Author with the largest share only changes with a new
  * Contribution. Who leads after each one is worked out here, and asking is one binary search.
  */
-export function buildFileHeat(
-  history: History,
-  work: (visit: (contribution: Contribution, file: number) => void) => void,
-): (file: number, t: number) => FileHeat | undefined {
+function buildFileHeat(history: History, work: (visit: (contribution: Contribution, file: number) => void) => void): HeatAt {
   const weight = weigher(history)
   /** `leaders[k]` leads after the first k + 1 bumps. */
   const files = new Map<number, Bumps & { leaders: string[] }>()
@@ -101,5 +103,46 @@ export function buildFileHeat(
     const file = files.get(id)
     const n = file ? countUpTo(file.times, t) : 0
     return n ? { heat: file!.sums[n]! / weight(t), email: file!.leaders[n - 1]! } : undefined
+  }
+}
+
+/**
+ * The Heat of each File for a selection.
+ *
+ * Counting every Contribution takes long on a large history, and a drag of the Timeline asks for
+ * a new period all the time, so everything the end of the period cannot change is kept. The end only
+ * says which Files are in the Path. All the work on those counts, as with no Path selected; of the
+ * others, only the work done while they were there does.
+ */
+export function buildHeat(history: History, contributions: Contributions): (selection: Selection) => HeatAt {
+  /** Counts the work on the Files that `skip` does not name. */
+  const count = (selection: Selection, skip: (file: number) => boolean) =>
+    buildFileHeat(history, (visit) => contributions.work(selection, (c, file) => skip(file) || visit(c, file)))
+
+  const everyone = count({}, () => false)
+  const ofAuthor = latest((author: string | undefined) => (author === undefined ? everyone : count({ author }, () => false)))
+  /** All the work from a time on. A period starts at the first Commit, so hardly any File has earlier work. */
+  const since = latest((author: string | undefined, from: number): HeatAt => {
+    const all = ofAuthor(author)
+    const early = new Set<number>()
+    for (const c of history.contributions) {
+      if (c.date.getTime() >= from) break
+      for (const file of c.files) early.add(file)
+    }
+    if (!early.size) return all
+    const late = count({ author, period: { from, to: Infinity } }, (file) => !early.has(file))
+    return (file, t) => (early.has(file) ? late : all)(file, t)
+  })
+  /** The work in a Path on Files that are not there at the last Commit. */
+  const passing = latest((author: string | undefined, from: number | undefined, path: string) =>
+    count({ author, path, period: from === undefined ? undefined : { from, to: Infinity } }, contributions.holds(path)),
+  )
+
+  return ({ author, path = '', period }) => {
+    const all = period ? since(author, period.from) : ofAuthor(author)
+    if (!path) return all
+    const past = passing(author, period?.from, path)
+    const whole = contributions.holds(path, period)
+    return (file, t) => (whole(file) ? all : past)(file, t)
   }
 }

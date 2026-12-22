@@ -3,7 +3,7 @@ import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } fr
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildFileHeat, heatColor, NONE_COLOR } from './heat'
+import { buildHeat, heatColor, NONE_COLOR, type HeatAt } from './heat'
 import { loadHistory, type History } from './history'
 import { buildLayouts, RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
@@ -43,7 +43,7 @@ const MIN_SPAN = 0.2
 
 let history: History | undefined
 /** The Heat of each File, counting what is selected. */
-let fileHeat: ReturnType<typeof buildFileHeat> | undefined
+let fileHeat: HeatAt | undefined
 let motion = new Motion(buildLayouts([]))
 const gestures = new Gestures()
 const effects = new Effects()
@@ -57,6 +57,7 @@ let tinted: number | undefined
 const colors = new Map<number, number>()
 let grid: Grid | undefined
 let contributions: Contributions | undefined
+let heatOf: ReturnType<typeof buildHeat> | undefined
 /** The tree is scaled about the middle of the box to fit it; `fit` is that scale. */
 let fit = 1
 /** The extent of the selected Directory's wedge in the layout shown. */
@@ -95,11 +96,11 @@ let askMs = 0
 
 /** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
 function ask() {
-  if (!history || !contributions) return
+  if (!contributions || !heatOf) return
   const start = performance.now()
   const selection = { author: view.author?.email, path: view.path, period: view.period }
   shown.answer = contributions.query(selection)
-  fileHeat = buildFileHeat(history, (visit) => contributions!.work(selection, visit))
+  fileHeat = heatOf(selection)
   askMs = performance.now() - start
   tinted = undefined
   dirty = true
@@ -440,6 +441,7 @@ function show(json: unknown) {
   hovered = built = wedge = info = topOf = undefined
   motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
+  heatOf = buildHeat(history, contributions)
   shown.top = contributions.topAuthors
   view.author = undefined
   view.path = ''
