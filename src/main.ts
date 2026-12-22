@@ -12,7 +12,7 @@ import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { directoryOf, personColor, rgb } from './ui/words.ts'
+import { personColor, rgb, tapSelect } from './ui/words.ts'
 
 mount(Controls, { target: document.querySelector('#ui')! })
 /** The whole page: between the phone and the full desktop layout it scrolls. */
@@ -106,7 +106,11 @@ function ask() {
   dirty = true
 }
 
+/** The Path of the Node last tapped, forgotten when the selection changes any other way. */
+let lastTap: string | undefined
+
 function choose(author: Author | undefined, path: string) {
+  lastTap = undefined
   view.author = author
   view.path = path
   info = undefined
@@ -385,11 +389,12 @@ function pick(at: Point): number | undefined {
   return id < 0 ? undefined : id
 }
 
-/** What a tap selects: the Directory of the Node tapped, and nothing at all clears the Directory. */
 function tapAt(at: Point) {
   const id = pick(at)
-  if (id === undefined) return actions.clearPath()
-  actions.pickPath(directoryOf(placed.paths[id]!, id >= (built?.directories ?? 0)))
+  const node = id === undefined ? undefined : { path: placed.paths[id]!, file: id >= (built?.directories ?? 0) }
+  const tap = tapSelect(node, lastTap)
+  if (tap.path !== view.path) choose(view.author, tap.path)
+  lastTap = tap.last
 }
 
 const canvas = app.canvas
@@ -438,7 +443,7 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  hovered = built = wedge = info = topOf = undefined
+  hovered = built = wedge = info = topOf = lastTap = undefined
   motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)

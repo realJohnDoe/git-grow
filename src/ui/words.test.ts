@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryOf, headlineText, parentOf, periodText, personColor, shortPath, slotLines, subText } from './words.ts'
+import { directoryOf, headlineText, parentOf, periodText, personColor, shortPath, slotLines, subText, tapSelect } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -20,6 +20,22 @@ describe('taps', () => {
     expect(directoryOf('docs/a/b.rst', true)).toBe('docs/a')
     expect(directoryOf('README', true)).toBe('')
     expect(directoryOf('docs/a', false)).toBe('docs/a')
+  })
+
+  const one = { path: 'docs/a.rst', file: true }
+  const two = { path: 'docs/b.rst', file: true }
+
+  it('keeps the Directory through taps on its Files in turn', () => {
+    const first = tapSelect(one, undefined)
+    expect(first).toEqual({ path: 'docs', last: 'docs/a.rst' })
+    expect(tapSelect(two, first.last)).toEqual({ path: 'docs', last: 'docs/b.rst' })
+  })
+  it('clears on a second tap on the same Node, and on no Node', () => {
+    expect(tapSelect(one, 'docs/a.rst')).toEqual({ path: '' })
+    expect(tapSelect(undefined, 'docs/a.rst')).toEqual({ path: '' })
+  })
+  it('keeps a Directory picked in the lists on the first tap, when no Node is remembered', () => {
+    expect(tapSelect(one, undefined).path).toBe('docs')
   })
 })
 
