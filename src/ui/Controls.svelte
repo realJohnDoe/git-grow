@@ -442,7 +442,9 @@
     bottom: 4px;
     padding: 6px 10px;
     border-radius: 6px;
-    background: #1b222acc;
+    background: #1b222a;
+    /* Above the canvas, which main.ts appends after it. */
+    z-index: 1;
     font-size: 13px;
     white-space: pre-line;
     overflow-wrap: anywhere;
@@ -462,6 +464,10 @@
     font-size: 13px;
     color: #a9b7c6;
     pointer-events: none;
+  }
+  /* On a phone the colour key shares the panel's corner. */
+  #panel:not([hidden]) ~ .shades {
+    display: none;
   }
   .key {
     flex: none;
