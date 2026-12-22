@@ -4,7 +4,7 @@ import { lastCommits, placeAuthors } from './authors'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildHeat, heatColor, type Heat } from './heat'
+import { buildFileHeat, buildHeat, heatColor, NONE_COLOR, type Heat } from './heat'
 import { loadHistory, type History } from './history'
 import { RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
@@ -14,7 +14,7 @@ import { Scene } from './scene'
 import { buildTree, type Tree } from './tree'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { afterPath, afterPerson, directoryOf } from './ui/words.ts'
+import { afterPath, afterPerson, directoryOf, personColor, rgb } from './ui/words.ts'
 
 mount(Controls, { target: document.querySelector('#ui')! })
 const stage = document.querySelector<HTMLElement>('#stage')!
@@ -44,6 +44,8 @@ const MIN_SPAN = 0.2
 let history: History | undefined
 let tree: Tree | undefined
 let heat: Heat | undefined
+/** The Heat of each File, counting what is selected. */
+let fileHeat: ReturnType<typeof buildFileHeat> | undefined
 const motion = new Motion()
 const gestures = new Gestures()
 const effects = new Effects()
@@ -101,8 +103,11 @@ actions.seek = (time) => {
 }
 /** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
 function ask() {
-  if (!contributions) return
-  shown.answer = contributions.query({ author: view.author?.email, path: view.path })
+  if (!history || !contributions) return
+  const selection = { author: view.author?.email, path: view.path }
+  shown.answer = contributions.query(selection)
+  fileHeat = buildFileHeat(history, (visit) => contributions!.work(selection, visit))
+  tinted = undefined
   dirty = true
 }
 
@@ -147,8 +152,10 @@ function drawNow() {
   }
   if (tinted !== view.time) {
     const ids = new Map(history.filesAt(view.index).map((f) => [f.path, f.id]))
-    const dirs = built.directories
-    scene.tint(built.paths.map((path, i) => heatColor(i < dirs ? heat!.directory(path, view.time) : heat!.file(ids.get(path)!, view.time))))
+    scene.tint((path) => {
+      const hit = fileHeat!(ids.get(path)!, view.time)
+      return hit ? heatColor(rgb(personColor(hit.email, shown.top, view.author?.email)), hit.heat) : NONE_COLOR
+    })
     tinted = view.time
   }
   const [width, height] = [app.screen.width, app.screen.height]

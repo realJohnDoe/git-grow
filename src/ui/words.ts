@@ -8,6 +8,9 @@ export const OTHERS_COLOR = '#8a99ab'
 /** An Author outside the top three, once selected. */
 export const PICKED_COLOR = '#f2f6fa'
 
+/** A `#rrggbb` colour as a number, for the canvas. */
+export const rgb = (color: string) => parseInt(color.slice(1), 16)
+
 export type Tab = 'who' | 'where' | 'when'
 
 export interface Choice {

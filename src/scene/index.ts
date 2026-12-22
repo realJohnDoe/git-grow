@@ -7,7 +7,7 @@ import type { Edge } from '../tree'
 /** The radius of the circle texture, large enough to stay sharp at the deepest zoom. */
 const TEXTURE_RADIUS = 64
 const FILE = { radius: 5, color: 0x7fd1ae }
-const DIRECTORY = { radius: 4, color: 0x6b86a8 }
+const DIRECTORY = { radius: 4, color: 0x5b6d80 }
 const EDGE_COLOR = 0x2a333d
 /** The tint a moved File starts with, fading back to its own colour; and the colour of a modified ring. */
 const MOVED_TINT = 0xff70d4
@@ -39,7 +39,7 @@ export class Scene {
   /** The id of each Node by Path. */
   ids = new Map<string, number>()
   private directories = 0
-  /** The Heat colour of each Node, by id. */
+  /** The colour of each Node, by id. */
   private colors: ArrayLike<number> = []
   /** The Nodes whose size or tint an effect changed last frame, to put back. */
   private touched: number[] = []
@@ -86,10 +86,10 @@ export class Scene {
     return id < this.directories ? DIRECTORY : FILE
   }
 
-  /** Colours every Node; `colors[i]` is for the Node with id `i`. */
-  tint(colors: ArrayLike<number>) {
-    this.colors = colors
-    for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = colors[i] ?? 0
+  /** Colours every Node: Files by `fileColor`, Directories always the same. */
+  tint(fileColor: (path: string) => number) {
+    this.colors = this.paths.map((path, i) => (i < this.directories ? DIRECTORY.color : fileColor(path)))
+    for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = this.colors[i]!
   }
 
   /** Moves Node `i` to `(xy[2i], xy[2i + 1])`, offset by `(cx, cy)`, and stretches the edges between them. */

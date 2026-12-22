@@ -83,6 +83,8 @@ export interface Contributions {
   /** The three Authors with the most Contributions in the whole repository. */
   topAuthors: Author[]
   query(selection: Selection): Answer
+  /** Visits every File of every Contribution the selection counts, oldest first. */
+  work(selection: Selection, visit: (contribution: Contribution, file: number) => void): void
 }
 
 /** True if `path` is `dir` or under it, by whole segments. */
@@ -177,11 +179,18 @@ export function buildContributions(history: History): Contributions {
   const everything = all.map((_, i) => i)
   const firstQuarter = all.length ? quarterOf(all[0]!.date) : 0
   const lastQuarter = all.length ? quarterOf(all[all.length - 1]!.date) : -1
+  const within = (c: Contribution, period: Selection['period']) => !period || (c.date.getTime() >= period.from && c.date.getTime() < period.to)
+  const endOf = (period: Selection['period']) => (period ? timeline.commitAt(period.to - 1) : lastCommit)
+  const pathsAt = (commit: number) => new Map(history.filesAt(commit).map((f) => [f.id, f.path]))
+  /** True if File `k` of Contribution `i` was under `path` then, is at the end of the period or is at the last Commit. */
+  const isUnder = (i: number, k: number, atEnd: Map<number, string>, path: string) => {
+    const file = all[i]!.files[k]!
+    return under(then[i]![k], path) || under(atEnd.get(file), path) || under(final.get(file), path)
+  }
 
   /** Everything that does not depend on the Author, so that switching Authors does not redo it. */
   function scope(path: string, period: Selection['period']) {
-    const end = period ? timeline.commitAt(period.to - 1) : lastCommit
-    const atEnd = new Map(history.filesAt(end).map((f) => [f.id, f.path]))
+    const atEnd = pathsAt(endOf(period))
     const children = childrenOf(atEnd.values(), path)
 
     let matches = everything
@@ -192,7 +201,7 @@ export function buildContributions(history: History): Contributions {
         if (list.some((m) => under(m.path, path))) for (const i of byFile.get(file) ?? []) found.add(i)
       }
       matches = [...found]
-        .filter((i) => all[i]!.files.some((file, k) => under(then[i]![k], path) || under(atEnd.get(file), path) || under(final.get(file), path)))
+        .filter((i) => all[i]!.files.some((_, k) => isUnder(i, k, atEnd, path)))
         .sort((a, b) => a - b)
     }
 
@@ -224,7 +233,6 @@ export function buildContributions(history: History): Contributions {
       }
       return places
     }
-    const inPeriod = (c: Contribution) => !period || (c.date.getTime() >= period.from && c.date.getTime() < period.to)
     // At the Root, only Directories count as the place someone worked in most.
     const notable = (child: Child) => path !== '' || child.kind === 'directory'
 
@@ -233,7 +241,7 @@ export function buildContributions(history: History): Contributions {
     for (const i of matches) {
       const c = all[i]!
       bump(totalPerQuarter, quarterOf(c.date))
-      if (!inPeriod(c)) continue
+      if (!within(c, period)) continue
       let person = people.get(c.email)
       if (!person) people.set(c.email, (person = { n: 0, first: c.date, last: c.date, places: new Map() }))
       person.n++
@@ -244,17 +252,26 @@ export function buildContributions(history: History): Contributions {
       .sort(([a, p], [b, q]) => q.n - p.n || byRank(a, b))
       .map(([email, p]) => ({ author: authors.get(email)!, contributions: p.n, first: p.first, last: p.last, place: most(p.places, byName) }))
 
-    return { matches, set: new Set(matches), placesOf, inPeriod, notable, people: list, totalPerQuarter }
+    return { matches, set: new Set(matches), placesOf, notable, people: list, totalPerQuarter }
   }
 
   let memo: { key: string; value: ReturnType<typeof scope> } | undefined
 
   return {
     topAuthors: top.map((email) => authors.get(email)!),
+    work({ author, path = '', period }, visit) {
+      const atEnd = period ? pathsAt(endOf(period)) : final
+      all.forEach((c, i) => {
+        if ((author !== undefined && c.email !== author) || !within(c, period)) return
+        c.files.forEach((file, k) => {
+          if (isUnder(i, k, atEnd, path)) visit(c, file)
+        })
+      })
+    },
     query({ author, path = '', period }) {
       const key = JSON.stringify([path, period?.from, period?.to])
       if (memo?.key !== key) memo = { key, value: scope(path, period) }
-      const { matches, set, placesOf, inPeriod, notable, people, totalPerQuarter } = memo.value
+      const { matches, set, placesOf, notable, people, totalPerQuarter } = memo.value
       const mine = author === undefined ? matches : (byAuthor.get(author) ?? []).filter((i) => set.has(i))
 
       const bars: Bar[] = []
@@ -276,7 +293,7 @@ export function buildContributions(history: History): Contributions {
         bump(year.by, c.email)
         const children = placesOf(i)
         for (const child of children) if (notable(child)) bump(year.at, child.path)
-        if (!inPeriod(c)) continue
+        if (!within(c, period)) continue
         count++
         bump(by, c.email)
         for (const child of children) {
