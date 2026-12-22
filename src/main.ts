@@ -456,6 +456,7 @@ view.repo = __EXAMPLES__[0]?.name ?? OWN
 
 async function showFile(file: File | undefined) {
   if (!file) return
+  view.repo = OWN
   view.repoName = file.name.replace(/(\.history)?\.json$/, '')
   show(JSON.parse(await file.text()))
 }
@@ -470,10 +471,14 @@ async function showExample(name: string) {
   show(json)
 }
 
-actions.openRepo = (value) => {
-  view.repo = value
-  if (value === OWN) picker.click()
-  else void showExample(value)
+actions.openRepo = (name) => {
+  view.repo = name
+  if (name !== OWN) void showExample(name)
+}
+actions.chooseFile = () => {
+  // So that choosing the same file again, after making it anew, reads it again.
+  picker.value = ''
+  picker.click()
 }
 picker.addEventListener('change', () => void showFile(picker.files?.[0]))
 // Dropped files are read in the browser and never uploaded.
