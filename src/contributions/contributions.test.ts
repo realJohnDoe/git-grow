@@ -53,11 +53,13 @@ describe('everything', () => {
     ])
   })
 
-  it('splits every month of a young repository by the top three Authors and everyone else', () => {
-    expect(q.topAuthors.map((a) => a.name)).toEqual(['ann', 'bob', 'cat'])
+  it('splits every month of a young repository by the Authors asked for and everyone else', () => {
+    const all = q.query({}, ['ann@x.org', 'bob@x.org', 'cat@x.org'])
     expect(all.bars).toHaveLength(29)
     expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), counts: [0, 1, 0, 0], total: 1 })
     expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), counts: [0, 0, 0, 1] })
+    // By place, of which one can be empty.
+    expect(q.query({}, ['dan@x.org', undefined, 'bob@x.org']).bars.map((b) => b.counts).filter((_, i) => [0, 4, 28].includes(i))).toEqual([[0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 0]])
   })
 
   it('splits by quarter from three years on', () => {

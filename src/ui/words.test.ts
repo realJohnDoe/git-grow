@@ -13,6 +13,9 @@ describe('personColor', () => {
     expect(personColor('d@x', top, 'd@x')).toBe('#f2f6fa')
     expect(personColor('a@x', top, 'a@x')).toBe('#338ced')
   })
+  it('goes by the place, also past an empty one', () => {
+    expect(personColor('c@x', [undefined, undefined, author('c')])).toBe('#e24d8b')
+  })
 })
 
 describe('taps', () => {

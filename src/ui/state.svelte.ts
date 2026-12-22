@@ -36,8 +36,8 @@ export const view = $state<{
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
-  /** The three Authors with the most Contributions in the whole repository. */
-  top = $state.raw<Author[]>([])
+  /** The three Authors who lead the most Files shown in the selected Directory, whichever Author is selected. Each keeps their place, which is their colour, so one can be empty. */
+  top = $state.raw<(Author | undefined)[]>([])
 }
 export const shown = new Shown()
 

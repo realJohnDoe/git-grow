@@ -43,7 +43,7 @@ export interface Bar {
   /** Its first moment, in ms, and that of the next bar. */
   from: number
   to: number
-  /** Contributions by each of `topAuthors`, then by everyone else. */
+  /** Contributions by each Author of the `top` asked for, then by everyone else. */
   counts: number[]
   /** Contributions by everyone, whichever Author is selected. */
   total: number
@@ -71,9 +71,10 @@ export interface Answer {
 }
 
 export interface Contributions {
-  /** The three Authors with the most Contributions in the whole repository. */
-  topAuthors: Author[]
-  query(selection: Selection): Answer
+  /** Every Author, by email. */
+  authors: ReadonlyMap<string, Author>
+  /** `top` are the emails of the Authors the bars are split by; a place in it can be empty. */
+  query(selection: Selection, top?: readonly (string | undefined)[]): Answer
   /**
    * Says of a File whether all its work counts for the Path, because it is there at the end of the
    * period or at the last Commit. Of any other File only the work done while it was there counts.
@@ -190,7 +191,6 @@ export function buildContributions(history: History): Contributions {
   /** The Authors, most Contributions first, and the place of each in that order. */
   const ranked = [...byAuthor].sort(([a, m], [b, n]) => n.length - m.length || (a < b ? -1 : 1)).map(([email]) => email)
   const rank = new Map(ranked.map((email, i) => [email, i]))
-  const top = ranked.slice(0, 3)
   const byName = (a: string, b: string) => (a < b ? -1 : 1)
 
   const months = barMonths(timeline)
@@ -203,7 +203,7 @@ export function buildContributions(history: History): Contributions {
 
   const endOf = (period: Selection['period']) => (period ? timeline.commitAt(period.to - 1) : lastCommit)
   /** The Path of each File after a Commit, by File id. */
-  const pathsAt = (commit: number) => {
+  const pathsAt = latest((commit: number) => {
     const at = new Int32Array(files).fill(NONE)
     for (const [file, list] of moves) {
       let i = list.length - 1
@@ -211,7 +211,7 @@ export function buildContributions(history: History): Contributions {
       if (i >= 0) at[file] = list[i]!.path
     }
     return at
-  }
+  })
   const final = pathsAt(lastCommit)
 
   /** For each Path, whether it is `dir` or under it, and which of `segments` it continues `dir` with. */
@@ -304,7 +304,7 @@ export function buildContributions(history: History): Contributions {
   })
 
   return {
-    topAuthors: top.map((email) => authors.get(email)!),
+    authors,
     holds(path, period) {
       const { isUnder } = inside(path)
       const atEnd = period ? pathsAt(endOf(period)) : final
@@ -321,11 +321,17 @@ export function buildContributions(history: History): Contributions {
         }
       })
     },
-    query({ author, path = '', period }) {
+    query({ author, path = '', period }, top = []) {
       const { matches, notable, workers, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
+      /** Which of the `counts` of a bar each Author is in, by rank. */
+      const slotOf = new Uint8Array(ranked.length).fill(top.length)
+      top.forEach((email, slot) => {
+        const r = email === undefined ? undefined : rank.get(email)
+        if (r !== undefined) slotOf[r] = slot
+      })
       const bars: Bar[] = []
       for (let q = firstBar; q <= lastBar; q++) {
         bars.push({ from: barStart(q, months), to: barStart(q + 1, months), counts: new Array<number>(top.length + 1).fill(0), total: 0 })
@@ -336,7 +342,7 @@ export function buildContributions(history: History): Contributions {
         const bar = bars[barAt[i]! - firstBar]!
         bar.total++
         if (only !== undefined && ranks[i] !== only) continue
-        bar.counts[Math.min(ranks[i]!, top.length)]!++
+        bar.counts[slotOf[ranks[i]!]!]!++
         bump(years, yearAt[i]!)
       }
 

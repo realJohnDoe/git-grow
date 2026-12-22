@@ -3,7 +3,7 @@ import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } fr
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildHeat, heatColor, NONE_COLOR, type HeatAt } from './heat'
+import { buildHeat, heatColor, NONE_COLOR, topLeaders, type HeatAt } from './heat'
 import { loadHistory, type History } from './history'
 import { buildLayouts, RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
@@ -96,11 +96,20 @@ let askMs = 0
 
 /** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
 function ask() {
-  if (!contributions || !heatOf) return
+  const timeline = view.timeline
+  if (!history || !timeline || !contributions || !heatOf) return
   const start = performance.now()
-  const selection = { author: view.author?.email, path: view.path, period: view.period }
-  shown.answer = contributions.query(selection)
+  const { path, period } = view
+  const selection = { author: view.author?.email, path, period }
   fileHeat = heatOf(selection)
+  // The tree, the lists, the key and the bars all take their colours from this one list.
+  const end = period ? period.to - 1 : timeline.end
+  const holds = contributions.holds(path, period)
+  const files = history.filesAt(timeline.commitAt(end)).filter((f) => holds(f.id))
+  const top = topLeaders(heatOf({ path, period }), files, end, shown.top.map((a) => a?.email))
+  const { authors } = contributions
+  shown.top = top.map((email) => (email === undefined ? undefined : authors.get(email)))
+  shown.answer = contributions.query(selection, top)
   askMs = performance.now() - start
   tinted = undefined
   dirty = true
@@ -442,7 +451,9 @@ function show(json: unknown) {
   motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
-  shown.top = contributions.topAuthors
+  shown.top = []
+  const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
+  view.timeline = timeline
   view.author = undefined
   view.path = ''
   view.period = undefined
@@ -450,8 +461,6 @@ function show(json: unknown) {
   behind = false
   ask()
   mark('parse-done')
-  const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
-  view.timeline = timeline
   view.total = history.commits.length
   view.index = -2 // so the first seek always lays out
   seek(timeline.end, -Infinity)

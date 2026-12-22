@@ -71,6 +71,25 @@ export interface FileHeat {
 /** The Heat of a File at time `t`; nothing if no counted Contribution has touched it by then. */
 export type HeatAt = (file: number, t: number) => FileHeat | undefined
 
+/** How many Authors have a colour of their own. */
+const TOP = 3
+
+/**
+ * The emails of the three Authors who lead the most of these Files at time `t`, so whose colours cover
+ * most of the tree. Whoever was in `before` keeps their place, and with it their colour; the others
+ * fill the free places, most Files first. A place is empty if fewer than three Authors lead a File.
+ */
+export function topLeaders(heat: HeatAt, files: readonly { id: number }[], t: number, before: readonly (string | undefined)[] = []): (string | undefined)[] {
+  const led = new Map<string, number>()
+  for (const { id } of files) {
+    const email = heat(id, t)?.email
+    if (email !== undefined) led.set(email, (led.get(email) ?? 0) + 1)
+  }
+  const top = [...led].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1)).slice(0, TOP).map(([email]) => email)
+  const added = top.filter((email) => !before.includes(email))
+  return Array.from({ length: TOP }, (_, i) => (before[i] !== undefined && top.includes(before[i]) ? before[i] : added.shift()))
+}
+
 /**
  * The Heat of each File from the Contributions `work` visits, oldest first: one bump per
  * Contribution and File.
@@ -120,29 +139,35 @@ export function buildHeat(history: History, contributions: Contributions): (sele
     buildFileHeat(history, (visit) => contributions.work(selection, (c, file) => skip(file) || visit(c, file)))
 
   const everyone = count({}, () => false)
-  const ofAuthor = latest((author: string | undefined) => (author === undefined ? everyone : count({ author }, () => false)))
-  /** All the work from a time on. A period starts at the first Commit, so hardly any File has earlier work. */
-  const since = latest((author: string | undefined, from: number): HeatAt => {
-    const all = ofAuthor(author)
-    const early = new Set<number>()
-    for (const c of history.contributions) {
-      if (c.date.getTime() >= from) break
-      for (const file of c.files) early.add(file)
-    }
-    if (!early.size) return all
-    const late = count({ author, period: { from, to: Infinity } }, (file) => !early.has(file))
-    return (file, t) => (early.has(file) ? late : all)(file, t)
-  })
-  /** The work in a Path on Files that are not there at the last Commit. */
-  const passing = latest((author: string | undefined, from: number | undefined, path: string) =>
-    count({ author, path, period: from === undefined ? undefined : { from, to: Infinity } }, contributions.holds(path)),
-  )
+  /** Answers for one selection after another, keeping what the end of the period cannot change. */
+  const build = (): ((selection: Selection) => HeatAt) => {
+    const ofAuthor = latest((author: string | undefined) => (author === undefined ? everyone : count({ author }, () => false)))
+    /** All the work from a time on. A period starts at the first Commit, so hardly any File has earlier work. */
+    const since = latest((author: string | undefined, from: number): HeatAt => {
+      const all = ofAuthor(author)
+      const early = new Set<number>()
+      for (const c of history.contributions) {
+        if (c.date.getTime() >= from) break
+        for (const file of c.files) early.add(file)
+      }
+      if (!early.size) return all
+      const late = count({ author, period: { from, to: Infinity } }, (file) => !early.has(file))
+      return (file, t) => (early.has(file) ? late : all)(file, t)
+    })
+    /** The work in a Path on Files that are not there at the last Commit. */
+    const passing = latest((author: string | undefined, from: number | undefined, path: string) =>
+      count({ author, path, period: from === undefined ? undefined : { from, to: Infinity } }, contributions.holds(path)),
+    )
 
-  return ({ author, path = '', period }) => {
-    const all = period ? since(author, period.from) : ofAuthor(author)
-    if (!path) return all
-    const past = passing(author, period?.from, path)
-    const whole = contributions.holds(path, period)
-    return (file, t) => (whole(file) ? all : past)(file, t)
+    return ({ author, path = '', period }) => {
+      const all = period ? since(author, period.from) : ofAuthor(author)
+      if (!path) return all
+      const past = passing(author, period?.from, path)
+      const whole = contributions.holds(path, period)
+      return (file, t) => (whole(file) ? all : past)(file, t)
+    }
   }
+  // Kept apart, as with an Author selected everyone's Heat is still asked for, to find the top three.
+  const [ofAll, ofOne] = [build(), build()]
+  return (selection) => (selection.author === undefined ? ofAll : ofOne)(selection)
 }

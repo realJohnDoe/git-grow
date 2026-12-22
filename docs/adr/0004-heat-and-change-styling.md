@@ -23,6 +23,17 @@ The tree now shows who works where and how recently, so colour has to say who. T
 
 The half-life, the scale and the Change effects stay. Rejected: keeping the icon colours and showing the selected person's Heat in them, because someone whose last Contribution is years old then has a blank tree. The consequences below about saturated Directories and the icon's colours no longer apply.
 
+## Amendment: the top three in view (issue #97)
+
+The person colours went to the three Authors with the most Contributions of all time. In a large repository they lead few Files (4% of django's), so nearly the whole tree was grey. This **replaces who gets a colour in the hue rule above**:
+
+- **The top three** are the three Authors who lead the most Files shown at the end of the period, counting only the selected Directory's Files if there is one. An Author leads a File if they have the largest share of its Heat. They are worked out again with every answer, and the tree, the lists, the key and the Timeline's bars all use the same three.
+- **A selected Author does not change them**, as the lists still show everyone.
+- **Whoever stays in the top three keeps their colour**, even when their order changes, and a newcomer gets the colour of whoever left. So a colour depends on what was shown before, not only on what is shown now: that is the price for people not swapping colours during Play or a drag. A newly opened repository starts afresh.
+- **Three stays the limit**, as more colours can't be told apart by colour-blind people. If fewer than three Authors lead a File, fewer have a colour.
+
+Rejected: the three with the most Contributions in the period and Directory. They would match the order of Who, but a period always starts at the first Commit, so all of django would stay grey. The top three can therefore differ from the first three in Who.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.
