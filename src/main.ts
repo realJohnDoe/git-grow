@@ -9,12 +9,12 @@ import { loadHistory, type History } from './history'
 import { RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
-import { advance, buildTimeline } from './timeline'
+import { advance, buildTimeline, type Period } from './timeline'
 import { Scene } from './scene'
 import { buildTree, type Tree } from './tree'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { afterPath, afterPerson, directoryOf } from './ui/words.ts'
+import { afterPath, afterPeriod, afterPerson, directoryOf } from './ui/words.ts'
 
 mount(Controls, { target: document.querySelector('#ui')! })
 const stage = document.querySelector<HTMLElement>('#stage')!
@@ -95,14 +95,15 @@ function seek(time: number, now = performance.now()) {
   dirty = true
 }
 
-actions.seek = (time) => {
-  view.playing = false
-  seek(time)
-}
 /** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
+/** How long the last answer took. */
+let askMs = 0
+
 function ask() {
   if (!contributions) return
-  shown.answer = contributions.query({ author: view.author?.email, path: view.path })
+  const start = performance.now()
+  shown.answer = contributions.query({ author: view.author?.email, path: view.path, period: view.period })
+  askMs = performance.now() - start
   dirty = true
 }
 
@@ -124,14 +125,96 @@ actions.pickPath = (path) => {
 }
 actions.clearAuthor = () => choose(undefined, view.path, 'who')
 actions.clearPath = () => (view.path === '' ? undefined : choose(view.author, '', 'where'))
-actions.reset = () => choose(undefined, '', 'who')
+/** Selects a period and shows the tree at its end. */
+function setPeriod(period: Period | undefined) {
+  view.period = period
+  ask()
+  if (view.timeline) seek(period ? period.to - 1 : view.timeline.end)
+}
+
+/** The period was made by playing without one, so more playing grows it rather than slides it. */
+let growing = false
+
+/** A period the user selects, which ends any playing. */
+function select(period: Period | undefined) {
+  view.playing = growing = false
+  setPeriod(period)
+}
+
+/** The period, or all time if it covers the whole Timeline. */
+const narrowed = (p: Period) => (view.timeline && p.from <= view.timeline.start && p.to > view.timeline.end ? undefined : p)
+
+actions.moveEnd = (time) => {
+  const timeline = view.timeline
+  if (!timeline) return
+  const end = Math.min(timeline.end, Math.max(timeline.start, time))
+  select(narrowed({ from: Math.min(view.period?.from ?? timeline.start, end), to: end + 1 }))
+}
+actions.dragPeriod = (period) => {
+  const next = narrowed(period)
+  // Most moves of a drag stay in the same quarter.
+  if (next?.from !== view.period?.from || next?.to !== view.period?.to) select(next)
+}
+actions.pickPeriod = (period) => {
+  view.tab = afterPeriod({ author: view.author?.email, path: view.path }, period)
+  select(period)
+}
+actions.reset = () => {
+  select(undefined)
+  choose(undefined, '', 'who')
+}
+
+/** While playing, how often the period and the lists catch up with the tree. */
+const ANSWER_MS = 200
+/** With Reduce Motion, play steps a year at a time, this far apart. */
+const STEP_MS = 900
+const YEAR_MS = 365.25 * 86_400_000
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+/** Wall clock since the period caught up, or since the last step. */
+let waited = 0
+
+/** Moves the end of the period to the tree's time, taking the start along unless it grows. */
+function follow() {
+  const { period, time } = view
+  if (!period) return
+  view.period = { from: growing ? period.from : time + 1 - (period.to - period.from), to: time + 1 }
+  ask()
+}
 
 actions.toggle = () => {
   const timeline = view.timeline
   if (!timeline) return
-  // Playing from the end starts over.
-  if (!view.playing && view.time >= timeline.end) seek(timeline.start)
-  view.playing = !view.playing
+  if (view.playing) {
+    view.playing = false
+    follow()
+    return
+  }
+  const period = view.period
+  if (!period) {
+    growing = true
+    setPeriod({ from: timeline.start, to: timeline.start + 1 })
+  } else if (!growing && period.to > timeline.end) {
+    // A period at the end slides again from the start.
+    setPeriod({ from: timeline.start, to: timeline.start + period.to - period.from })
+  }
+  waited = 0
+  view.playing = true
+}
+
+function play(ms: number) {
+  const timeline = view.timeline!
+  const calm = reducedMotion.matches
+  waited += ms
+  if (calm && waited < STEP_MS) return
+  // No tween or effects with Reduce Motion.
+  seek(calm ? view.time + YEAR_MS : advance(timeline, view.time, ms), calm ? -Infinity : undefined)
+  const done = view.time >= timeline.end
+  // A large history takes long to answer, so it is asked less often.
+  if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return
+  waited = 0
+  if (done && growing) select(undefined)
+  else follow()
+  if (done) view.playing = false
 }
 
 function draw() {
@@ -357,10 +440,11 @@ function show(json: unknown) {
   view.author = undefined
   view.path = ''
   view.tab = 'who'
+  view.period = undefined
+  view.playing = growing = false
   ask()
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
-  view.playing = false
   view.timeline = timeline
   view.total = history.commits.length
   view.index = -2 // so the first seek always lays out
@@ -370,10 +454,7 @@ function show(json: unknown) {
 }
 
 app.ticker.add((ticker) => {
-  if (view.playing && view.timeline) {
-    seek(advance(view.timeline, view.time, ticker.deltaMS))
-    if (view.time >= view.timeline.end) view.playing = false
-  }
+  if (view.playing && view.timeline) play(ticker.deltaMS)
   const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0 || effects.liveBeams(performance.now()).length > 0
   if (dirty || moving) {
     draw()

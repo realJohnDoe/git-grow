@@ -1,6 +1,7 @@
 /** What the controls say and which colour and list a tap leads to. No DOM, no Pixi. */
 
 import type { Author, Headline } from '../contributions'
+import type { Period } from '../timeline'
 
 /** The colours of the three Authors with the most Contributions. More could not be told apart reliably, also by colour-blind people. */
 export const TOP_COLORS = ['#338ced', '#d28e05', '#e24d8b']
@@ -43,17 +44,23 @@ export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastInd
 /** A Path as shown inside `base`: without it. */
 export const shortPath = (path: string, base: string) => (base && path.startsWith(base + '/') ? path.slice(base.length + 1) : path)
 
-/** The last moment of a calendar year, in UTC. */
-export const endOfYear = (year: number) => Date.UTC(year + 1, 0, 1) - 1
+/** A period by the years it touches. */
+export function periodText(p: Period): string {
+  const [a, b] = [p.from, p.to - 1].map((ms) => new Date(ms).getUTCFullYear())
+  return a === b ? String(a) : `${a} to ${b}`
+}
+
+/** Selecting or clearing a period: a selected one opens Who, or Where if a person is selected. */
+export const afterPeriod = (now: Choice, period: Period | undefined): Tab => (!period ? 'when' : now.author === undefined ? 'who' : 'where')
 
 const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
 const share = (n: number, of: number) => `${Math.round((100 * n) / Math.max(1, of))}%`
 
 /** The headline: who made how many Contributions where. */
-export function headlineText(h: Headline, o: { author?: Author; path: string; repo: string }): string {
+export function headlineText(h: Headline, o: { author?: Author; path: string; repo: string; period?: Period }): string {
   const who = o.author ? o.author.name : count(h.people, 'person', 'people')
-  return `${who} made ${count(h.contributions, 'contribution')} in ${o.path || o.repo}`
+  return `${who} made ${count(h.contributions, 'contribution')} in ${o.path || o.repo}${o.period ? `, ${periodText(o.period)}` : ''}`
 }
 
 /** The line under the headline. */

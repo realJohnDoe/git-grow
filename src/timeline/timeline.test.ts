@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, buildTimeline, PLAY_MS } from './index.ts'
+import { advance, buildTimeline, PLAY_MS, quarters, yearPeriod } from './index.ts'
 
 describe('buildTimeline', () => {
   const t = buildTimeline([100, 200, 150, 400])
@@ -22,6 +22,10 @@ describe('buildTimeline', () => {
     expect(t.commitAt(399)).toBe(2)
   })
 
+  it('gives each Commit the time it is shown from', () => {
+    expect([0, 1, 2, 3].map(t.timeOf)).toEqual([100, 200, 200, 400])
+  })
+
   it('places ticks as fractions of the span', () => {
     expect([0, 1, 2, 3].map(t.fractionOf)).toEqual([0, 1 / 3, 1 / 3, 1])
   })
@@ -37,5 +41,15 @@ describe('advance', () => {
     const t = buildTimeline([0, 1000])
     expect(advance(t, 0, PLAY_MS / 2)).toBe(500)
     expect(advance(t, 900, PLAY_MS)).toBe(1000)
+  })
+})
+
+describe('periods', () => {
+  it('spans a calendar year', () => {
+    expect(yearPeriod(2017)).toEqual({ from: Date.UTC(2017, 0, 1), to: Date.UTC(2018, 0, 1) })
+  })
+
+  it('takes whole quarters, in either order', () => {
+    expect(quarters(Date.UTC(2019, 10, 5), Date.UTC(2017, 1, 3))).toEqual({ from: Date.UTC(2017, 0, 1), to: Date.UTC(2020, 0, 1) })
   })
 })

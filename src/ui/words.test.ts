@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterPath, afterPerson, directoryOf, endOfYear, headlineText, parentOf, personColor, shortPath, subText } from './words.ts'
+import { afterPath, afterPeriod, afterPerson, directoryOf, headlineText, parentOf, periodText, personColor, shortPath, subText } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -42,8 +42,15 @@ describe('paths and dates', () => {
     expect(shortPath('src/flask/json', 'src/flask')).toBe('json')
     expect(shortPath('docs', 'src')).toBe('docs')
   })
-  it('ends a year in its last millisecond', () => {
-    expect(new Date(endOfYear(2017)).toISOString()).toBe('2017-12-31T23:59:59.999Z')
+  it('names a period by the years it touches', () => {
+    expect(periodText({ from: Date.UTC(2017, 0, 1), to: Date.UTC(2018, 0, 1) })).toBe('2017')
+    expect(periodText({ from: Date.UTC(2017, 5, 1), to: Date.UTC(2019, 5, 1) })).toBe('2017 to 2019')
+  })
+  it('a period opens Who or Where, and clearing it opens When', () => {
+    const period = { from: 0, to: 1 }
+    expect(afterPeriod({ path: '' }, period)).toBe('who')
+    expect(afterPeriod({ author: 'a@x', path: '' }, period)).toBe('where')
+    expect(afterPeriod({ path: '' }, undefined)).toBe('when')
   })
 })
 
@@ -51,6 +58,7 @@ describe('words', () => {
   const h = { contributions: 200, people: 2, top: [{ author: top[0]!, contributions: 150 }, { author: top[1]!, contributions: 50 }], place: 'src/flask', busiestYear: 2013 }
   it('says who made what where', () => {
     expect(headlineText(h, { path: '', repo: 'flask' })).toBe('2 people made 200 contributions in flask')
+    expect(headlineText(h, { path: '', repo: 'flask', period: { from: 0, to: 1 } })).toBe('2 people made 200 contributions in flask, 1970')
     expect(headlineText({ ...h, contributions: 1 }, { author: top[0]!, path: 'docs', repo: 'flask' })).toBe('a made 1 contribution in docs')
   })
   it('names the top two with their shares', () => {

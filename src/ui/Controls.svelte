@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { quarters, yearPeriod, type Period } from '../timeline'
   import List, { type Row } from './List.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, endOfYear, headlineText, parentOf, personColor, shortPath, subText } from './words.ts'
+  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, periodText, personColor, shortPath, subText } from './words.ts'
 
   let width = $state(0)
   let canvas = $state<HTMLCanvasElement>()
@@ -17,9 +18,9 @@
   const answer = $derived(shown.answer)
   const top = $derived(shown.top)
   const color = (email: string) => personColor(email, top, view.author?.email)
-  const filtered = $derived(view.author !== undefined || view.path !== '')
+  const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
-  const headline = $derived(answer ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName }) : '')
+  const headline = $derived(answer ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : '')
   const sub = $derived(answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
 
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
@@ -74,7 +75,11 @@
     return rows
   })
 
-  const thisYear = $derived(new Date(view.time).getUTCFullYear())
+  const isYear = (year: number) => {
+    const { from, to } = yearPeriod(year)
+    return view.period?.from === from && view.period.to === to
+  }
+  const pickYear = (year: number) => actions.pickPeriod(isYear(year) ? undefined : yearPeriod(year))
   const whenRows = $derived.by((): Row[] => {
     if (!answer) return []
     const scale = bars(answer.years.map((y) => ({ n: y.contributions })))
@@ -85,9 +90,8 @@
       n: y.contributions.toLocaleString('en-US'),
       bar: scale(y.contributions),
       color: view.author ? color(view.author.email) : y.top ? color(y.top.email) : OTHERS_COLOR,
-      selected: y.year === thisYear,
-      // Until periods exist, a year is a place on the Timeline.
-      pick: () => actions.seek(endOfYear(y.year)),
+      selected: isYear(y.year),
+      pick: () => pickYear(y.year),
     }))
   })
 
@@ -98,7 +102,7 @@
   const segments = $derived([
     { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
     { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
-    { id: 'when' as const, label: 'When', value: 'All time', set: false, clear: () => {} },
+    { id: 'when' as const, label: 'When', value: view.period ? periodText(view.period).replace(' to ', '–') : 'All time', set: view.period !== undefined, clear: () => actions.pickPeriod(undefined) },
   ])
 
   // The Timeline: a stack of bars per quarter, one colour per Author of the top three and one for the rest.
@@ -150,31 +154,69 @@
     return out
   })
 
-  function scrub(e: PointerEvent) {
+  /** How near a pointer must be to an edge of the period to drag that edge, and how far to move before a tap is a drag. */
+  const EDGE_PX = 16
+  const DRAG_PX = 4
+  /** Where a time is on the Timeline, from 0 to 1. */
+  const at = (ms: number) => {
     const tl = view.timeline
-    if (!tl || !bar) return
-    const box = bar.getBoundingClientRect()
-    const f = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width))
-    actions.seek(tl.start + f * (tl.end - tl.start))
+    return tl && tl.end > tl.start ? Math.min(1, Math.max(0, (ms - tl.start) / (tl.end - tl.start))) : 0
+  }
+  const edges = $derived(view.period && { from: at(view.period.from) * 100, to: at(view.period.to - 1) * 100 })
+
+  /** The pointer that is down: where it went down, the time its drag starts from, and whether it has moved. */
+  let drag: { id: number; x: number; down: number; anchor: number; moved: boolean } | undefined
+
+  function timeAt(x: number) {
+    const tl = view.timeline!
+    const box = bar!.getBoundingClientRect()
+    return tl.start + Math.min(1, Math.max(0, (x - box.left) / box.width)) * (tl.end - tl.start)
+  }
+
+  /** The other edge's time, when the pointer is on an edge of the period. */
+  function anchorAt(x: number, period: Period) {
+    const box = bar!.getBoundingClientRect()
+    const off = (ms: number) => Math.abs(x - box.left - at(ms) * box.width)
+    const [from, to] = [off(period.from), off(period.to - 1)]
+    if (Math.min(from, to) > EDGE_PX) return
+    return from < to ? period.to - 1 : period.from
   }
 
   function onDown(e: PointerEvent) {
-    bar?.setPointerCapture(e.pointerId)
-    scrub(e)
+    if (!view.timeline || !bar || !e.isPrimary || e.button !== 0) return
+    bar.setPointerCapture(e.pointerId)
+    const down = timeAt(e.clientX)
+    drag = { id: e.pointerId, x: e.clientX, down, anchor: (view.period && anchorAt(e.clientX, view.period)) ?? down, moved: false }
   }
 
-  // Arrow keys step one Commit, to the time of that Commit's tick.
+  function onMove(e: PointerEvent) {
+    if (drag?.id !== e.pointerId) return
+    drag.moved ||= Math.abs(e.clientX - drag.x) > DRAG_PX
+    if (drag.moved) actions.dragPeriod(quarters(drag.anchor, timeAt(e.clientX)))
+  }
+
+  function onUp(e: PointerEvent) {
+    if (drag?.id !== e.pointerId) return
+    // A drag has selected its period already; this opens its list.
+    if (drag.moved) actions.pickPeriod(view.period)
+    else pickYear(new Date(drag.down).getUTCFullYear())
+    drag = undefined
+  }
+
+  // Arrow keys move the end of the period by one Commit.
   function onKey(e: KeyboardEvent) {
     const tl = view.timeline
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!tl || !step) return
-    const i = Math.min(view.total - 1, Math.max(0, view.index + step))
-    actions.seek(tl.start + tl.fractionOf(i) * (tl.end - tl.start))
+    e.preventDefault()
+    // Back goes past every Commit with the same time, which cannot be shown apart.
+    const i = step > 0 ? Math.min(view.total - 1, view.index + 1) : tl.commitAt(tl.timeOf(view.index) - 1)
+    actions.moveEnd(tl.timeOf(i))
   }
 
   function jump(e: Event & { currentTarget: HTMLInputElement }) {
     const ms = Date.parse(e.currentTarget.value)
-    if (!Number.isNaN(ms) && view.timeline) actions.seek(Math.min(view.timeline.end, Math.max(view.timeline.start, ms)))
+    if (!Number.isNaN(ms) && view.timeline) actions.moveEnd(ms)
   }
 </script>
 
@@ -224,12 +266,19 @@
         aria-valuemin={view.timeline?.start}
         aria-valuemax={view.timeline?.end}
         aria-valuenow={view.time}
-        aria-valuetext={view.timeline ? day(view.time) : ''}
+        aria-valuetext={!view.timeline ? '' : view.period ? `${day(view.period.from)} to ${day(view.time)}` : day(view.time)}
         onpointerdown={onDown}
-        onpointermove={(e) => e.buttons && scrub(e)}
+        onpointermove={onMove}
+        onpointerup={onUp}
+        onpointercancel={() => (drag = undefined)}
         onkeydown={onKey}
       >
         <canvas bind:this={canvas} style:width="{width}px" style:height="{HEIGHT}px"></canvas>
+        {#if edges}
+          <div class="veil" style:left="0" style:width="{edges.from}%"></div>
+          <div class="veil" style:left="{edges.to}%" style:right="0"></div>
+          <div class="head" style:left="{edges.from}%"></div>
+        {/if}
         <div class="head" style:left="{fraction * 100}%"></div>
       </div>
       <div class="ticks" aria-hidden="true">
@@ -418,6 +467,13 @@
   canvas {
     position: absolute;
     inset: 0;
+  }
+  .veil {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: #0c0f13b3;
+    pointer-events: none;
   }
   .head {
     position: absolute;

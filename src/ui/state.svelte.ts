@@ -1,5 +1,5 @@
 import type { Answer, Author } from '../contributions'
-import type { Timeline } from '../timeline'
+import type { Period, Timeline } from '../timeline'
 import type { Tab } from './words.ts'
 
 /**
@@ -8,7 +8,10 @@ import type { Tab } from './words.ts'
  */
 export const view = $state<{
   timeline: Timeline | undefined
+  /** The time of the tree shown: the end of the period. */
   time: number
+  /** The selected period; `undefined` is all time. */
+  period: Period | undefined
   /** The Commit shown, -1 before the first. */
   index: number
   total: number
@@ -24,7 +27,7 @@ export const view = $state<{
   /** The selected Path; `''` is everywhere. */
   path: string
   tab: Tab
-}>({ timeline: undefined, time: 0, index: -1, total: 0, files: 0, playing: false, repos: [], repo: '', repoName: 'the repository', author: undefined, path: '', tab: 'who' })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, repos: [], repo: '', repoName: 'the repository', author: undefined, path: '', tab: 'who' })
 
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
@@ -36,7 +39,12 @@ export const shown = new Shown()
 
 /** What the controls ask for, set by main.ts. */
 export const actions: {
-  seek(time: number): void
+  /** Moves the end of the period. */
+  moveEnd(time: number): void
+  /** Selects a period while it is being dragged. */
+  dragPeriod(period: Period): void
+  /** Selects a period, or clears it, and opens the list that goes with it. */
+  pickPeriod(period: Period | undefined): void
   toggle(): void
   /** Selects an Author, or clears them when they are selected already. */
   pickAuthor(author: Author): void
@@ -47,7 +55,9 @@ export const actions: {
   reset(): void
   openRepo(value: string): void
 } = {
-  seek() {},
+  moveEnd() {},
+  dragPeriod() {},
+  pickPeriod() {},
   toggle() {},
   pickAuthor() {},
   pickPath() {},

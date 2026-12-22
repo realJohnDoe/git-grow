@@ -1,15 +1,15 @@
 /** Who contributed, where and when: what the screens draw for a selection. No DOM, no Pixi. */
 
 import type { Contribution, History } from '../history'
-import { buildTimeline } from '../timeline'
+import { buildTimeline, type Period } from '../timeline'
 
 export interface Selection {
   /** The Author's email. */
   author?: string
   /** The Path of a Directory or File; `''` or nothing is everywhere. */
   path?: string
-  /** In ms, `from` included and `to` not. Nothing is all time. */
-  period?: { from: number; to: number }
+  /** Nothing is all time. */
+  period?: Period
 }
 
 export interface Author {
