@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryOf, headlineText, parentOf, periodText, personColor, shortPath, subText } from './words.ts'
+import { directoryOf, headlineText, parentOf, periodText, personColor, shortPath, slotLines, subText } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -50,5 +50,14 @@ describe('words', () => {
   it('names the place and busiest year of one person', () => {
     expect(subText(h, { author: top[0]!, path: 'src' })).toBe('Most in flask. Busiest year: 2013.')
     expect(subText({ ...h, contributions: 0 }, { path: '' })).toMatch(/^Nothing here/)
+  })
+  it('fits three one-line slots, where only names may be cut', () => {
+    const text = (parts: { text: string }[]) => parts.map((p) => p.text).join('')
+    const [big, where, detail] = slotLines(h, { path: '', repo: 'flask', period: { from: 0, to: 1 } })
+    expect([big, text(where), text(detail)]).toEqual(['200 contributions', '2 people · flask · 1970', 'a 75% · b 25%'])
+    expect(detail.filter((p) => p.name).map((p) => p.text)).toEqual(['a', 'b'])
+    const [, mine, place] = slotLines(h, { author: top[0]!, path: 'src', repo: 'flask' })
+    expect([text(mine), text(place)]).toEqual(['a · src', 'Most in flask · Busiest 2013'])
+    expect(text(slotLines({ ...h, contributions: 0 }, { path: '', repo: 'flask' })[2])).toMatch(/^Nothing here/)
   })
 })

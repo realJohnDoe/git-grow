@@ -5,7 +5,7 @@
   import List, { type Row } from './List.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, subText } from './words.ts'
+  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -34,6 +34,8 @@
 
   const headline = $derived(answer ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : '')
   const sub = $derived(answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
+
+  const slots = $derived(answer && !wide.current ? slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : undefined)
 
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
   const bars = (rows: { n: number }[]) => {
@@ -200,6 +202,12 @@
   }
 </script>
 
+{#snippet line(parts: import('./words.ts').Part[])}
+  <span class="slot" aria-hidden="true">
+    {#each parts as p, i (i)}<span class={{ name: p.name }}>{p.text}</span>{/each}
+  </span>
+{/snippet}
+
 {#snippet shadeKey()}
   <div class="shades">
     Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
@@ -240,8 +248,18 @@
     </div>
 
     <div class="words">
-      <h1 aria-live="polite">{headline}</h1>
-      <p>{sub}</p>
+      {#if wide.current}
+        <h1 aria-live="polite">{headline}</h1>
+        <p>{sub}</p>
+      {:else}
+        <!-- One line each, so that the lists stay put. A screen reader gets the sentences. -->
+        <h1 aria-live="polite">
+          <span class="slot" aria-hidden="true">{slots?.[0]}</span>
+          <span class="spoken">{headline}</span>
+        </h1>
+        <p>{@render line(slots?.[1] ?? [])}<span class="spoken">{sub}</span></p>
+        <p>{@render line(slots?.[2] ?? [])}</p>
+      {/if}
       <!-- Always in the page, so that a screen reader announces what appears in it. -->
       <div role="alert">
         {#if view.error}
@@ -437,6 +455,26 @@
     font-size: 14px;
     line-height: 19px;
     color: #c3ceda;
+  }
+  /* Keeps its height when empty. */
+  .slot {
+    display: flex;
+    height: 1lh;
+    overflow: hidden;
+    white-space: pre;
+  }
+  .slot .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .error {
     display: flex;
