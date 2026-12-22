@@ -6,7 +6,8 @@
  * Headless Chromium with 4x CPU throttling stands in for weak hardware. Per repo:
  * Commits and Files, History File size, load time (fetch, parse, first frame),
  * fps while stepping through the Commits at a fixed rate, the JS heap, the latency
- * of a tap that selects a Node, and the time from a Timeline jump to a settled frame.
+ * of a tap that selects a Node, the time from a Timeline jump to a settled frame, and the time
+ * from a tap on a person or a Directory in the lists to the lists and the tree showing it.
  * The numbers depend on the machine that runs this, so compare runs from one machine.
  */
 import { statSync } from 'node:fs'
@@ -18,6 +19,7 @@ const STEP_MS = 250 // 4 Commits per second, so a tween (350 ms) is always runni
 const STEP_SECONDS = 30
 const TAPS = 5
 const JUMPS = 6 // alternating between the first and the last Commit
+const PICKS = 5
 
 interface Samples {
   frame: number[]
@@ -71,6 +73,38 @@ async function selectMs(page: Page): Promise<number> {
     await page.touchscreen.tap(corner.x, corner.y)
   }
   return median(times)
+}
+
+/**
+ * Picks the first unselected row of the Who (or Where) list with a tap, and times from the pointer-up
+ * to the first DOM change that shows the pick (`lists`), then to the next frame, which draws the tree (`tree`). Each pick is cleared with Show everything, untimed. Median of PICKS.
+ */
+async function pickMs(page: Page, tab: 'who' | 'where'): Promise<{ lists: number; tree: number }> {
+  const lists: number[] = []
+  const tree: number[] = []
+  for (let i = 0; i < PICKS; i++) {
+    await page.getByRole('button', { name: new RegExp(`^${tab}`, 'i') }).click()
+    await page.evaluate(() => {
+      const w = window as unknown as { __pick: { up?: number; lists?: number; frame?: number } }
+      w.__pick = {}
+      window.addEventListener('pointerup', () => (w.__pick = { up: performance.now() }), { capture: true, once: true })
+      // The pick sets the answer synchronously, so the first DOM change after the tap is the lists; the tree is drawn in the next frame.
+      new MutationObserver((_, observer) => {
+        if (w.__pick.up === undefined) return
+        w.__pick.lists = performance.now()
+        observer.disconnect()
+        requestAnimationFrame(() => (w.__pick.frame = performance.now()))
+      }).observe(document.body, { attributes: true, childList: true, characterData: true, subtree: true })
+    })
+    await page.locator('.lists [role=option][aria-selected=false]').first().click()
+    await page.waitForFunction(() => (window as unknown as { __pick: { frame?: number } }).__pick.frame !== undefined)
+    const t = await page.evaluate(() => (window as unknown as { __pick: { up: number; lists: number; frame: number } }).__pick)
+    lists.push(t.lists - t.up)
+    tree.push(t.frame - t.up)
+    await page.getByRole('button', { name: 'Show everything' }).click()
+    await page.getByRole('button', { name: 'Show everything' }).waitFor({ state: 'detached' })
+  }
+  return { lists: median(lists), tree: median(tree) }
 }
 
 /** Jumps the Timeline between the first and the last Commit; times from the call to the first frame after the tween. Median of JUMPS. */
@@ -162,6 +196,8 @@ try {
     const heap = metrics.metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0
     const select = await selectMs(page)
     const jump = await jumpMs(page, total)
+    const person = await pickMs(page, 'who')
+    const directory = await pickMs(page, 'where')
 
     const fps = (1000 / mean(samples.frame)).toFixed(1)
     const p95 = percentile(samples.frame, 0.95)
@@ -180,6 +216,8 @@ try {
       `${(heap / 1024 / 1024).toFixed(1)} MiB`,
       ms(select),
       ms(jump),
+      `${ms(person.lists)} / ${ms(person.tree)}`,
+      `${ms(directory.lists)} / ${ms(directory.tree)}`,
     ])
     const frameMean = mean(samples.frame)
     layoutNotes.push(
@@ -194,12 +232,13 @@ try {
   await server.close()
 }
 
-console.log('| Repo | Commits | Files | History File | Load | fps | JS heap | Select | Jump |')
-console.log('|---|---|---|---|---|---|---|---|---|')
+console.log('| Repo | Commits | Files | History File | Load | fps | JS heap | Select | Jump | Pick person (lists / tree) | Pick Directory (lists / tree) |')
+console.log('|---|---|---|---|---|---|---|---|---|---|---|')
 for (const row of rows) console.log(`| ${row.join(' | ')} |`)
 console.log(
   `\nStepping ${1000 / STEP_MS} Commits/s for ${STEP_SECONDS} s, CPU throttled ${THROTTLE}x. ` +
     `Select: median of ${TAPS} taps on the middle of the canvas, pointer-up to the panel. ` +
-    `Jump: median of ${JUMPS} Timeline jumps between the first and last Commit, call to the first frame after the tween.\n`,
+    `Jump: median of ${JUMPS} Timeline jumps between the first and last Commit, call to the first frame after the tween. ` +
+    `Pick: median of ${PICKS} taps on the first unselected row of the Who or Where list, pointer-up to the first DOM change it causes (lists) and to the next frame (tree).\n`,
 )
 console.log(layoutNotes.join('\n'))
