@@ -53,13 +53,24 @@ describe('everything', () => {
     ])
   })
 
-  it('splits every month of a young repository by the Authors asked for and everyone else', () => {
-    const all = q.query({}, ['ann@x.org', 'bob@x.org', 'cat@x.org'])
+  it('splits every month of a young repository by the top three Authors and everyone else', () => {
+    expect(all.top.map((a) => a?.name)).toEqual(['ann', 'bob', 'cat'])
     expect(all.bars).toHaveLength(29)
     expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), counts: [0, 1, 0, 0], total: 1 })
     expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), counts: [0, 0, 0, 1] })
-    // By place, of which one can be empty.
-    expect(q.query({}, ['dan@x.org', undefined, 'bob@x.org']).bars.map((b) => b.counts).filter((_, i) => [0, 4, 28].includes(i))).toEqual([[0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 0]])
+  })
+
+  it('takes the top three from the period and Directory, whichever Author is selected', () => {
+    const top = (...args: Parameters<typeof q.query>) => q.query(...args).top.map((a) => a?.name)
+    expect(top({ path: 'src/flask', author: 'eve@x.org' })).toEqual(['ann', 'bob', 'cat'])
+    expect(top({ period: year(2012) })).toEqual(['ann', 'dan', undefined])
+    expect(top({ period: year(1999) })).toEqual([undefined, undefined, undefined])
+  })
+
+  it('keeps the place of everyone who stays in the top three, and fills the free ones', () => {
+    const before = ['dan@x.org', undefined, 'bob@x.org']
+    expect(q.query({}, before).top.map((a) => a?.name)).toEqual(['ann', 'cat', 'bob'])
+    expect(q.query({ period: year(2012) }, before).top.map((a) => a?.name)).toEqual(['dan', 'ann', undefined])
   })
 
   it('splits by quarter from three years on', () => {

@@ -43,7 +43,7 @@ export interface Bar {
   /** Its first moment, in ms, and that of the next bar. */
   from: number
   to: number
-  /** Contributions by each Author of the `top` asked for, then by everyone else. */
+  /** Contributions by each Author of `Answer.top`, then by everyone else. */
   counts: number[]
   /** Contributions by everyone, whichever Author is selected. */
   total: number
@@ -61,6 +61,11 @@ export interface Headline {
 }
 
 export interface Answer {
+  /**
+   * The three Authors who come first in `people`, whichever Author is selected. Whoever was in
+   * `before` keeps their place, and with it their colour, so a place can be empty.
+   */
+  top: (Author | undefined)[]
   headline: Headline
   /** Most Contributions first, whichever Author is selected. */
   people: Person[]
@@ -73,8 +78,8 @@ export interface Answer {
 export interface Contributions {
   /** The Author with this email, who must have a Contribution. */
   author(email: string): Author
-  /** `top` are the emails of the Authors the bars are split by; a place in it can be empty. */
-  query(selection: Selection, top?: readonly (string | undefined)[]): Answer
+  /** `before` are the emails in the `top` of the last answer, by place. */
+  query(selection: Selection, before?: readonly (string | undefined)[]): Answer
   /**
    * Says of a File whether all its work counts for the Path, because it is there at the end of the
    * period or at the last Commit. Of any other File only the work done while it was there counts.
@@ -135,6 +140,15 @@ function childrenOf(paths: Iterable<string>, dir: string): Map<string, Child> {
     children.set(segment, { path, kind, files: files.length })
   }
   return children
+}
+
+/** How many Authors have a colour of their own. */
+const TOP = 3
+
+/** The `top` in their places: whoever was in `before` stays where they were, the others fill the free places in order. */
+function keepPlaces(top: string[], before: readonly (string | undefined)[]): (string | undefined)[] {
+  const added = top.filter((email) => !before.includes(email))
+  return Array.from({ length: TOP }, (_, i) => (before[i] !== undefined && top.includes(before[i]) ? before[i] : added.shift()))
 }
 
 export function buildContributions(history: History): Contributions {
@@ -207,7 +221,7 @@ export function buildContributions(history: History): Contributions {
 
   const endOf = (period: Selection['period']) => (period ? timeline.commitAt(period.to - 1) : lastCommit)
   /** The Path of each File after a Commit, by File id. */
-  const pathsAt = latest((commit: number) => {
+  const pathsAt = (commit: number) => {
     const at = new Int32Array(files).fill(NONE)
     for (const [file, list] of moves) {
       let i = list.length - 1
@@ -215,7 +229,7 @@ export function buildContributions(history: History): Contributions {
       if (i >= 0) at[file] = list[i]!.path
     }
     return at
-  })
+  }
   const final = pathsAt(lastCommit)
 
   /** For each Path, whether it is `dir` or under it, and which of `segments` it continues `dir` with. */
@@ -325,11 +339,12 @@ export function buildContributions(history: History): Contributions {
         }
       })
     },
-    query({ author, path = '', period }, top = []) {
+    query({ author, path = '', period }, before = []) {
       const { matches, notable, workers, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
+      const top = keepPlaces(people.slice(0, TOP).map((p) => p.author.email), before)
       /** Which of the `counts` of a bar each Author is in, by rank. */
       const slotOf = new Uint8Array(ranked.length).fill(top.length)
       top.forEach((email, slot) => {
@@ -370,6 +385,7 @@ export function buildContributions(history: History): Contributions {
       const leaders = author === undefined ? people : chosen.map((w) => w.person)
 
       return {
+        top: top.map((email) => (email === undefined ? undefined : authors.get(email)!)),
         headline: {
           contributions: chosen.reduce((sum, w) => sum + w.person.contributions, 0),
           people: chosen.length,

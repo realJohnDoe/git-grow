@@ -3,7 +3,7 @@
 import type { Author, Headline } from '../contributions'
 import type { Period } from '../timeline'
 
-/** The colours of the three Authors who lead the most Files shown, by their place in `shown.top`. More could not be told apart reliably, also by colour-blind people. */
+/** The colours of the three Authors with the most Contributions in view, by their place in `shown.top`. More could not be told apart reliably, also by colour-blind people. */
 export const TOP_COLORS = ['#338ced', '#d28e05', '#e24d8b']
 export const OTHERS_COLOR = '#8a99ab'
 /** An Author outside the top three, once selected. */
