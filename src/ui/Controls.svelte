@@ -1,9 +1,15 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity'
   import { shades } from '../heat'
   import { quarters, yearPeriod, type Period } from '../timeline'
   import List, { type Row } from './List.svelte'
   import { actions, shown, view } from './state.svelte.ts'
   import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, periodText, personColor, rgb, shortPath, subText } from './words.ts'
+
+  /** From this width, Who, where and when show side by side; below it, one list at a time. */
+  const wide = new MediaQuery('min-width: 768px')
+  /** The quarter under the mouse on the Timeline and its count. */
+  let tip = $state('')
 
   let width = $state(0)
   let canvas = $state<HTMLCanvasElement>()
@@ -98,9 +104,11 @@
     }))
   })
 
-  const list = $derived(
-    { who: { rows: whoRows, label: 'Who', empty: 'Nobody contributed here.' }, where: { rows: whereRows, label: 'Where', empty: 'Nothing is under here.' }, when: { rows: whenRows, label: 'When', empty: 'No years.' } }[view.tab],
-  )
+  const lists = $derived({
+    who: { rows: whoRows, label: 'Who', empty: 'Nobody contributed here.' },
+    where: { rows: whereRows, label: 'Where', empty: 'Nothing is under here.' },
+    when: { rows: whenRows, label: 'When', empty: 'No years.' },
+  })
 
   const segments = $derived([
     { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
@@ -192,7 +200,15 @@
     drag = { id: e.pointerId, x: e.clientX, down, anchor: (view.period && anchorAt(e.clientX, view.period)) ?? down, moved: false }
   }
 
+  function hover(x: number) {
+    const { from } = quarters(timeAt(x), timeAt(x))
+    const date = new Date(from)
+    const b = answer?.bars.find((b) => b.year === date.getUTCFullYear() && b.quarter === date.getUTCMonth() / 3 + 1)
+    tip = b ? `Q${b.quarter} ${b.year}: ${count(b.counts.reduce((a, n) => a + n, 0), 'contribution')}` : ''
+  }
+
   function onMove(e: PointerEvent) {
+    if (view.timeline && e.pointerType === 'mouse') hover(e.clientX)
     if (drag?.id !== e.pointerId) return
     drag.moved ||= Math.abs(e.clientX - drag.x) > DRAG_PX
     if (drag.moved) actions.dragPeriod(quarters(drag.anchor, timeAt(e.clientX)))
@@ -223,31 +239,13 @@
   }
 </script>
 
-<div id="app">
-  <div class="top">
-    <select id="repo" aria-label="Repository" value={view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
-      {#each view.repos as repo (repo.name)}
-        <option value={repo.name}>{repo.label}</option>
-      {/each}
-      <option value="">Your own History File…</option>
-    </select>
-    {#if filtered}
-      <button type="button" class="plain" onclick={actions.reset}>Show everything</button>
-    {/if}
+{#snippet shadeKey()}
+  <div class="shades">
+    Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
   </div>
+{/snippet}
 
-  <div class="words">
-    <h1 aria-live="polite">{headline}</h1>
-    <p>{sub}</p>
-  </div>
-
-  <div id="stage">
-    <div id="panel" hidden></div>
-    <div class="shades">
-      Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
-    </div>
-  </div>
-
+{#snippet peopleKey()}
   {#if !view.author && top.length}
     <div class="key">
       {#each top as a, i (a.email)}
@@ -256,71 +254,122 @@
       <span><i style:background={OTHERS_COLOR}></i>Others</span>
     </div>
   {/if}
+{/snippet}
 
-  <div class="time">
-    <button type="button" class="play" onclick={actions.toggle} aria-label={view.playing ? 'Pause' : 'Play'} disabled={!view.timeline}>
-      {view.playing ? '⏸' : '▶'}
-    </button>
-    <div class="line">
-      <div
-        id="timeline"
-        bind:this={bar}
-        bind:clientWidth={width}
-        role="slider"
-        tabindex="0"
-        aria-label="Timeline"
-        aria-valuemin={view.timeline?.start}
-        aria-valuemax={view.timeline?.end}
-        aria-valuenow={view.time}
-        aria-valuetext={!view.timeline ? '' : view.period ? `${day(view.period.from)} to ${day(view.time)}` : day(view.time)}
-        onpointerdown={onDown}
-        onpointermove={onMove}
-        onpointerup={onUp}
-        onpointercancel={() => (drag = undefined)}
-        onkeydown={onKey}
-      >
-        <canvas bind:this={canvas} style:width="{width}px" style:height="{HEIGHT}px"></canvas>
-        {#if edges}
-          <div class="veil" style:left="0" style:width="{edges.from}%"></div>
-          <div class="veil" style:left="{edges.to}%" style:right="0"></div>
-          <div class="head" style:left="{edges.from}%"></div>
-        {/if}
-        <div class="head" style:left="{fraction * 100}%"></div>
-      </div>
-      <div class="ticks" aria-hidden="true">
-        {#each ticks as t (t.year)}<span style:left="{t.left}%">{t.year}</span>{/each}
-      </div>
+<div id="app" class={{ wide: wide.current }}>
+  <div class="head-row">
+    <div class="top">
+      <select id="repo" aria-label="Repository" value={view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
+        {#each view.repos as repo (repo.name)}
+          <option value={repo.name}>{repo.label}</option>
+        {/each}
+        <option value="">Your own History File…</option>
+      </select>
+      {#if filtered}
+        <button type="button" class="plain" onclick={actions.reset}>Show everything</button>
+      {/if}
+    </div>
+
+    <div class="words">
+      <h1 aria-live="polite">{headline}</h1>
+      <p>{sub}</p>
     </div>
   </div>
-  <div class="date">
-    {#if view.timeline}
-      <input type="date" aria-label="Jump to date" value={day(view.time)} min={day(view.timeline.start)} max={day(view.timeline.end)} onchange={jump} />
-    {/if}
-    <span id="label">
-      {view.timeline && view.index >= 0 ? `${day(view.time)} · ${view.index + 1} / ${view.total} · ${view.files} files` : ''}
-    </span>
+
+  <div id="stage">
+    <div id="panel" hidden></div>
+    {#if !wide.current}{@render shadeKey()}{/if}
   </div>
 
-  <div class="segs">
-    {#each segments as s (s.id)}
-      <div class={["seg", view.tab === s.id && "on"]}>
-        <button type="button" class="open" aria-pressed={view.tab === s.id} onclick={() => (view.tab = s.id)}>
-          <span class="label">{s.label}</span>
-          <span class={["value", s.set && "set"]}>{s.value}</span>
-        </button>
-        {#if s.set}
-          <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.8" /></svg>
-          </button>
-        {/if}
+  <div class="when">
+    {#if wide.current}
+      <div class="when-head">
+        <h2>When</h2>
+        <span class="tip">{tip}</span>
+        {@render shadeKey()}
+        {@render peopleKey()}
       </div>
-    {/each}
+    {:else}
+      {@render peopleKey()}
+    {/if}
+
+    <div class="time">
+      <button type="button" class="play" onclick={actions.toggle} aria-label={view.playing ? 'Pause' : 'Play'} disabled={!view.timeline}>
+        {view.playing ? '⏸' : '▶'}
+      </button>
+      <div class="line">
+        <div
+          id="timeline"
+          bind:this={bar}
+          bind:clientWidth={width}
+          role="slider"
+          tabindex="0"
+          aria-label="Timeline"
+          aria-valuemin={view.timeline?.start}
+          aria-valuemax={view.timeline?.end}
+          aria-valuenow={view.time}
+          aria-valuetext={!view.timeline ? '' : view.period ? `${day(view.period.from)} to ${day(view.time)}` : day(view.time)}
+          onpointerdown={onDown}
+          onpointermove={onMove}
+          onpointerup={onUp}
+          onpointercancel={() => (drag = undefined)}
+          onpointerleave={() => (tip = '')}
+          onkeydown={onKey}
+        >
+          <canvas bind:this={canvas} style:width="{width}px" style:height="{HEIGHT}px"></canvas>
+          {#if edges}
+            <div class="veil" style:left="0" style:width="{edges.from}%"></div>
+            <div class="veil" style:left="{edges.to}%" style:right="0"></div>
+            <div class="head" style:left="{edges.from}%"></div>
+          {/if}
+          <div class="head" style:left="{fraction * 100}%"></div>
+        </div>
+        <div class="ticks" aria-hidden="true">
+          {#each ticks as t (t.year)}<span style:left="{t.left}%">{t.year}</span>{/each}
+        </div>
+      </div>
+    </div>
+    <div class="date">
+      {#if view.timeline}
+        <input type="date" aria-label="Jump to date" value={day(view.time)} min={day(view.timeline.start)} max={day(view.timeline.end)} onchange={jump} />
+      {/if}
+      <span id="label">
+        {view.timeline && view.index >= 0 ? `${day(view.time)} · ${view.index + 1} / ${view.total} · ${view.files} files` : ''}
+      </span>
+    </div>
   </div>
+
+  {#if !wide.current}
+    <div class="segs">
+      {#each segments as s (s.id)}
+        <div class={["seg", view.tab === s.id && "on"]}>
+          <button type="button" class="open" aria-pressed={view.tab === s.id} onclick={() => (view.tab = s.id)}>
+            <span class="label">{s.label}</span>
+            <span class={["value", s.set && "set"]}>{s.value}</span>
+          </button>
+          {#if s.set}
+            <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.8" /></svg>
+            </button>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/if}
 
   <div class="lists">
-    {#key view.tab}
-      <List rows={list.rows} label={list.label} empty={list.empty} />
-    {/key}
+    {#if wide.current}
+      {#each [lists.who, lists.where] as l (l.label)}
+        <section>
+          <h2>{l.label}</h2>
+          <List {...l} />
+        </section>
+      {/each}
+    {:else}
+      {#key view.tab}
+        <List {...lists[view.tab]} />
+      {/key}
+    {/if}
   </div>
 </div>
 
@@ -605,6 +654,120 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+  }
+  .head-row,
+  .when {
+    display: contents;
+  }
+  .wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'head head' 'tree tree' 'who where' 'when when';
+    grid-template-rows: auto clamp(360px, 60dvh, 560px) 420px auto;
+    align-content: start;
+    gap: 14px 16px;
+    box-sizing: border-box;
+    padding: 16px 24px 20px;
+  }
+  #app.wide {
+    display: grid;
+    overflow: hidden auto;
+  }
+  .wide .head-row {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+  }
+  .wide .top {
+    display: contents;
+  }
+  .wide .words {
+    order: 1;
+    flex: 1 1 320px;
+    min-width: 0;
+    min-height: 58px;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+  }
+  .wide .plain {
+    order: 2;
+  }
+  .wide h1 {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .wide #stage {
+    grid-area: tree;
+    height: auto;
+  }
+  .wide .lists {
+    display: contents;
+  }
+  section {
+    grid-area: who;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #1d2630;
+    border-radius: 8px;
+  }
+  /* Narrower than on a phone, to leave room for the names. */
+  section :global(.track) {
+    width: 36px;
+  }
+  section :global(.n) {
+    width: auto;
+    min-width: 40px;
+  }
+  section + section {
+    grid-area: where;
+  }
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  section h2 {
+    flex: none;
+    padding: 12px 16px;
+    border-bottom: 1px solid #2f3b48;
+  }
+  .wide .when {
+    grid-area: when;
+    display: block;
+    min-width: 0;
+  }
+  .when-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    padding-bottom: 6px;
+  }
+  .tip {
+    flex: 1;
+    min-width: 160px;
+    font-size: 14px;
+    color: #c3ceda;
+  }
+  .when-head .shades {
+    position: static;
+  }
+  .when-head .key,
+  .wide .time,
+  .wide .date {
+    padding: 0;
+  }
+  @media (min-width: 1280px) {
+    .wide {
+      grid-template-columns: minmax(0, 1fr) 320px 320px;
+      grid-template-areas: 'head head head' 'tree who where' 'when when when';
+      grid-template-rows: auto minmax(400px, 1fr) auto;
+    }
   }
   button:focus-visible,
   select:focus-visible,
