@@ -19,6 +19,8 @@ export interface Layout {
   directories: number
   /** The Position of Node `i` is `(xy[2i], xy[2i + 1])`. */
   xy: Float32Array
+  /** The wedge of Node `i`, as the angles `(spans[2i], spans[2i + 1])` clockwise from straight up, in radians. */
+  spans: Float32Array
 }
 
 interface Item {
@@ -56,12 +58,15 @@ export function layoutAt(files: HistoryFileEntry[]): Layout {
   const directories = all.filter((n) => !n.data.file)
   const nodes = [...directories, ...all.filter((n) => n.data.file)]
   const xy = new Float32Array(2 * nodes.length)
+  const spans = new Float32Array(2 * nodes.length)
   nodes.forEach((n, i) => {
     const { x0, x1 } = n as typeof n & { x0: number; x1: number }
+    spans[2 * i] = x0
+    spans[2 * i + 1] = x1
     const angle = (x0 + x1) / 2
     const r = RING * n.depth
     xy[2 * i] = r * Math.sin(angle)
     xy[2 * i + 1] = -r * Math.cos(angle)
   })
-  return { paths: nodes.map((n) => n.data.path), directories: directories.length, xy }
+  return { paths: nodes.map((n) => n.data.path), directories: directories.length, xy, spans }
 }

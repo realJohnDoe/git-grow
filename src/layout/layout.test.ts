@@ -22,6 +22,19 @@ describe('layoutAt', () => {
     expect(r('src/a.ts')).toBeCloseTo(2 * RING)
   })
 
+  it('gives every Node its wedge, a Directory the span of its children', () => {
+    const l = layoutAt(A)
+    const span = (path: string) => {
+      const i = l.paths.indexOf(path)
+      return [l.spans[2 * i]!, l.spans[2 * i + 1]!]
+    }
+    expect(span('')).toEqual([0, 2 * Math.PI].map(Math.fround))
+    const [src, a, b] = [span('src'), span('src/a.ts'), span('src/b.ts')]
+    expect(src[0]).toBeCloseTo(a[0]!)
+    expect(src[1]).toBeCloseTo(b[1]!)
+    expect(src[1]! - src[0]!).toBeCloseTo(Math.PI)
+  })
+
   it('depends only on the Paths, not their order', () => {
     expect(layoutAt([...A].reverse())).toEqual(layoutAt(A))
   })

@@ -14,7 +14,7 @@ const ease = (t: number) => t * (2 - t)
  */
 export class Motion {
   /** Where the tween ends: the layout of the last Commit shown, whose indices `at` uses. */
-  layout: Layout = { paths: [], directories: 0, xy: new Float32Array() }
+  layout: Layout = { paths: [], directories: 0, xy: new Float32Array(), spans: new Float32Array() }
   private from = new Float32Array()
   private shown = new Float32Array()
   /** The index of each Path in `layout`. */
