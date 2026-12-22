@@ -623,8 +623,8 @@
   }
   .wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'head head' 'tree tree' 'who where' 'when when';
-    grid-template-rows: auto clamp(360px, 60dvh, 560px) 420px auto;
+    grid-template-areas: 'head head' 'tree tree' 'when when' 'who where';
+    grid-template-rows: auto clamp(200px, 50dvh, 560px) auto 420px;
     align-content: start;
     gap: 14px 16px;
     box-sizing: border-box;
