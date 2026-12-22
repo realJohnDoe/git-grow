@@ -59,18 +59,20 @@ export interface History {
   /**
    * The Files that exist after the Commit at `index`. Cheap to call again for the
    * same or a nearby Commit, so callers may call it every frame. The array is
-   * shared between calls with the same `index`: do not modify it.
+   * shared between calls with the same `index`, and the entries between all calls: do not modify them.
    */
   filesAt(index: number): HistoryFileEntry[]
+  /** Every Path a File ever had. */
+  paths(): Set<string>
 }
 
 /** A copy of the living Files is kept before every this many Commits. */
 const CHECKPOINT_EVERY = 256
 
-function apply(files: Map<number, string>, changes: RawChange[]) {
+function apply(files: Map<number, HistoryFileEntry>, changes: RawChange[]) {
   for (const ch of changes) {
     if (ch.kind === 'deleted') files.delete(ch.file)
-    else files.set(ch.file, ch.path)
+    else if (files.get(ch.file)?.path !== ch.path) files.set(ch.file, { id: ch.file, path: ch.path })
   }
 }
 
@@ -98,35 +100,35 @@ export function loadHistory(json: unknown): History {
   if (!Array.isArray(raw?.commits)) throw new Error('Not a History File')
 
   // checkpoints[j] is the Files before Commit j * CHECKPOINT_EVERY, so any Commit is
-  // at most CHECKPOINT_EVERY Commits of Changes away from one. Kept as two arrays,
-  // which are several times cheaper to copy than a Map.
-  const checkpoints: { ids: number[]; paths: string[] }[] = []
-  const running = new Map<number, string>()
+  // at most CHECKPOINT_EVERY Commits of Changes away from one. Kept as arrays, which are
+  // several times cheaper to copy than a Map.
+  const checkpoints: HistoryFileEntry[][] = []
+  const running = new Map<number, HistoryFileEntry>()
   raw.commits.forEach((c, i) => {
-    if (i % CHECKPOINT_EVERY === 0) checkpoints.push({ ids: [...running.keys()], paths: [...running.values()] })
+    if (i % CHECKPOINT_EVERY === 0) checkpoints.push([...running.values()])
     apply(running, c.changes)
   })
 
   // The Files after Commit `at`, moved forward as the app steps through the Commits.
-  let cursor = new Map<number, string>()
+  let cursor = new Map<number, HistoryFileEntry>()
   let at = -1
   let last: { index: number; files: HistoryFileEntry[] } | undefined
 
   return {
     commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date), email: c.email, name: c.name })),
     contributions: contributionsOf(raw.commits),
+    paths: () => new Set(raw.commits.flatMap((c) => c.changes.map((ch) => ch.path))),
     changesAt: (index) => raw.commits[index]?.changes ?? [],
     filesAt(index) {
       if (last?.index === index) return last.files
       const target = Math.min(Math.max(index, -1), raw.commits.length - 1)
       const base = Math.floor(Math.max(target, 0) / CHECKPOINT_EVERY) * CHECKPOINT_EVERY
       if (at > target || at < base - 1) {
-        const { ids, paths } = checkpoints[base / CHECKPOINT_EVERY]!
-        cursor = new Map(ids.map((id, i) => [id, paths[i]!]))
+        cursor = new Map(checkpoints[base / CHECKPOINT_EVERY]!.map((f) => [f.id, f]))
         at = base - 1
       }
       for (; at < target; at++) apply(cursor, raw.commits[at + 1]!.changes)
-      const files = [...cursor].map(([id, path]) => ({ id, path }))
+      const files = [...cursor.values()]
       last = { index, files }
       return files
     },

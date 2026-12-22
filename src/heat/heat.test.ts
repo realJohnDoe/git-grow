@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadHistory } from '../history/index.ts'
-import { buildContributions, type Selection } from '../contributions'
-import { buildFileHeat, HALF_LIFE_MS, heatColor, shades } from './index.ts'
+import { buildContributions } from '../contributions'
+import { buildHeat, HALF_LIFE_MS, heatColor, shades } from './index.ts'
 
 const DAY = 86_400_000
 const t0 = Date.UTC(2024, 0, 1)
@@ -19,10 +19,10 @@ const history = loadHistory({
   ],
 })
 const contributions = buildContributions(history)
-const files = (selection: Selection = {}) => buildFileHeat(history, (visit) => contributions.work(selection, visit))
+const files = buildHeat(history, contributions)
 
-describe('buildFileHeat', () => {
-  const file = files()
+describe('buildHeat', () => {
+  const file = files({})
 
   it('is 1 for a Contribution made just now and halves every half-life', () => {
     expect(file(1, t0)?.heat).toBeCloseTo(1)
@@ -58,6 +58,20 @@ describe('buildFileHeat', () => {
     expect(file(1, t0 + 90 * DAY)).toBeUndefined()
   })
 
+  it('counts the same whatever was selected before', () => {
+    const selections = [{}, { path: 'a' }, { author: 'a@x.org' }, { path: 'a', author: 'b@x.org' }, { path: 'c' }].flatMap((s) => [
+      s,
+      { ...s, period: { from: t0, to: t0 + DAY } },
+      { ...s, period: { from: t0 + DAY, to: t0 + 91 * DAY } },
+    ])
+    const ask = (heat: typeof files, s: (typeof selections)[number]) => [0, 1].map((f) => heat(s)(f, t0 + 90 * DAY))
+    for (const before of selections) for (const s of selections) {
+      const heat = buildHeat(history, contributions)
+      heat(before)
+      expect(ask(heat, s)).toEqual(ask(buildHeat(history, contributions), s))
+    }
+  })
+
   it('has nothing for an unknown File or before its first Contribution', () => {
     expect(file(9, t0)).toBeUndefined()
     expect(file(0, t0 - DAY)).toBeUndefined()
@@ -75,5 +89,32 @@ describe('heatColor', () => {
   it('interpolates between the shades', () => {
     expect(heatColor(0x338ced, 1)).not.toBe(heatColor(0x338ced, 0))
     expect(heatColor(0x338ced, 2)).not.toBe(heatColor(0x338ced, 1))
+  })
+})
+
+describe('a File that was in a Directory for a while', () => {
+  // File 0 goes a, b, c: b is where it is neither when it is added nor at the last Commit.
+  const moving = loadHistory({
+    commits: [
+      commit(0, [{ file: 0, kind: 'added', path: 'a/x.ts' }]),
+      commit(90, [{ file: 0, kind: 'moved', path: 'b/x.ts' }]),
+      commit(180, [{ file: 0, kind: 'moved', path: 'c/x.ts' }]),
+    ],
+  })
+  const heat = buildHeat(moving, buildContributions(moving))
+  const at = t0 + 180 * DAY
+  const until = (days: number) => ({ from: t0, to: t0 + days * DAY + 1 })
+
+  it('counts only the work done there, once it has left', () => {
+    expect(heat({ path: 'b' })(0, at)?.heat).toBeCloseTo(0.5)
+  })
+
+  it('counts all its work while it is there at the end of the period', () => {
+    expect(heat({ path: 'b', period: until(100) })(0, at)?.heat).toBeCloseTo(1.75)
+    expect(heat({ path: 'b', period: until(180) })(0, at)?.heat).toBeCloseTo(0.5)
+  })
+
+  it('counts all its work where it is at the last Commit, in any period', () => {
+    expect(heat({ path: 'c', period: until(10) })(0, at)?.heat).toBeCloseTo(1.75)
   })
 })
