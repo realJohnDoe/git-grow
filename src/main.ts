@@ -251,11 +251,11 @@ function drawSelection(cx: number, cy: number, scale: number) {
   const start = a0 - Math.PI / 2 - 0.03
   const end = Math.min(a1 - Math.PI / 2 + 0.03, start + 2 * Math.PI)
   const on = (a: number, r: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const
+  // Each arc draws the straight side up to its start. A lineTo there would repeat that point,
+  // and Pixi strokes a zero-length segment with NaN corners: stray lines to the canvas's corner.
   ring
     .moveTo(...on(start, r0))
-    .lineTo(...on(start, r1))
     .arc(cx, cy, r1, start, end)
-    .lineTo(...on(end, r0))
     .arc(cx, cy, r0, end, start, true)
     .closePath()
     .stroke(stroke)
