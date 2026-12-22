@@ -69,14 +69,14 @@
     role="listbox"
     tabindex="0"
     aria-label={label}
-    aria-activedescendant="row-{active}"
+    aria-activedescendant="{label}-row-{active}"
   >
     <div class="space" style:height="{rows.length * ROW}px">
       {#each rows.slice(first, last) as row, i (row.key)}
         <!-- Keys are handled by the listbox. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
-          id="row-{first + i}"
+          id="{label}-row-{first + i}"
           class={['row', row.selected && 'selected', focused && first + i === active && 'active']}
           role="option"
           tabindex="-1"
