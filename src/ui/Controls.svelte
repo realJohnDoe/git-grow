@@ -245,7 +245,9 @@
 
     <div class="time">
       <button type="button" class="play" onclick={actions.toggle} aria-label={view.playing ? 'Pause' : 'Play'} disabled={!view.timeline}>
-        {view.playing ? '⏸' : '▶'}
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <path d={view.playing ? 'M4.5 3.5h2.5v11h-2.5zM11 3.5h2.5v11h-2.5z' : 'M5.5 3.5l9 5.5-9 5.5z'} />
+        </svg>
       </button>
       <div class="line">
         <div
@@ -458,6 +460,9 @@
     height: 44px;
     margin-top: 8px;
     padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     border-radius: 50%;
     background: #f2f6fa;
