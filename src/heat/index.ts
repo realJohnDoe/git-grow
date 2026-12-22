@@ -53,45 +53,11 @@ function countUpTo(times: number[], t: number) {
   return lo
 }
 
-/** The bump times of one File or Author, sorted, with running sums of their weights. */
+/** The bump times of one File, sorted, with running sums of their weights. */
 interface Bumps {
   times: number[]
   /** sums[k] is the weight of the first k times. */
   sums: number[]
-}
-
-export interface Heat {
-  /** The Heat of an Author at time `t` (ms): one bump per Commit by them up to then. */
-  author(email: string, t: number): number
-}
-
-/**
- * Heat is computed from the bumps up to `t` each time it is asked, never decayed frame by
- * frame, so jumping backward gives the same colours as playing forward. Each bump adds
- * 2^(-(t - tᵢ)/T½), which is 2^(-(t - t0)/T½) * 2^((tᵢ - t0)/T½): the sum over the bumps up to
- * `t` is a binary search into the sorted times and one multiplication.
- */
-export function buildHeat(history: History): Heat {
-  const weight = weigher(history)
-  const times = new Map<string, number[]>()
-  for (const commit of history.commits) {
-    const list = times.get(commit.email)
-    if (list) list.push(commit.date.getTime())
-    else times.set(commit.email, [commit.date.getTime()])
-  }
-  const authors = new Map(
-    [...times].map(([email, list]): [string, Bumps] => {
-      const sums = [0]
-      for (const time of list.sort((a, b) => a - b)) sums.push(sums[sums.length - 1]! + weight(time))
-      return [email, { times: list, sums }]
-    }),
-  )
-  return {
-    author(email, t) {
-      const bumps = authors.get(email)
-      return bumps ? bumps.sums[countUpTo(bumps.times, t)]! / weight(t) : 0
-    },
-  }
 }
 
 /** A File's counted Heat, and the Author with the largest share of it. */

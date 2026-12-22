@@ -15,19 +15,6 @@ export interface Effect {
   at?: Position
 }
 
-/** How long a line from an Author to a File they changed takes to fade, in ms. */
-export const BEAM_MS = 1000
-
-/** One Commit's lines from its Author to the Paths of the Files it changed. */
-export interface Beam {
-  email: string
-  paths: string[]
-  start: number
-}
-
-/** The most lines drawn for one Commit; a huge Commit would only paint a blur. */
-const MAX_BEAM_PATHS = 300
-
 /** How far through its effect is, from 0 to 1. */
 export const progress = (e: Effect, now: number) => Math.min(1, Math.max(0, (now - e.start) / DURATION[e.kind]))
 
@@ -45,7 +32,6 @@ export interface Places {
  */
 export class Effects {
   list: Effect[] = []
-  beams: Beam[] = []
 
   /**
    * Starts the effects of `changes`. `before` is where Nodes were shown just before the
@@ -59,7 +45,6 @@ export class Effects {
     before: Map<string, Position>,
     places: Places,
     now: number,
-    email: string,
   ) {
     const list: Effect[] = []
     for (const { kind, path } of changes) {
@@ -76,19 +61,10 @@ export class Effects {
       if (!is.has(path) && at) list.push({ kind: 'deleted', path, directory: true, start: now, at })
     }
     this.list = list
-    const paths = changes.filter((c) => c.kind !== 'deleted').map((c) => c.path)
-    this.beams = [{ email, paths: paths.slice(0, MAX_BEAM_PATHS), start: now }]
   }
 
   clear() {
     this.list = []
-    this.beams = []
-  }
-
-  /** The lines still fading at `now`, each with its opacity; finished ones are dropped. */
-  liveBeams(now: number): { beam: Beam; alpha: number }[] {
-    this.beams = this.beams.filter((b) => now - b.start < BEAM_MS)
-    return this.beams.map((beam) => ({ beam, alpha: 1 - Math.max(0, (now - beam.start) / BEAM_MS) }))
   }
 
   /** The effects still running at `now`; finished ones are dropped. */

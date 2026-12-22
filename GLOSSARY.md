@@ -56,7 +56,7 @@ A selected stretch of the Timeline. Who, where and when are answered for it, and
 _Avoid_: range, window, time filter
 
 **Heat**:
-How active a File or Author has been recently. Every Contribution to a File adds the same bump to the File's Heat, every Commit by an Author adds one to the Author's, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A File's Heat can be one person's: with an Author selected only their Contributions count, and a selected Directory or period limits what counts in the same way. Directories show no Heat. Files that are not hot are cold.
+How active a File has been recently. Every Contribution to a File adds the same bump to the File's Heat, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A File's Heat can be one person's: with an Author selected only their Contributions count, and a selected Directory or period limits what counts in the same way. Directories show no Heat. Files that are not hot are cold.
 _Avoid_: hotness, temperature, age, activity
 
 **Author**:
