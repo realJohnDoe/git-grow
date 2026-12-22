@@ -14,6 +14,8 @@ import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
 import { directoryOf, personColor, rgb } from './ui/words.ts'
 
+// Before the first paint, as Pixi takes a while to start.
+view.loading = __EXAMPLES__[0]?.name
 mount(Controls, { target: document.querySelector('#ui')! })
 /** The whole page: between the phone and the full desktop layout it scrolls. */
 const page = document.querySelector<HTMLElement>('#app')!
