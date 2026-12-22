@@ -150,7 +150,7 @@ actions.reset = () => {
 
 /** While playing, how often the period and the lists catch up with the tree. */
 const ANSWER_MS = 200
-/** With Reduce Motion, play steps a year at a time, this far apart. */
+/** With Reduce Motion, play steps a year or a tenth of the Timeline, whichever is less, this far apart. */
 const STEP_MS = 900
 const YEAR_MS = 365.25 * 86_400_000
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -185,7 +185,8 @@ function play(ms: number) {
   waited += ms
   if (calm && waited < STEP_MS) return
   // No tween or effects with Reduce Motion.
-  seek(calm ? view.time + YEAR_MS : advance(timeline, view.time, ms), calm ? -Infinity : undefined)
+  const step = Math.min(YEAR_MS, (timeline.end - timeline.start) / 10)
+  seek(calm ? view.time + step : advance(timeline, view.time, ms), calm ? -Infinity : undefined)
   const done = view.time >= timeline.end
   // A large history takes long to answer, so it is asked less often.
   if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return
@@ -474,28 +475,49 @@ app.renderer.on('resize', draw)
 const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
 const OWN = ''
 view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${release}` }))
-view.repo = __EXAMPLES__[0]?.name ?? OWN
+
+/** Counts the choices: only the latest one counts, so one that answers late is ignored. */
+let latest = 0
+
+/** Reads and shows a History File, or says that it could not. The old view stays whole until it has loaded. */
+async function load(repo: string, name: string, read: () => Promise<unknown>) {
+  const choice = ++latest
+  view.loading = repo || undefined
+  try {
+    const json = await read()
+    if (choice !== latest) return
+    show(json)
+    view.repo = repo
+    view.repoName = repo || name.replace(/(\.history)?\.json$/, '')
+    view.error = undefined
+  } catch (e) {
+    if (choice !== latest) return
+    console.error(e)
+    view.error = { name, own: repo === OWN }
+  }
+  view.loading = undefined
+}
 
 async function showFile(file: File | undefined) {
-  if (!file) return
-  view.repo = OWN
-  view.repoName = file.name.replace(/(\.history)?\.json$/, '')
-  show(JSON.parse(await file.text()))
+  if (file) await load(OWN, file.name, async () => JSON.parse(await file.text()))
 }
 
 async function showExample(name: string) {
-  mark('fetch-start')
-  const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
-  if (!res.ok) return
-  const json: unknown = await res.json()
-  mark('fetch-done')
-  view.repoName = name
-  show(json)
+  await load(name, name, async () => {
+    mark('fetch-start')
+    const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const json: unknown = await res.json()
+    mark('fetch-done')
+    return json
+  })
 }
 
 actions.openRepo = (name) => {
-  view.repo = name
-  if (name !== OWN) void showExample(name)
+  if (name !== view.repo) return void showExample(name)
+  // Back to what is shown: gives up what is loading.
+  latest++
+  view.loading = undefined
 }
 actions.chooseFile = () => {
   // So that choosing the same file again, after making it anew, reads it again.

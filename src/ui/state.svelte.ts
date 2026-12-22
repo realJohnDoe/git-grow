@@ -20,6 +20,10 @@ export const view = $state<{
   /** The Example Repos for the menu, and the menu's value. */
   repos: { name: string; label: string }[]
   repo: string
+  /** The Example Repo being loaded, which the menu shows meanwhile. */
+  loading: string | undefined
+  /** The last load, if it failed: the name of the file or of the Example Repo. */
+  error: { name: string; own: boolean } | undefined
   /** What the headline calls the repository. */
   repoName: string
   /** The selected Author, if any. */
@@ -27,7 +31,7 @@ export const view = $state<{
   /** The selected Path; `''` is everywhere. */
   path: string
   tab: Tab
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, repos: [], repo: '', repoName: 'the repository', author: undefined, path: '', tab: 'who' })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'who' })
 
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
