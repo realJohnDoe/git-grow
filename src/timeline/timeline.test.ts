@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, buildTimeline, PLAY_MS, barEnd, barMonths, barOf, barStart } from './index.ts'
+import { advance, buildTimeline, PLAY_MS, barMonths, barOf, barStart } from './index.ts'
 
 describe('buildTimeline', () => {
   const t = buildTimeline([100, 200, 150, 400])
@@ -51,13 +51,8 @@ describe('bars', () => {
     expect(barMonths({ start, end: Date.UTC(2023, 1, 1) })).toBe(3)
   })
 
-  it('end at the last moment of the quarter, also across a year', () => {
-    expect(barEnd(Date.UTC(2017, 1, 3), 3)).toBe(Date.UTC(2017, 3, 1) - 1)
-    expect(barEnd(Date.UTC(2020, 0, 1) - 1, 3)).toBe(Date.UTC(2020, 0, 1) - 1)
-  })
-
-  it('end at the last moment of the month', () => {
-    expect(barEnd(Date.UTC(2020, 1, 3), 1)).toBe(Date.UTC(2020, 2, 1) - 1)
+  it('start at the first moment of their month or quarter', () => {
     expect(barStart(barOf(Date.UTC(2019, 11, 9), 1), 1)).toBe(Date.UTC(2019, 11, 1))
+    expect(barStart(barOf(Date.UTC(2020, 1, 3), 3), 3)).toBe(Date.UTC(2020, 0, 1))
   })
 })

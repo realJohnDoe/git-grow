@@ -130,14 +130,21 @@ function endAt(timeline: Timeline, time: number) {
   seek(time)
 }
 
+/** The tree has been moved, and the period and the lists have yet to catch up. */
+let behind = false
+/** When they last caught up with a move. */
+let caughtUp = 0
+
 actions.moveEnd = (time) => {
   const timeline = view.timeline
   if (!timeline) return
   const end = Math.min(timeline.end, Math.max(timeline.start, time))
-  // Most moves of a drag stay on the same bar.
   if (!view.playing && end === view.time) return
   view.playing = false
-  endAt(timeline, end)
+  // The tree follows at once, so that a drag is smooth; the ticker asks for the rest.
+  seek(end)
+  behind = true
+  dirty = true
 }
 actions.reset = () => {
   if (view.timeline) actions.moveEnd(view.timeline.end)
@@ -155,6 +162,7 @@ let waited = 0
 
 /** Moves the end of the period to the tree's time. */
 function follow() {
+  behind = false
   view.period = until(view.timeline!, view.time)
   ask()
 }
@@ -167,6 +175,7 @@ actions.toggle = () => {
     follow()
     return
   }
+  if (behind) follow()
   // From the end, it plays again from the first Commit.
   if (!view.period) endAt(timeline, timeline.start)
   waited = 0
@@ -428,6 +437,7 @@ function show(json: unknown) {
   view.path = ''
   view.period = undefined
   view.playing = false
+  behind = false
   ask()
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
@@ -441,6 +451,11 @@ function show(json: unknown) {
 
 app.ticker.add((ticker) => {
   if (view.playing && view.timeline) play(ticker.deltaMS)
+  // A large history takes long to answer, so during a drag it is asked less often.
+  else if (behind && performance.now() - caughtUp >= 5 * askMs) {
+    follow()
+    caughtUp = performance.now()
+  }
   const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0
   if (dirty || moving) {
     draw()

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity'
   import { shades } from '../heat'
-  import { barEnd, barMonths } from '../timeline'
+  import { barMonths } from '../timeline'
   import List, { type Row } from './List.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
@@ -164,12 +164,12 @@
     return tl.start + Math.min(1, Math.max(0, (x - box.left) / box.width)) * (tl.end - tl.start)
   }
 
-  // A tap or a drag ends the period with the bar under the pointer.
+  // A tap or a drag ends the period at the pointer.
   function onDown(e: PointerEvent) {
     if (!view.timeline || !bar || !e.isPrimary || e.button !== 0) return
     bar.setPointerCapture(e.pointerId)
     dragging = e.pointerId
-    actions.moveEnd(barEnd(timeAt(e.clientX), months))
+    actions.moveEnd(timeAt(e.clientX))
   }
 
   function hover(x: number) {
@@ -180,7 +180,7 @@
 
   function onMove(e: PointerEvent) {
     if (view.timeline && e.pointerType === 'mouse') hover(e.clientX)
-    if (dragging === e.pointerId) actions.moveEnd(barEnd(timeAt(e.clientX), months))
+    if (dragging === e.pointerId) actions.moveEnd(timeAt(e.clientX))
   }
 
   // Arrow keys move the end of the period by one Commit.
