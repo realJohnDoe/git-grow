@@ -19,7 +19,7 @@ mount(Controls, { target: document.querySelector('#ui')! })
 const page = document.querySelector<HTMLElement>('#app')!
 const stage = document.querySelector<HTMLElement>('#stage')!
 const app = new Application()
-await app.init({ resizeTo: stage, background: '#0c0f13', antialias: true })
+await app.init({ resizeTo: stage, background: '#0c0f13', antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true })
 stage.appendChild(app.canvas)
 // The box changes size without the window doing so, when the controls around it change.
 new ResizeObserver(() => app.resize()).observe(stage)
