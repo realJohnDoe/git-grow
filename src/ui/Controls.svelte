@@ -3,6 +3,7 @@
   import { shades } from '../heat'
   import { barEnd, barMonths } from '../timeline'
   import List, { type Row } from './List.svelte'
+  import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
   import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, subText } from './words.ts'
 
@@ -218,15 +219,23 @@
 
 <div id="app" class={{ wide: wide.current }}>
   <div class="head-row">
+    <p class="intro">
+      <strong>git-grow</strong>
+      {wide.current ? 'Watch a repository grow, and see who worked where and when.' : 'Watch a repo grow: who, where, when.'}
+    </p>
+
     <div class="top">
       <select id="repo" aria-label="Repository" value={view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
         {/each}
-        <option value="">Your own History File…</option>
+        {#if !view.repo}
+          <option value="">{view.repoName}</option>
+        {/if}
       </select>
+      <OwnRepo short={!wide.current} />
       {#if filtered}
-        <button type="button" class="plain" onclick={actions.reset}>Show everything</button>
+        <button type="button" class="plain" onclick={actions.reset}>{wide.current ? 'Show everything' : 'Show all'}</button>
       {/if}
     </div>
 
@@ -349,13 +358,27 @@
   input {
     font: inherit;
   }
+  /* Three controls share a row on a phone. */
+  #app:not(.wide) .plain {
+    padding: 0 10px;
+  }
+  .intro {
+    flex: none;
+    padding: 8px 16px 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: #a9b7c6;
+  }
+  .intro strong {
+    margin-right: 4px;
+    color: #f2f6fa;
+  }
   .top {
     flex: none;
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 8px;
-    padding: 10px 16px 0;
+    padding: 6px 16px 0;
   }
   select,
   .plain {
@@ -371,6 +394,7 @@
   }
   .plain {
     flex: none;
+    margin-left: auto;
     padding: 0 14px;
     background: transparent;
     font-size: 14px;
@@ -647,6 +671,12 @@
   .wide .top {
     display: contents;
   }
+  .wide .intro {
+    order: -1;
+    flex-basis: 100%;
+    margin-bottom: -4px;
+    padding: 0;
+  }
   .wide .words {
     order: 1;
     flex: 1 1 320px;
@@ -658,6 +688,7 @@
   }
   .wide .plain {
     order: 2;
+    margin-left: 0;
   }
   .wide h1 {
     font-size: 26px;

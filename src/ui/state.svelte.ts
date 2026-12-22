@@ -49,7 +49,8 @@ export const actions: {
   clearAuthor(): void
   clearPath(): void
   reset(): void
-  openRepo(value: string): void
+  openRepo(name: string): void
+  chooseFile(): void
 } = {
   moveEnd() {},
   toggle() {},
@@ -59,4 +60,5 @@ export const actions: {
   clearPath() {},
   reset() {},
   openRepo() {},
+  chooseFile() {},
 }
