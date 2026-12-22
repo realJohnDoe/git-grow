@@ -16,6 +16,8 @@ import { actions, shown, view } from './ui/state.svelte.ts'
 import { directoryOf, personColor, rgb } from './ui/words.ts'
 
 mount(Controls, { target: document.querySelector('#ui')! })
+/** The whole page: between the phone and the full desktop layout it scrolls. */
+const page = document.querySelector<HTMLElement>('#app')!
 const stage = document.querySelector<HTMLElement>('#stage')!
 const app = new Application()
 await app.init({ resizeTo: stage, background: '#0c0f13', antialias: true })
@@ -217,6 +219,8 @@ function drawNow() {
   const k = gestures.view.k
   scene.root.position.set(gestures.view.x + k * (1 - fit) * cx, gestures.view.y + k * (1 - fit) * cy)
   scene.root.scale.set(k * fit)
+  // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
+  app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
   scene.place(at, cx, cy, effects.live(now), now)
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
@@ -375,7 +379,6 @@ const where = (e: MouseEvent): Point => {
   const box = canvas.getBoundingClientRect()
   return { x: e.clientX - box.left, y: e.clientY - box.top }
 }
-canvas.style.touchAction = 'none'
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId)
   gestures.down(e.pointerId, where(e))
@@ -406,6 +409,8 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener(
   'wheel',
   (e) => {
+    // Where the page can scroll, a plain wheel scrolls it. A trackpad pinch arrives with ctrlKey set.
+    if (page.scrollHeight > page.clientHeight && !e.ctrlKey && !e.metaKey) return
     e.preventDefault()
     gestures.wheel(where(e), e.deltaY)
     draw()
