@@ -48,7 +48,7 @@ The committer date of a Commit. It places the Commit on the Timeline.
 _Avoid_: author date, timestamp
 
 **Timeline**:
-Real time from the first Commit's Commit Date to the last one's. Playback moves through it at a chosen speed, and the tree shown is the one at the latest Commit not after the current time.
+Real time from the first Commit's Commit Date to the last one's. Playback moves through it at one speed, faster only across a long gap between Commits, and the tree shown is the one at the latest Commit not after the current time.
 _Avoid_: slider, history (for the axis)
 
 **Period**:

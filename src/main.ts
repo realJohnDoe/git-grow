@@ -153,7 +153,7 @@ actions.reset = () => {
 
 /** While playing, how often the period and the lists catch up with the tree. */
 const ANSWER_MS = 200
-/** With Reduce Motion, play steps a year at a time, this far apart. */
+/** With Reduce Motion, play steps a year or a tenth of the Timeline, whichever is less, this far apart. */
 const STEP_MS = 900
 const YEAR_MS = 365.25 * 86_400_000
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -188,7 +188,8 @@ function play(ms: number) {
   waited += ms
   if (calm && waited < STEP_MS) return
   // No tween or effects with Reduce Motion.
-  seek(calm ? view.time + YEAR_MS : advance(timeline, view.time, ms), calm ? -Infinity : undefined)
+  const step = Math.min(YEAR_MS, (timeline.end - timeline.start) / 10)
+  seek(calm ? view.time + step : advance(timeline, view.time, ms), calm ? -Infinity : undefined)
   const done = view.time >= timeline.end
   // A large history takes long to answer, so it is asked less often.
   if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, buildTimeline, PLAY_MS, barMonths, barOf, barStart } from './index.ts'
+import { advance, buildTimeline, MAX_GAP_MS, PLAY_MS, barMonths, barOf, barStart } from './index.ts'
 
 describe('buildTimeline', () => {
   const t = buildTimeline([100, 200, 150, 400])
@@ -37,10 +37,30 @@ describe('buildTimeline', () => {
 })
 
 describe('advance', () => {
-  it('plays the whole Timeline in PLAY_MS and stops at the end', () => {
-    const t = buildTimeline([0, 1000])
-    expect(advance(t, 0, PLAY_MS / 2)).toBe(500)
+  /** A Commit every 10, from 0 to 1000: gaps of 600 ms of playing. */
+  const regular = Array.from({ length: 101 }, (_, i) => i * 10)
+
+  it('plays a Timeline without long gaps in PLAY_MS and stops at the end', () => {
+    const t = buildTimeline(regular)
+    expect(advance(t, 0, PLAY_MS / 2)).toBeCloseTo(500)
+    expect(advance(t, 0, PLAY_MS - 1)).toBeLessThan(1000)
     expect(advance(t, 900, PLAY_MS)).toBe(1000)
+  })
+
+  it('crosses a long gap in MAX_GAP_MS', () => {
+    const t = buildTimeline([...regular, 9000])
+    expect(advance(t, 1000, MAX_GAP_MS / 2)).toBeCloseTo(5000)
+    expect(advance(t, 1000, MAX_GAP_MS - 1)).toBeLessThan(9000)
+    expect(advance(t, 1000, MAX_GAP_MS)).toBe(9000)
+  })
+
+  it('lands on the same time in one large step as in many small ones', () => {
+    // A long gap and regular Commits, with one dated before its predecessor.
+    const t = buildTimeline([0, 10, 5, 20, 9000, ...regular.map((d) => d + 9010)])
+    let time = 0
+    for (let i = 0; i < 500; i++) time = advance(t, time, 16)
+    expect(advance(t, 0, 500 * 16)).toBeCloseTo(time)
+    expect(time).toBeGreaterThan(9000)
   })
 })
 
