@@ -53,11 +53,18 @@ describe('everything', () => {
     ])
   })
 
-  it('splits every quarter by the top three Authors and everyone else', () => {
+  it('splits every month of a young repository by the top three Authors and everyone else', () => {
     expect(q.topAuthors.map((a) => a.name)).toEqual(['ann', 'bob', 'cat'])
-    expect(all.bars).toHaveLength(10)
-    expect(all.bars[1]).toEqual({ year: 2010, quarter: 2, counts: [0, 1, 0, 0], total: 1 })
-    expect(all.bars[9]).toMatchObject({ year: 2012, quarter: 2, counts: [1, 0, 0, 1] })
+    expect(all.bars).toHaveLength(29)
+    expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), counts: [0, 1, 0, 0], total: 1 })
+    expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), counts: [0, 0, 0, 1] })
+  })
+
+  it('splits by quarter from three years on', () => {
+    const old = loadHistory({ commits: [commit('2010-02-05', 'ann', [[0, 'added', 'a']]), commit('2013-06-01', 'ann', [[0, 'modified', 'a']])] })
+    const { bars } = buildContributions(old).query({})
+    expect(bars).toHaveLength(14)
+    expect(bars[13]).toMatchObject({ from: Date.UTC(2013, 3, 1), to: Date.UTC(2013, 6, 1), total: 1 })
   })
 
   it('counts the headline', () => {
@@ -91,7 +98,7 @@ describe('combined selections', () => {
 })
 
 describe('a selection with no Contributions', () => {
-  it('is empty, with every quarter at zero', () => {
+  it('is empty, with every bar at zero', () => {
     const got = q.query({ author: 'dan@x.org', path: 'docs' })
     expect(got.headline).toEqual({ contributions: 0, people: 0, top: [], place: undefined, busiestYear: undefined })
     expect(got.places).toEqual([])

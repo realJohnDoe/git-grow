@@ -132,7 +132,7 @@ actions.moveEnd = (time) => {
   const timeline = view.timeline
   if (!timeline) return
   const end = Math.min(timeline.end, Math.max(timeline.start, time))
-  // Most moves of a drag stay in the same quarter.
+  // Most moves of a drag stay on the same bar.
   if (!view.playing && end === view.time) return
   view.playing = false
   endAt(timeline, end)

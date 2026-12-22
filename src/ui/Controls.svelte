@@ -1,14 +1,14 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity'
   import { shades } from '../heat'
-  import { quarterEnd } from '../timeline'
+  import { barEnd, barMonths } from '../timeline'
   import List, { type Row } from './List.svelte'
   import { actions, shown, view } from './state.svelte.ts'
   import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
-  /** The quarter under the mouse on the Timeline and its count. */
+  /** The bar under the mouse on the Timeline and its count. */
   let tip = $state('')
 
   let width = $state(0)
@@ -22,6 +22,8 @@
       ? (view.time - view.timeline.start) / (view.timeline.end - view.timeline.start)
       : 0,
   )
+  /** How many months a bar covers. */
+  const months = $derived(view.timeline ? barMonths(view.timeline) : 3)
   const answer = $derived(shown.answer)
   const top = $derived(shown.top)
   const color = (email: string) => personColor(email, top, view.author?.email)
@@ -94,7 +96,7 @@
     { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
   ])
 
-  // The Timeline: a stack of bars per quarter, one colour per Author of the top three and one for the rest.
+  // The Timeline: a stack of bars per quarter, or per month in a young repository, one colour per Author of the top three and one for the rest.
   $effect(() => {
     const tl = view.timeline
     const ctx = canvas?.getContext('2d')
@@ -111,8 +113,8 @@
     const colors = [...TOP_COLORS, rest]
     const scale = (HEIGHT - 4) / max
     for (const b of bars) {
-      const from = x(Date.UTC(b.year, (b.quarter - 1) * 3, 1))
-      const to = x(Date.UTC(b.year, b.quarter * 3, 1))
+      const from = x(b.from)
+      const to = x(b.to)
       const w = Math.max(1, to - from - 1)
       ctx.fillStyle = '#2a333d'
       if (view.author) ctx.fillRect(from, HEIGHT - 4 - b.total * scale, w, b.total * scale)
@@ -127,20 +129,29 @@
     }
   })
 
-  // A year label where there is room for one.
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const barName = (from: number) => {
+    const [year, month] = [new Date(from).getUTCFullYear(), new Date(from).getUTCMonth()]
+    return months === 1 ? `${MONTHS[month]} ${year}` : `Q${month / 3 + 1} ${year}`
+  }
+
+  // A label where there is room for one: of a year, or with monthly bars also of months, where January shows its year.
   const ticks = $derived.by(() => {
     const tl = view.timeline
     if (!tl || tl.end <= tl.start || !width) return []
-    const first = new Date(tl.start).getUTCFullYear() + 1
-    const last = new Date(tl.end).getUTCFullYear()
-    const perYear = (width * 365.25 * 86_400_000) / (tl.end - tl.start)
-    const step = Math.max(1, Math.ceil(44 / perYear))
-    const out: { year: number; left: number }[] = []
-    for (let y = first; y <= last; y++) {
-      const f = (Date.UTC(y, 0, 1) - tl.start) / (tl.end - tl.start)
-      if (y % step === 0 && f > 0.04 && f < 0.96) out.push({ year: y, left: f * 100 })
+    const perMonth = (width * 365.25 * 86_400_000) / 12 / (tl.end - tl.start)
+    const fits = Math.ceil(44 / perMonth)
+    const step = (months === 1 && [1, 2, 3, 6].find((n) => n >= fits)) || 12 * Math.ceil(fits / 12)
+    const out: { time: number; text: string; left: number }[] = []
+    // Counted from the year 0, so that the years labelled are multiples of the step.
+    const first = new Date(tl.start)
+    for (let m = Math.ceil((first.getUTCFullYear() * 12 + first.getUTCMonth()) / step) * step; ; m += step) {
+      const [year, month] = [Math.floor(m / 12), m % 12]
+      const time = Date.UTC(year, month, 1)
+      if (time > tl.end) return out
+      const f = (time - tl.start) / (tl.end - tl.start)
+      if (f > 0.04 && f < 0.96) out.push({ time, text: month ? MONTHS[month]! : String(year), left: f * 100 })
     }
-    return out
   })
 
   /** The pointer that is dragging the end of the period. */
@@ -157,19 +168,18 @@
     if (!view.timeline || !bar || !e.isPrimary || e.button !== 0) return
     bar.setPointerCapture(e.pointerId)
     dragging = e.pointerId
-    actions.moveEnd(quarterEnd(timeAt(e.clientX)))
+    actions.moveEnd(barEnd(timeAt(e.clientX), months))
   }
 
   function hover(x: number) {
-    const date = new Date(timeAt(x))
-    const quarter = Math.floor(date.getUTCMonth() / 3) + 1
-    const b = answer?.bars.find((b) => b.year === date.getUTCFullYear() && b.quarter === quarter)
-    tip = b ? `Q${b.quarter} ${b.year}: ${count(b.counts.reduce((a, n) => a + n, 0), 'contribution')}` : ''
+    const time = timeAt(x)
+    const b = answer?.bars.find((b) => b.from <= time && time < b.to)
+    tip = b ? `${barName(b.from)}: ${count(b.counts.reduce((a, n) => a + n, 0), 'contribution')}` : ''
   }
 
   function onMove(e: PointerEvent) {
     if (view.timeline && e.pointerType === 'mouse') hover(e.clientX)
-    if (dragging === e.pointerId) actions.moveEnd(quarterEnd(timeAt(e.clientX)))
+    if (dragging === e.pointerId) actions.moveEnd(barEnd(timeAt(e.clientX), months))
   }
 
   // Arrow keys move the end of the period by one Commit.
@@ -273,7 +283,7 @@
           <div class="head" style:left="{fraction * 100}%"></div>
         </div>
         <div class="ticks" aria-hidden="true">
-          {#each ticks as t (t.year)}<span style:left="{t.left}%">{t.year}</span>{/each}
+          {#each ticks as t (t.time)}<span style:left="{t.left}%">{t.text}</span>{/each}
         </div>
       </div>
     </div>
