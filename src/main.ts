@@ -467,28 +467,49 @@ app.renderer.on('resize', draw)
 const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
 const OWN = ''
 view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${release}` }))
-view.repo = __EXAMPLES__[0]?.name ?? OWN
+
+/** Counts the choices: only the latest one counts, so one that answers late is ignored. */
+let latest = 0
+
+/** Reads and shows a History File, or says that it could not. The old view stays whole until it has loaded. */
+async function load(repo: string, name: string, read: () => Promise<unknown>) {
+  const choice = ++latest
+  view.loading = repo || undefined
+  try {
+    const json = await read()
+    if (choice !== latest) return
+    show(json)
+    view.repo = repo
+    view.repoName = repo || name.replace(/(\.history)?\.json$/, '')
+    view.error = undefined
+  } catch (e) {
+    if (choice !== latest) return
+    console.error(e)
+    view.error = { name, own: repo === OWN }
+  }
+  view.loading = undefined
+}
 
 async function showFile(file: File | undefined) {
-  if (!file) return
-  view.repo = OWN
-  view.repoName = file.name.replace(/(\.history)?\.json$/, '')
-  show(JSON.parse(await file.text()))
+  if (file) await load(OWN, file.name, async () => JSON.parse(await file.text()))
 }
 
 async function showExample(name: string) {
-  mark('fetch-start')
-  const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
-  if (!res.ok) return
-  const json: unknown = await res.json()
-  mark('fetch-done')
-  view.repoName = name
-  show(json)
+  await load(name, name, async () => {
+    mark('fetch-start')
+    const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const json: unknown = await res.json()
+    mark('fetch-done')
+    return json
+  })
 }
 
 actions.openRepo = (name) => {
-  view.repo = name
-  if (name !== OWN) void showExample(name)
+  if (name !== view.repo) return void showExample(name)
+  // Back to what is shown: gives up what is loading.
+  latest++
+  view.loading = undefined
 }
 actions.chooseFile = () => {
   // So that choosing the same file again, after making it anew, reads it again.
