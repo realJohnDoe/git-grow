@@ -12,8 +12,10 @@ import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { directoryOf, personColor, rgb } from './ui/words.ts'
+import { personColor, rgb, tapSelect } from './ui/words.ts'
 
+// Before the first paint, as Pixi takes a while to start.
+view.loading = __EXAMPLES__[0]?.name
 mount(Controls, { target: document.querySelector('#ui')! })
 /** The whole page: between the phone and the full desktop layout it scrolls. */
 const page = document.querySelector<HTMLElement>('#app')!
@@ -107,15 +109,19 @@ function ask() {
   const holds = contributions.holds(path, period)
   const files = history.filesAt(timeline.commitAt(end)).filter((f) => holds(f.id))
   const top = topLeaders(heatOf({ path, period }), files, end, shown.top.map((a) => a?.email))
-  const { authors } = contributions
-  shown.top = top.map((email) => (email === undefined ? undefined : authors.get(email)))
+  const { author } = contributions
+  shown.top = top.map((email) => (email === undefined ? undefined : author(email)))
   shown.answer = contributions.query(selection, top)
   askMs = performance.now() - start
   tinted = undefined
   dirty = true
 }
 
+/** The Path of the Node last tapped, forgotten when the selection changes any other way. */
+let lastTap: string | undefined
+
 function choose(author: Author | undefined, path: string) {
+  lastTap = undefined
   view.author = author
   view.path = path
   info = undefined
@@ -337,20 +343,20 @@ function topAuthor(path: string): string | undefined {
   const period = view.period
   const key = `${period?.from}:${period?.to}:${path}`
   if (topOf?.key === key) return topOf.name
-  const counts = new Map<string, { name: string; n: number }>()
-  let top: { name: string; n: number } | undefined
+  const counts = new Map<string, { email: string; n: number }>()
+  let top: { email: string; n: number } | undefined
   let previous: unknown
   contributions?.work({ path, period }, (c) => {
     // Visited once per File, and also after the period ends.
     if (c === previous || (period && c.date.getTime() >= period.to)) return
     previous = c
-    const who = counts.get(c.email) ?? { name: c.name, n: 0 }
+    const who = counts.get(c.email) ?? { email: c.email, n: 0 }
     counts.set(c.email, who)
     who.n++
     if (!top || who.n > top.n) top = who
   })
-  topOf = { key, name: top?.name }
-  return top?.name
+  topOf = { key, name: top && contributions!.author(top.email).name }
+  return topOf.name
 }
 
 /** A Node's Path, the Commit Date of the last Change to it or anything under it, and its top Author. */
@@ -394,11 +400,12 @@ function pick(at: Point): number | undefined {
   return id < 0 ? undefined : id
 }
 
-/** What a tap selects: the Directory of the Node tapped, and nothing at all clears the Directory. */
 function tapAt(at: Point) {
   const id = pick(at)
-  if (id === undefined) return actions.clearPath()
-  actions.pickPath(directoryOf(placed.paths[id]!, id >= (built?.directories ?? 0)))
+  const node = id === undefined ? undefined : { path: placed.paths[id]!, file: id >= (built?.directories ?? 0) }
+  const tap = tapSelect(node, lastTap)
+  if (tap.path !== view.path) choose(view.author, tap.path)
+  lastTap = tap.last
 }
 
 const canvas = app.canvas
@@ -447,7 +454,7 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  hovered = built = wedge = info = topOf = undefined
+  hovered = built = wedge = info = topOf = lastTap = undefined
   motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)

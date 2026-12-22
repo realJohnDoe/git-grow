@@ -3,6 +3,8 @@
     key: string
     name: string
     sub: string
+    /** An Author's name that ends the sub line. */
+    by?: string
     /** The number shown at the end, and its bar from 0 to 100. */
     n: string
     bar: number
@@ -16,6 +18,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte'
+  import Name from './Name.svelte'
 
   let {
     rows,
@@ -103,12 +106,14 @@
         >
           {#if row.up}
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
-            <span class="text"><span class="name">{row.name}</span></span>
+            <span class="text"><span class="name"><Name text={row.name} /></span></span>
           {:else}
             <span class="dot" style:background={row.color}></span>
             <span class="text">
-              <span class="name">{row.name}</span>
-              <span class="sub">{row.sub}</span>
+              <span class="name"><Name text={row.name} /></span>
+              <span class="sub">
+                {#if row.by}<span class="lead">{row.sub}</span><Name text={row.by} />{:else}<Name text={row.sub} />{/if}
+              </span>
             </span>
             <span class="track"><span class="fill" style:width="{row.bar}%" style:background={row.color}></span></span>
             <span class="n">{row.n}</span>
@@ -164,11 +169,12 @@
     flex-direction: column;
     gap: 1px;
   }
-  .name,
   .sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
+  }
+  .lead {
+    flex: none;
+    white-space: pre;
   }
   .name {
     font-size: 15px;

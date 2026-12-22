@@ -23,6 +23,14 @@ export function personColor(email: string, top: readonly (Author | undefined)[],
 /** The Directory a tap on a Node of the tree selects: a File stands for the Directory it is in. */
 export const directoryOf = (path: string, file: boolean) => (file ? path.slice(0, Math.max(0, path.lastIndexOf('/'))) : path)
 
+/**
+ * What a tap on the tree selects, and the Path of the Node to remember as `last` for the next tap.
+ * A second tap on the same Node clears the selection, and so does a tap on no Node.
+ */
+export function tapSelect(node: { path: string; file: boolean } | undefined, last: string | undefined): { path: string; last?: string } {
+  return node && node.path !== last ? { path: directoryOf(node.path, node.file), last: node.path } : { path: '' }
+}
+
 /** The Directory above a Path, `''` at the Root. */
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
@@ -65,6 +73,12 @@ export interface Part {
   text: string
   name?: boolean
 }
+
+/**
+ * The pieces of a name that is cut short each on its own: an Author's name, the local part and the domain of the
+ * email that follows it where names collide. The domain is never cut, or two Authors could look the same.
+ */
+export const namePieces = (name: string): string[] => /^(.*?)( \(.*)(@[^@]*\))$/.exec(name)?.slice(1) ?? [name]
 
 /** The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the period does. */
 export function slotLines(h: Headline, o: { author?: Author; path: string; repo: string; period?: Period }): [string, Part[], Part[]] {

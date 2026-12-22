@@ -3,9 +3,10 @@
   import { shades } from '../heat'
   import { barMonths } from '../timeline'
   import List, { type Row } from './List.svelte'
+  import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
+  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -32,7 +33,13 @@
   const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
-  const headline = $derived(answer ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : '')
+  const headline = $derived(
+    answer
+      ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
+      : view.loading
+        ? `Loading ${view.loading}…`
+        : 'No repository loaded',
+  )
   const sub = $derived(answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
 
   const slots = $derived(answer && !wide.current ? slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : undefined)
@@ -66,6 +73,9 @@
   const whereRows = $derived.by((): Row[] => {
     if (!answer) return []
     const scale = bars(answer.places.map((p) => ({ n: p.contributions })))
+    // A name with an email is long, so the number of people makes way for it.
+    const most = (people: number, by: string) =>
+      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Most by ' : `${people.toLocaleString('en-US')} people, most by `
     const rows: Row[] = answer.places.map((p) => ({
       key: p.path,
       name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
@@ -73,9 +83,8 @@
         ? p.kind === 'directory'
           ? count(p.files, 'file')
           : 'file'
-        : p.people === 1
-          ? `Only ${p.top.name}`
-          : `${p.people.toLocaleString('en-US')} people, most by ${p.top.name}`,
+        : most(p.people, p.top.name),
+      by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.contributions),
       color: view.author ? color(view.author.email) : color(p.top.email),
@@ -90,8 +99,8 @@
   })
 
   const lists = $derived({
-    who: { rows: whoRows, label: 'Who', empty: 'Nobody contributed here.' },
-    where: { rows: whereRows, label: 'Where', empty: 'Nothing is under here.', base: view.path },
+    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '' },
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', base: view.path },
   })
 
   const segments = $derived([
@@ -204,7 +213,7 @@
 
 {#snippet line(parts: import('./words.ts').Part[])}
   <span class="slot" aria-hidden="true">
-    {#each parts as p, i (i)}<span class={{ name: p.name }}>{p.text}</span>{/each}
+    {#each parts as p, i (i)}{#if p.name}<Name text={p.text} flat />{:else}<span>{p.text}</span>{/if}{/each}
   </span>
 {/snippet}
 
@@ -218,7 +227,7 @@
   {#if !view.author && answer}
     <div class="key">
       {#each top as a, i (i)}
-        <span>{#if a}<i style:background={TOP_COLORS[i]}></i><span class="name">{a.name}</span>{/if}</span>
+        <span>{#if a}<i style:background={TOP_COLORS[i]}></i><Name text={a.name} />{/if}</span>
       {/each}
       <span><i style:background={OTHERS_COLOR}></i>Others</span>
     </div>
@@ -254,7 +263,7 @@
       {:else}
         <!-- One line each, so that the lists stay put. A screen reader gets the sentences. -->
         <h1 aria-live="polite">
-          <span class="slot" aria-hidden="true">{slots?.[0]}</span>
+          <span class="slot" aria-hidden="true">{slots?.[0] ?? headline}</span>
           <span class="spoken">{headline}</span>
         </h1>
         <p>{@render line(slots?.[1] ?? [])}<span class="spoken">{sub}</span></p>
@@ -345,7 +354,7 @@
         <div class={["seg", view.tab === s.id && "on"]}>
           <button type="button" class="open" aria-pressed={view.tab === s.id} onclick={() => (view.tab = s.id)}>
             <span class="label">{s.label}</span>
-            <span class={["value", s.set && "set"]}>{s.value}</span>
+            <span class={["value", s.set && "set"]}><Name text={s.value} /></span>
           </button>
           {#if s.set}
             <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
@@ -463,11 +472,6 @@
     overflow: hidden;
     white-space: pre;
   }
-  .slot .name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .spoken {
     position: absolute;
     width: 1px;
@@ -549,7 +553,7 @@
   .key {
     flex: none;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: 1fr;
     gap: 4px 12px;
     padding: 0 16px 8px;
@@ -561,11 +565,6 @@
     align-items: center;
     gap: 5px;
     min-width: 0;
-  }
-  .key .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .key i,
   .shades i {
@@ -781,6 +780,10 @@
     order: 2;
     margin-left: 0;
   }
+  /* Holds its line while loading, so that the headline stays put when the answer arrives. */
+  .wide .words > p {
+    min-height: 1lh;
+  }
   .wide h1 {
     font-size: 26px;
     line-height: 32px;
@@ -856,8 +859,8 @@
   .when-head .key > span:empty {
     display: none;
   }
-  .when-head .name {
-    max-width: 14em;
+  .when-head .key > span {
+    max-width: 17em;
   }
   @media (min-width: 1280px) {
     .when-head .key {

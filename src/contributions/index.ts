@@ -15,7 +15,7 @@ export interface Selection {
 
 export interface Author {
   email: string
-  /** The name on their latest Contribution. */
+  /** The name on their latest Contribution, followed by the email if another Author has the same one. */
   name: string
 }
 
@@ -71,8 +71,8 @@ export interface Answer {
 }
 
 export interface Contributions {
-  /** Every Author, by email. */
-  authors: ReadonlyMap<string, Author>
+  /** The Author with this email, who must have a Contribution. */
+  author(email: string): Author
   /** `top` are the emails of the Authors the bars are split by; a place in it can be empty. */
   query(selection: Selection, top?: readonly (string | undefined)[]): Answer
   /**
@@ -188,6 +188,10 @@ export function buildContributions(history: History): Contributions {
     push(byAuthor, c.email, i)
     authors.set(c.email, { email: c.email, name: c.name })
   })
+  // Over the whole repository, so that a name does not change with the selection.
+  const named = new Map<string, number>()
+  for (const { name } of authors.values()) bump(named, name)
+  for (const a of authors.values()) if (named.get(a.name)! > 1) a.name += ` (${a.email})`
   /** The Authors, most Contributions first, and the place of each in that order. */
   const ranked = [...byAuthor].sort(([a, m], [b, n]) => n.length - m.length || (a < b ? -1 : 1)).map(([email]) => email)
   const rank = new Map(ranked.map((email, i) => [email, i]))
@@ -304,7 +308,7 @@ export function buildContributions(history: History): Contributions {
   })
 
   return {
-    authors,
+    author: (email) => authors.get(email)!,
     holds(path, period) {
       const { isUnder } = inside(path)
       const atEnd = period ? pathsAt(endOf(period)) : final
