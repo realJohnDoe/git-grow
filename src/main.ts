@@ -1,30 +1,45 @@
 import { mount } from 'svelte'
-import { Application, Graphics, UPDATE_PRIORITY } from 'pixi.js'
+import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
 import { lastCommits, placeAuthors } from './authors'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
+import { buildContributions, type Author, type Contributions } from './contributions'
 import { buildHeat, heatColor, type Heat } from './heat'
 import { loadHistory, type History } from './history'
-import type { Layout } from './layout'
+import { RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline } from './timeline'
 import { Scene } from './scene'
 import { buildTree, type Tree } from './tree'
 import Controls from './ui/Controls.svelte'
-import { actions, view } from './ui/state.svelte.ts'
+import { actions, shown, view } from './ui/state.svelte.ts'
+import { afterPath, afterPerson, directoryOf } from './ui/words.ts'
 
+mount(Controls, { target: document.querySelector('#ui')! })
+const stage = document.querySelector<HTMLElement>('#stage')!
 const app = new Application()
-await app.init({ resizeTo: window, background: '#0c0f13', antialias: true })
-document.body.appendChild(app.canvas)
+await app.init({ resizeTo: stage, background: '#0c0f13', antialias: true })
+stage.appendChild(app.canvas)
+// The box changes size without the window doing so, when the controls around it change.
+new ResizeObserver(() => app.resize()).observe(stage)
 
 const picker = document.querySelector<HTMLInputElement>('#picker')!
-const repoMenu = document.querySelector<HTMLSelectElement>('#repo')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const scene = new Scene(app.renderer)
 const ring = new Graphics()
 scene.root.addChild(ring)
 app.stage.addChild(scene.root)
+/** The names of the top-level Directories around the tree, in screen space. */
+const names = new Container()
+app.stage.addChild(names)
+const NAME_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#a9b7c6', stroke: { color: '#0c0f13', width: 4 } })
+const PICKED_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#f2f6fa', stroke: { color: '#0c0f13', width: 4 } })
+/** Room kept free on each side and above and below the tree, for the names. */
+const ROOM_X = 65
+const ROOM_Y = 28
+const MAX_FIT = 1.5
+const MIN_SPAN = 0.2
 
 let history: History | undefined
 let tree: Tree | undefined
@@ -41,12 +56,17 @@ let tinted: number | undefined
 /** Each Author's latest Commit up to the Commit shown. */
 let lastOf: { index: number; last: Map<string, number> } | undefined
 let grid: Grid | undefined
-let selected: string | undefined
+let contributions: Contributions | undefined
+/** The Authors as last drawn, at the screen-independent place of the drawing. */
+let marks: { email: string; name: string; x: number; y: number }[] = []
+/** The tree is scaled about the middle of the box to fit it; `fit` is that scale. */
+let fit = 1
+/** The extent of the selected Directory's wedge in the layout shown. */
+let wedge: { layout: Layout; path: string; a0: number; a1: number; r0: number; r1: number } | undefined
 let hovered: string | undefined
 let info: { key: string; text: string } | undefined
 /** A draw is due: the ticker draws, so a Commit step never builds a frame Pixi won't render. */
 let dirty = false
-mount(Controls, { target: document.querySelector('#ui')! })
 
 /** Where each Node is shown at `now`, by Path. */
 function positions(now: number) {
@@ -79,6 +99,33 @@ actions.seek = (time) => {
   view.playing = false
   seek(time)
 }
+/** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
+function ask() {
+  if (!contributions) return
+  shown.answer = contributions.query({ author: view.author?.email, path: view.path })
+  dirty = true
+}
+
+function choose(author: Author | undefined, path: string, tab: typeof view.tab) {
+  view.author = author
+  view.path = path
+  view.tab = tab
+  info = undefined
+  ask()
+}
+
+actions.pickAuthor = (author) => {
+  const next = afterPerson({ author: view.author?.email, path: view.path }, author.email)
+  choose(next.author ? author : undefined, view.path, next.tab)
+}
+actions.pickPath = (path) => {
+  const next = afterPath({ author: view.author?.email, path: view.path }, path)
+  choose(view.author, next.path, next.tab)
+}
+actions.clearAuthor = () => choose(undefined, view.path, 'who')
+actions.clearPath = () => (view.path === '' ? undefined : choose(view.author, '', 'where'))
+actions.reset = () => choose(undefined, '', 'who')
+
 actions.toggle = () => {
   const timeline = view.timeline
   if (!timeline) return
@@ -104,21 +151,101 @@ function drawNow() {
     scene.tint(built.paths.map((path, i) => heatColor(i < dirs ? heat!.directory(path, view.time) : heat!.file(ids.get(path)!, view.time))))
     tinted = view.time
   }
-  scene.root.position.set(gestures.view.x, gestures.view.y)
-  scene.root.scale.set(gestures.view.k)
-  const shown = motion.at(performance.now())
-  const [cx, cy] = [app.screen.width / 2, app.screen.height / 2]
+  const [width, height] = [app.screen.width, app.screen.height]
+  const [cx, cy] = [width / 2, height / 2]
   const now = performance.now()
-  scene.place(shown, cx, cy, effects.live(now), now)
+  const at = motion.at(now)
+  // Fit the tree, and the Authors on the rim around it, to the box, leaving room for the names.
+  let reach = 0
+  for (let i = 0; i < at.length; i += 2) reach = Math.max(reach, Math.hypot(at[i]!, at[i + 1]!))
+  const radius = Math.min((width - 2 * ROOM_X) / 2, (height - 2 * ROOM_Y) / 2)
+  fit = Math.min(MAX_FIT, Math.max(0.05, radius / (reach + RING + 8)))
+  const k = gestures.view.k
+  scene.root.position.set(gestures.view.x + k * (1 - fit) * cx, gestures.view.y + k * (1 - fit) * cy)
+  scene.root.scale.set(k * fit)
+  scene.place(at, cx, cy, effects.live(now), now)
   if (lastOf?.index !== view.index) lastOf = { index: view.index, last: lastCommits(history, view.index) }
-  scene.drawAuthors(placeAuthors(history, heat, lastOf.last, scene.ids, shown, view.time), effects.liveBeams(now), cx, cy)
+  const authors = placeAuthors(history, heat, lastOf.last, scene.ids, at, view.time)
+  scene.drawAuthors(authors, effects.liveBeams(now), cx, cy)
+  marks = authors.map((m) => ({ email: m.email, name: m.name, x: cx + m.x, y: cy + m.y }))
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
-  ring.clear()
-  const node = selected === undefined ? undefined : scene.nodes[scene.paths.indexOf(selected)]
-  if (node) ring.circle(node.x, node.y, 9).stroke({ width: 2 / gestures.view.k, color: '#ffd166' })
-  else selected = undefined
+  drawSelection(cx, cy, k * fit)
+  drawNames(width, height, radius)
   showPanel()
+}
+
+/** Outlines the selected Directory's wedge, or rings the selected File. */
+function drawSelection(cx: number, cy: number, scale: number) {
+  ring.clear()
+  const id = view.path ? scene.ids.get(view.path) : undefined
+  if (id === undefined || !built) return
+  const stroke = { width: 2 / scale, color: '#f2f6fa' }
+  if (id >= built.directories) {
+    const node = scene.nodes[id]!
+    ring.circle(node.x, node.y, 9).stroke(stroke)
+    return
+  }
+  if (wedge?.layout !== built || wedge.path !== view.path) {
+    const { paths, xy, spans } = built
+    let r1 = 0
+    for (let i = 0; i < paths.length; i++) {
+      const p = paths[i]!
+      if (p === view.path || p.startsWith(view.path + '/')) r1 = Math.max(r1, Math.hypot(xy[2 * i]!, xy[2 * i + 1]!))
+    }
+    const r0 = Math.hypot(xy[2 * id]!, xy[2 * id + 1]!)
+    wedge = { layout: built, path: view.path, a0: spans[2 * id]!, a1: spans[2 * id + 1]!, r0: Math.max(0, r0 - 10), r1: r1 + 10 }
+  }
+  const { a0, a1, r0, r1 } = wedge
+  // Angles run clockwise from straight up; Pixi's from the right.
+  const start = a0 - Math.PI / 2 - 0.03
+  const end = Math.min(a1 - Math.PI / 2 + 0.03, start + 2 * Math.PI)
+  const on = (a: number, r: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const
+  ring
+    .moveTo(...on(start, r0))
+    .lineTo(...on(start, r1))
+    .arc(cx, cy, r1, start, end)
+    .lineTo(...on(end, r0))
+    .arc(cx, cy, r0, end, start, true)
+    .closePath()
+    .stroke(stroke)
+}
+
+/** Writes the names of the top-level Directories, and of the selected one, just outside the tree. */
+function drawNames(width: number, height: number, radius: number) {
+  const layout = built
+  const wanted: { path: string; angle: number; picked: boolean }[] = []
+  if (layout) {
+    const sel = view.path
+    const near = (p: string) => !!sel && (p === sel || p.startsWith(sel + '/') || sel.startsWith(p + '/'))
+    const id = sel ? scene.ids.get(sel) : undefined
+    if (id !== undefined && id < layout.directories) wanted.push({ path: sel, angle: (layout.spans[2 * id]! + layout.spans[2 * id + 1]!) / 2, picked: true })
+    for (let i = 1; i < layout.directories; i++) {
+      const path = layout.paths[i]!
+      const [a0, a1] = [layout.spans[2 * i]!, layout.spans[2 * i + 1]!]
+      if (!path.includes('/') && a1 - a0 > MIN_SPAN && !near(path)) wanted.push({ path, angle: (a0 + a1) / 2, picked: false })
+    }
+  }
+  const taken: { x0: number; x1: number; y0: number; y1: number }[] = []
+  let used = 0
+  for (const { path, angle, picked } of wanted) {
+    const label = (names.children[used] as Text | undefined) ?? names.addChild(new Text({ text: '' }))
+    label.text = path
+    label.style = picked ? PICKED_STYLE : NAME_STYLE
+    const [dx, dy] = [Math.sin(angle), -Math.cos(angle)]
+    const [w, h] = [label.width, label.height]
+    const reach = radius + (picked ? 16 : 8)
+    const left = dx > 0.35 ? width / 2 + reach * dx : dx < -0.35 ? width / 2 + reach * dx - w : width / 2 + reach * dx - w / 2
+    const x = Math.max(4, Math.min(width - w - 4, left))
+    const y = Math.max(2, Math.min(height - h - 2, height / 2 + reach * dy - h / 2))
+    const box = { x0: x, x1: x + w, y0: y, y1: y + h }
+    if (taken.some((t) => box.x0 < t.x1 && t.x0 < box.x1 && box.y0 < t.y1 && t.y0 < box.y1)) continue
+    taken.push(box)
+    label.position.set(x, y)
+    label.visible = true
+    used++
+  }
+  for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
 }
 
 /** The Commit Date of the last Change to a File, or to anything under a Directory. */
@@ -136,7 +263,7 @@ function describe(path: string): string {
 }
 
 function showPanel() {
-  const path = hovered ?? selected
+  const path = hovered ?? (view.path || undefined)
   if (path === undefined) {
     panel.hidden = true
     return
@@ -147,16 +274,41 @@ function showPanel() {
   panel.hidden = false
 }
 
-/** The Path of the Node nearest to a screen point, if one is within reach. */
-function pick(at: Point): string | undefined {
-  const k = gestures.view.k
-  grid ??= new Grid(placed.points)
-  const id = grid.nearest(gestures.toWorld(at), PICK_RADIUS / k)
-  return placed.paths[id]
+/** The point of the drawing under a point of the canvas: undoes the pan and zoom, then the fit. */
+function toDrawing(at: Point): Point {
+  const p = gestures.toWorld(at)
+  const [cx, cy] = [app.screen.width / 2, app.screen.height / 2]
+  return { x: (p.x - cx) / fit + cx, y: (p.y - cy) / fit + cy }
 }
 
-const where = (e: MouseEvent): Point => ({ x: e.clientX, y: e.clientY })
+/** The id of the Node nearest to a point of the canvas, if one is within reach. */
+function pick(at: Point): number | undefined {
+  grid ??= new Grid(placed.points)
+  const id = grid.nearest(toDrawing(at), PICK_RADIUS / (gestures.view.k * fit))
+  return id < 0 ? undefined : id
+}
+
+/** What a tap selects: an Author, else the Directory of a Node, and nothing at all clears the Directory. */
+function tapAt(at: Point) {
+  const p = toDrawing(at)
+  const reach = PICK_RADIUS / (gestures.view.k * fit)
+  let near: (typeof marks)[number] | undefined
+  let best = reach * reach
+  for (const m of marks) {
+    const d = (m.x - p.x) ** 2 + (m.y - p.y) ** 2
+    if (d <= best) [near, best] = [m, d]
+  }
+  if (near) return actions.pickAuthor({ email: near.email, name: near.name })
+  const id = pick(at)
+  if (id === undefined) return actions.clearPath()
+  actions.pickPath(directoryOf(placed.paths[id]!, id >= (built?.directories ?? 0)))
+}
+
 const canvas = app.canvas
+const where = (e: MouseEvent): Point => {
+  const box = canvas.getBoundingClientRect()
+  return { x: e.clientX - box.left, y: e.clientY - box.top }
+}
 canvas.style.touchAction = 'none'
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId)
@@ -165,7 +317,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (gestures.move(e.pointerId, where(e))) draw()
   else if (e.pointerType === 'mouse' && e.buttons === 0) {
-    const over = pick(where(e))
+    const id = pick(where(e))
+    const over = id === undefined ? undefined : placed.paths[id]
     if (over !== hovered) {
       hovered = over
       draw()
@@ -174,7 +327,7 @@ canvas.addEventListener('pointermove', (e) => {
 })
 canvas.addEventListener('pointerup', (e) => {
   const tap = gestures.up(e.pointerId)
-  if (tap) selected = pick(tap)
+  if (tap) tapAt(tap)
   draw()
 })
 canvas.addEventListener('pointercancel', (e) => gestures.cancel(e.pointerId))
@@ -196,9 +349,15 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  selected = hovered = built = lastOf = undefined
+  hovered = built = lastOf = wedge = undefined
   tree = buildTree(history)
   heat = buildHeat(history)
+  contributions = buildContributions(history)
+  shown.top = contributions.topAuthors
+  view.author = undefined
+  view.path = ''
+  view.tab = 'who'
+  ask()
   mark('parse-done')
   const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
   view.playing = false
@@ -225,14 +384,13 @@ app.ticker.add((ticker) => {
 app.renderer.on('resize', draw)
 const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
 const OWN = ''
-
-repoMenu.append(
-  ...__EXAMPLES__.map(({ name, release }) => new Option(`${name} ${release}`, name)),
-  new Option('Your own History File…', OWN),
-)
+view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${release}` }))
+view.repo = __EXAMPLES__[0]?.name ?? OWN
 
 async function showFile(file: File | undefined) {
-  if (file) show(JSON.parse(await file.text()))
+  if (!file) return
+  view.repoName = file.name.replace(/(\.history)?\.json$/, '')
+  show(JSON.parse(await file.text()))
 }
 
 async function showExample(name: string) {
@@ -241,13 +399,15 @@ async function showExample(name: string) {
   if (!res.ok) return
   const json: unknown = await res.json()
   mark('fetch-done')
+  view.repoName = name
   show(json)
 }
 
-repoMenu.addEventListener('change', () => {
-  if (repoMenu.value === OWN) picker.click()
-  else void showExample(repoMenu.value)
-})
+actions.openRepo = (value) => {
+  view.repo = value
+  if (value === OWN) picker.click()
+  else void showExample(value)
+}
 picker.addEventListener('change', () => void showFile(picker.files?.[0]))
 // Dropped files are read in the browser and never uploaded.
 window.addEventListener('dragover', (e) => e.preventDefault())
@@ -265,12 +425,15 @@ if (probe) {
     total: () => view.total,
     index: () => view.index,
     moving: () => motion.moving(performance.now()),
-    // The screen point of the Node nearest the middle of the canvas, to tap in scripts/measure.ts.
+    // The screen point of the Directory nearest the middle of the canvas, to tap in scripts/measure.ts.
     centreNode: () => {
       const cx = app.screen.width / 2
       const cy = app.screen.height / 2
-      const near = placed.points.reduce((a, b) => (Math.hypot(b.x - cx, b.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? b : a))
-      return { x: gestures.view.x + near.x * gestures.view.k, y: gestures.view.y + near.y * gestures.view.k }
+      // A Directory, but not the Root, which stands for everything.
+      const near = placed.points.slice(1, built?.directories).reduce((a, b) => (Math.hypot(b.x - cx, b.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? b : a))
+      const at = scene.root.toGlobal(near)
+      const box = canvas.getBoundingClientRect()
+      return { x: box.left + at.x, y: box.top + at.y }
     },
   })
 }

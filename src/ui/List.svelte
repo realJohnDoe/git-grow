@@ -1,0 +1,188 @@
+<script lang="ts" module>
+  export interface Row {
+    key: string
+    name: string
+    sub: string
+    /** The number shown at the end, and its bar from 0 to 100. */
+    n: string
+    bar: number
+    color: string
+    selected: boolean
+    /** A row that leads back up, drawn with an arrow and no bar. */
+    up?: boolean
+    pick(): void
+  }
+</script>
+
+<script lang="ts">
+  import { tick } from 'svelte'
+
+  let { rows, label, empty }: { rows: Row[]; label: string; empty: string } = $props()
+
+  /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
+  const ROW = 52
+  let box = $state<HTMLDivElement>()
+  let top = $state(0)
+  let height = $state(300)
+  let focused = $state(false)
+  let chosen = $state(-1)
+
+  const marked = $derived(rows.findIndex((r) => r.selected))
+  const active = $derived(Math.min(rows.length - 1, chosen >= 0 ? chosen : Math.max(0, marked)))
+  const first = $derived(Math.max(0, Math.floor(top / ROW) - 4))
+  const last = $derived(Math.min(rows.length, Math.ceil((top + height) / ROW) + 4))
+
+  async function move(to: number) {
+    chosen = Math.min(rows.length - 1, Math.max(0, to))
+    await tick()
+    if (!box) return
+    if (chosen * ROW < box.scrollTop) box.scrollTop = chosen * ROW
+    else if ((chosen + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (chosen + 1) * ROW - box.clientHeight
+  }
+
+  const page = () => Math.max(1, Math.floor(height / ROW) - 1)
+
+  function onKey(e: KeyboardEvent) {
+    const keys: Record<string, number> = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + page(), PageUp: active - page(), Home: 0, End: rows.length - 1 }
+    const to = keys[e.key]
+    if (to !== undefined) {
+      e.preventDefault()
+      void move(to)
+    } else if ((e.key === 'Enter' || e.key === ' ') && rows[active]) {
+      e.preventDefault()
+      rows[active]!.pick()
+    }
+  }
+</script>
+
+{#if rows.length === 0}
+  <p class="empty">{empty}</p>
+{:else}
+  <div
+    class="list"
+    bind:this={box}
+    bind:clientHeight={height}
+    onscroll={() => (top = box?.scrollTop ?? 0)}
+    onkeydown={onKey}
+    onfocus={() => (focused = true)}
+    onblur={() => (focused = false)}
+    role="listbox"
+    tabindex="0"
+    aria-label={label}
+    aria-activedescendant="row-{active}"
+  >
+    <div class="space" style:height="{rows.length * ROW}px">
+      {#each rows.slice(first, last) as row, i (row.key)}
+        <!-- Keys are handled by the listbox. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div
+          id="row-{first + i}"
+          class={['row', row.selected && 'selected', focused && first + i === active && 'active']}
+          role="option"
+          tabindex="-1"
+          aria-selected={row.selected}
+          style:top="{(first + i) * ROW}px"
+          onclick={row.pick}
+        >
+          {#if row.up}
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+            <span class="text"><span class="name">{row.name}</span></span>
+          {:else}
+            <span class="dot" style:background={row.color}></span>
+            <span class="text">
+              <span class="name">{row.name}</span>
+              <span class="sub">{row.sub}</span>
+            </span>
+            <span class="track"><span class="fill" style:width="{row.bar}%" style:background={row.color}></span></span>
+            <span class="n">{row.n}</span>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    outline: none;
+  }
+  .space {
+    position: relative;
+  }
+  .row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 52px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid #1d2630;
+    cursor: pointer;
+    outline: none;
+  }
+  .row.selected {
+    background: #1d2733;
+    box-shadow: inset 3px 0 0 #f2f6fa;
+  }
+  .row.active {
+    outline: 2px solid #f2f6fa;
+    outline-offset: -2px;
+  }
+  .dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .name,
+  .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .name {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .sub {
+    font-size: 13px;
+    color: #a9b7c6;
+  }
+  .track {
+    flex: none;
+    width: 64px;
+    height: 6px;
+  }
+  .fill {
+    display: block;
+    height: 6px;
+    border-radius: 0 3px 3px 0;
+  }
+  .n {
+    flex: none;
+    width: 48px;
+    text-align: right;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  .empty {
+    margin: 0;
+    padding: 16px;
+    font-size: 14px;
+    line-height: 20px;
+    color: #c3ceda;
+  }
+</style>

@@ -48,7 +48,7 @@ async function selectMs(page: Page): Promise<number> {
   const point = (fx: number, fy: number) =>
     page.evaluate(
       ([fx, fy]) => {
-        const r = document.querySelector('body > canvas')!.getBoundingClientRect()
+        const r = document.querySelector('#stage canvas')!.getBoundingClientRect()
         return { x: r.left + r.width * fx, y: r.top + r.height * fy }
       },
       [fx, fy] as const,
