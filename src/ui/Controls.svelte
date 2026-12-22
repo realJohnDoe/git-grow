@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { shades } from '../heat'
   import { quarters, yearPeriod, type Period } from '../timeline'
   import List, { type Row } from './List.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, periodText, personColor, shortPath, subText } from './words.ts'
+  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, periodText, personColor, rgb, shortPath, subText } from './words.ts'
 
   let width = $state(0)
   let canvas = $state<HTMLCanvasElement>()
@@ -18,6 +19,8 @@
   const answer = $derived(shown.answer)
   const top = $derived(shown.top)
   const color = (email: string) => personColor(email, top, view.author?.email)
+  // The key shows the shades of the selected person's colour, else of grey.
+  const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
   const headline = $derived(answer ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : '')
@@ -240,6 +243,9 @@
 
   <div id="stage">
     <div id="panel" hidden></div>
+    <div class="shades">
+      Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
+    </div>
   </div>
 
   {#if !view.author && top.length}
@@ -412,6 +418,18 @@
   #panel[hidden] {
     display: none;
   }
+  .shades {
+    position: absolute;
+    z-index: 1;
+    right: 16px;
+    bottom: 2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: #a9b7c6;
+    pointer-events: none;
+  }
   .key {
     flex: none;
     display: flex;
@@ -426,7 +444,8 @@
     align-items: center;
     gap: 5px;
   }
-  .key i {
+  .key i,
+  .shades i {
     width: 9px;
     height: 9px;
     border-radius: 50%;

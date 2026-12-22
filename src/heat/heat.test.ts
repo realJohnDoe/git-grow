@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadHistory } from '../history/index.ts'
-import { buildHeat, HALF_LIFE_MS, heatColor } from './index.ts'
+import { buildContributions, type Selection } from '../contributions'
+import { buildFileHeat, buildHeat, HALF_LIFE_MS, heatColor, shades } from './index.ts'
 
 const DAY = 86_400_000
 const t0 = Date.UTC(2024, 0, 1)
@@ -11,62 +12,78 @@ const commit = (days: number, changes: { file: number; kind: string; path: strin
   name: '',
   changes,
 })
-const heat = buildHeat(
-  loadHistory({
-    commits: [
-      commit(0, [{ file: 0, kind: 'added', path: 'a/x.ts' }, { file: 1, kind: 'added', path: 'b/y.ts' }]),
-      commit(90, [{ file: 0, kind: 'moved', path: 'c/x.ts' }]),
-    ],
-  }),
-)
+const history = loadHistory({
+  commits: [
+    commit(0, [{ file: 0, kind: 'added', path: 'a/x.ts' }, { file: 1, kind: 'added', path: 'b/y.ts' }]),
+    commit(90, [{ file: 0, kind: 'moved', path: 'c/x.ts' }]),
+  ],
+})
+const heat = buildHeat(history)
+const contributions = buildContributions(history)
+const files = (selection: Selection = {}) => buildFileHeat(history, (visit) => contributions.work(selection, visit))
 
 describe('buildHeat', () => {
-  it('is 1 for a Change made just now and halves every half-life', () => {
-    expect(heat.file(1, t0)).toBeCloseTo(1)
-    expect(heat.file(1, t0 + HALF_LIFE_MS)).toBeCloseTo(0.5)
-  })
-
-  it('ignores Changes after t', () => {
-    expect(heat.file(0, t0 + 89 * DAY)).toBeCloseTo(2 ** (-89 / 90))
-    expect(heat.file(0, t0 + 90 * DAY)).toBeCloseTo(0.5 + 1)
-  })
-
-  it('counts a Directory by the Path a File had at each Change', () => {
-    expect(heat.directory('a', t0 + 90 * DAY)).toBeCloseTo(0.5)
-    expect(heat.directory('c', t0 + 90 * DAY)).toBeCloseTo(1)
-    expect(heat.directory('', t0 + 90 * DAY)).toBeCloseTo(0.5 + 0.5 + 1)
-  })
-
-  it('gives the same Heat at the same time however it is reached', () => {
-    const t = t0 + 45 * DAY
-    const first = heat.directory('', t)
-    heat.directory('', t0 + 200 * DAY)
-    heat.directory('', t0)
-    expect(heat.directory('', t)).toBe(first)
-  })
-
   it('gives an Author one bump per Commit, however many Files it changed', () => {
     expect(heat.author('a@x.org', t0)).toBeCloseTo(1)
     expect(heat.author('a@x.org', t0 + 90 * DAY)).toBeCloseTo(0.5)
     expect(heat.author('b@x.org', t0 + 90 * DAY)).toBeCloseTo(1)
     expect(heat.author('c@x.org', t0)).toBe(0)
   })
+})
 
-  it('is 0 for an unknown Node or before its first Change', () => {
-    expect(heat.file(9, t0)).toBe(0)
-    expect(heat.directory('c', t0)).toBe(0)
+describe('buildFileHeat', () => {
+  const file = files()
+
+  it('is 1 for a Contribution made just now and halves every half-life', () => {
+    expect(file(1, t0)?.heat).toBeCloseTo(1)
+    expect(file(1, t0 + HALF_LIFE_MS)?.heat).toBeCloseTo(0.5)
+  })
+
+  it('gives the Author with the largest share up to t', () => {
+    expect(file(0, t0 + 89 * DAY)?.email).toBe('a@x.org')
+    expect(file(0, t0 + 90 * DAY)).toEqual({ heat: expect.closeTo(0.5 + 1), email: 'b@x.org' })
+  })
+
+  it('gives the same answer at the same time however it is reached', () => {
+    const t = t0 + 45 * DAY
+    const first = file(0, t)
+    file(0, t0 + 200 * DAY)
+    expect(file(0, t)).toEqual(first)
+  })
+
+  it('counts only the selected Author', () => {
+    expect(files({ author: 'a@x.org' })(0, t0 + 90 * DAY)).toEqual({ heat: expect.closeTo(0.5), email: 'a@x.org' })
+    expect(files({ author: 'b@x.org' })(1, t0 + 90 * DAY)).toBeUndefined()
+  })
+
+  it('counts only what is under the selected Directory, then or at the last Commit', () => {
+    expect(files({ path: 'a' })(0, t0 + 90 * DAY)?.heat).toBeCloseTo(0.5)
+    expect(files({ path: 'c' })(0, t0 + 90 * DAY)?.heat).toBeCloseTo(1.5)
+    expect(files({ path: 'c' })(1, t0 + 90 * DAY)).toBeUndefined()
+  })
+
+  it('counts from the start of the selected period, up to t', () => {
+    const file = files({ period: { from: t0 + DAY, to: t0 + 2 * DAY } })
+    expect(file(0, t0 + 90 * DAY)?.heat).toBeCloseTo(1)
+    expect(file(1, t0 + 90 * DAY)).toBeUndefined()
+  })
+
+  it('has nothing for an unknown File or before its first Contribution', () => {
+    expect(file(9, t0)).toBeUndefined()
+    expect(file(0, t0 - DAY)).toBeUndefined()
   })
 })
 
 describe('heatColor', () => {
-  it('keeps cold Nodes at the first stop and saturates at the last', () => {
-    expect(heatColor(0)).toBe(0x34405a)
-    expect(heatColor(8)).toBe(0xecfff0)
-    expect(heatColor(100)).toBe(0xecfff0)
+  it('goes from the first shade to the last, which it keeps', () => {
+    expect(shades(0x338ced)).toEqual([0x21548b, 0x2a71bd, 0x338ced, 0xadd1f8])
+    expect(heatColor(0x338ced, 0)).toBe(0x21548b)
+    expect(heatColor(0x338ced, 8)).toBe(0xadd1f8)
+    expect(heatColor(0x338ced, 100)).toBe(0xadd1f8)
   })
 
-  it('warms with Heat', () => {
-    expect(heatColor(1)).not.toBe(heatColor(0))
-    expect(heatColor(2)).not.toBe(heatColor(1))
+  it('interpolates between the shades', () => {
+    expect(heatColor(0x338ced, 1)).not.toBe(heatColor(0x338ced, 0))
+    expect(heatColor(0x338ced, 2)).not.toBe(heatColor(0x338ced, 1))
   })
 })
