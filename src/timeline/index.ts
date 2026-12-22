@@ -1,5 +1,7 @@
-/** Playing the whole Timeline takes about this long, at every History File's size. */
+/** Playing the whole Timeline takes at most about this long, at every History File's size. */
 export const PLAY_MS = 60_000
+/** A gap between two Commits takes at most this long to play. */
+export const MAX_GAP_MS = 2000
 
 /** A stretch of the Timeline in ms, `from` included and `to` not. */
 export interface Period {
@@ -67,7 +69,21 @@ export function buildTimeline(dates: number[]): Timeline {
   }
 }
 
-/** The time `ms` of wall clock after `time` when playing, capped at the end. */
+/**
+ * The time `ms` of wall clock after `time` when playing, capped at the end. The speed is the one that
+ * plays the whole Timeline in PLAY_MS, but faster across a gap that would take longer than MAX_GAP_MS.
+ */
 export function advance(timeline: Timeline, time: number, ms: number): number {
-  return Math.min(timeline.end, time + (ms * (timeline.end - timeline.start)) / PLAY_MS)
+  const speed = (timeline.end - timeline.start) / PLAY_MS
+  // One call can cross many gaps, so `ms` is spent gap by gap.
+  while (time < timeline.end && ms > 0) {
+    const index = timeline.commitAt(time)
+    const next = timeline.timeOf(index + 1)
+    const rate = Math.max(speed, (next - timeline.timeOf(index)) / MAX_GAP_MS)
+    const needed = (next - time) / rate
+    if (needed > ms) return time + ms * rate
+    ms -= needed
+    time = next
+  }
+  return Math.min(time, timeline.end)
 }
