@@ -32,7 +32,13 @@
   const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
-  const headline = $derived(answer ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : '')
+  const headline = $derived(
+    answer
+      ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
+      : view.loading
+        ? `Loading ${view.loading}…`
+        : 'No repository loaded',
+  )
   const sub = $derived(answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
 
   const slots = $derived(answer && !wide.current ? slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : undefined)
@@ -90,8 +96,8 @@
   })
 
   const lists = $derived({
-    who: { rows: whoRows, label: 'Who', empty: 'Nobody contributed here.' },
-    where: { rows: whereRows, label: 'Where', empty: 'Nothing is under here.', base: view.path },
+    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '' },
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', base: view.path },
   })
 
   const segments = $derived([
@@ -254,7 +260,7 @@
       {:else}
         <!-- One line each, so that the lists stay put. A screen reader gets the sentences. -->
         <h1 aria-live="polite">
-          <span class="slot" aria-hidden="true">{slots?.[0]}</span>
+          <span class="slot" aria-hidden="true">{slots?.[0] ?? headline}</span>
           <span class="spoken">{headline}</span>
         </h1>
         <p>{@render line(slots?.[1] ?? [])}<span class="spoken">{sub}</span></p>
@@ -771,6 +777,10 @@
   .wide .plain {
     order: 2;
     margin-left: 0;
+  }
+  /* Holds its line while loading, so that the headline stays put when the answer arrives. */
+  .wide .words > p {
+    min-height: 1lh;
   }
   .wide h1 {
     font-size: 26px;
