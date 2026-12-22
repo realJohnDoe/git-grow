@@ -225,12 +225,12 @@
     </p>
 
     <div class="top">
-      <select id="repo" aria-label="Repository" value={view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
+      <select id="repo" aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
         {/each}
         {#if !view.repo}
-          <option value="">{view.repoName}</option>
+          <option value="">{view.timeline ? view.repoName : 'Choose a repository'}</option>
         {/if}
       </select>
       <OwnRepo short={!wide.current} />
@@ -242,6 +242,21 @@
     <div class="words">
       <h1 aria-live="polite">{headline}</h1>
       <p>{sub}</p>
+      <!-- Always in the page, so that a screen reader announces what appears in it. -->
+      <div role="alert">
+        {#if view.error}
+          {@const { name, own } = view.error}
+          <div class="error">
+            {#if own}
+              <p><strong>{name}</strong> is not a History File. Make one with the git-grow CLI, then open it again.</p>
+            {:else}
+              <p>Could not load <strong>{name}</strong>. Check your connection and try again.</p>
+              <button type="button" onclick={() => actions.openRepo(name)}>Try again</button>
+            {/if}
+            <button type="button" onclick={() => (view.error = undefined)}>Dismiss</button>
+          </div>
+        {/if}
+      </div>
     </div>
   </div>
 
@@ -422,6 +437,29 @@
     font-size: 14px;
     line-height: 19px;
     color: #c3ceda;
+  }
+  .error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #c9665f;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+  .error p {
+    flex: 1 1 240px;
+  }
+  .error button {
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid #2f3b48;
+    border-radius: 6px;
+    background: transparent;
+    color: #f2f6fa;
+    font-size: 14px;
+    cursor: pointer;
   }
   #stage {
     position: relative;
