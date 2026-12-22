@@ -1,15 +1,15 @@
 /** Who contributed, where and when: what the screens draw for a selection. No DOM, no Pixi. */
 
 import type { Contribution, History } from '../history'
-import { buildTimeline } from '../timeline'
+import { buildTimeline, type Period } from '../timeline'
 
 export interface Selection {
   /** The Author's email. */
   author?: string
   /** The Path of a Directory or File; `''` or nothing is everywhere. */
   path?: string
-  /** In ms, `from` included and `to` not. Nothing is all time. */
-  period?: { from: number; to: number }
+  /** Nothing is all time. */
+  period?: Period
 }
 
 export interface Author {
@@ -83,7 +83,11 @@ export interface Contributions {
   /** The three Authors with the most Contributions in the whole repository. */
   topAuthors: Author[]
   query(selection: Selection): Answer
-  /** Visits every File of every Contribution the selection counts, oldest first. */
+  /**
+   * Visits every File of every Contribution the selection counts, oldest first. The end of the
+   * period only says where Files are: what is dated after it is visited too, for the caller to
+   * bound by time, so that playing does not have to ask again for the tree.
+   */
   work(selection: Selection, visit: (contribution: Contribution, file: number) => void): void
 }
 
@@ -262,7 +266,7 @@ export function buildContributions(history: History): Contributions {
     work({ author, path = '', period }, visit) {
       const atEnd = period ? pathsAt(endOf(period)) : final
       all.forEach((c, i) => {
-        if ((author !== undefined && c.email !== author) || !within(c, period)) return
+        if ((author !== undefined && c.email !== author) || (period && c.date.getTime() < period.from)) return
         c.files.forEach((file, k) => {
           if (isUnder(i, k, atEnd, path)) visit(c, file)
         })

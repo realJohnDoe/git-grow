@@ -62,8 +62,10 @@ describe('buildFileHeat', () => {
     expect(files({ path: 'c' })(1, t0 + 90 * DAY)).toBeUndefined()
   })
 
-  it('counts only the selected period', () => {
-    expect(files({ period: { from: t0 + DAY, to: t0 + 91 * DAY } })(0, t0 + 90 * DAY)?.heat).toBeCloseTo(1)
+  it('counts from the start of the selected period, up to t', () => {
+    const file = files({ period: { from: t0 + DAY, to: t0 + 2 * DAY } })
+    expect(file(0, t0 + 90 * DAY)?.heat).toBeCloseTo(1)
+    expect(file(1, t0 + 90 * DAY)).toBeUndefined()
   })
 
   it('has nothing for an unknown File or before its first Contribution', () => {
