@@ -1,10 +1,9 @@
 import { mount } from 'svelte'
 import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
-import { lastCommits, placeAuthors } from './authors'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildFileHeat, buildHeat, heatColor, NONE_COLOR, type Heat } from './heat'
+import { buildFileHeat, heatColor, NONE_COLOR } from './heat'
 import { loadHistory, type History } from './history'
 import { RING, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
@@ -43,7 +42,6 @@ const MIN_SPAN = 0.2
 
 let history: History | undefined
 let tree: Tree | undefined
-let heat: Heat | undefined
 /** The Heat of each File, counting what is selected. */
 let fileHeat: ReturnType<typeof buildFileHeat> | undefined
 const motion = new Motion()
@@ -55,12 +53,8 @@ let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
 let built: Layout | undefined
 /** The time the scene's colours are for. */
 let tinted: number | undefined
-/** Each Author's latest Commit up to the Commit shown. */
-let lastOf: { index: number; last: Map<string, number> } | undefined
 let grid: Grid | undefined
 let contributions: Contributions | undefined
-/** The Authors as last drawn, at the screen-independent place of the drawing. */
-let marks: { email: string; name: string; x: number; y: number }[] = []
 /** The tree is scaled about the middle of the box to fit it; `fit` is that scale. */
 let fit = 1
 /** The extent of the selected Directory's wedge in the layout shown. */
@@ -92,7 +86,7 @@ function seek(time: number, now = performance.now()) {
   view.index = index
   view.files = history.filesAt(index).length
   timed('layout', () => motion.go(history!.filesAt(index), now))
-  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now, history.commits[index]!.email)
+  if (before && tree) effects.start(history.changesAt(index), tree.directoriesAt(previous), tree.directoriesAt(index), before, motion, now)
   else effects.clear()
   dirty = true
 }
@@ -227,7 +221,7 @@ function draw() {
 }
 
 function drawNow() {
-  if (!history || !tree || !heat) return
+  if (!history || !tree) return
   if (built !== motion.layout) {
     built = motion.layout
     scene.rebuild(built, tree.edgesAt(view.index))
@@ -245,7 +239,7 @@ function drawNow() {
   const [cx, cy] = [width / 2, height / 2]
   const now = performance.now()
   const at = motion.at(now)
-  // Fit the tree, and the Authors on the rim around it, to the box, leaving room for the names.
+  // Fit the tree to the box, leaving room for the names.
   let reach = 0
   for (let i = 0; i < at.length; i += 2) reach = Math.max(reach, Math.hypot(at[i]!, at[i + 1]!))
   const radius = Math.min((width - 2 * ROOM_X) / 2, (height - 2 * ROOM_Y) / 2)
@@ -254,10 +248,6 @@ function drawNow() {
   scene.root.position.set(gestures.view.x + k * (1 - fit) * cx, gestures.view.y + k * (1 - fit) * cy)
   scene.root.scale.set(k * fit)
   scene.place(at, cx, cy, effects.live(now), now)
-  if (lastOf?.index !== view.index) lastOf = { index: view.index, last: lastCommits(history, view.index) }
-  const authors = placeAuthors(history, heat, lastOf.last, scene.ids, at, view.time)
-  scene.drawAuthors(authors, effects.liveBeams(now), cx, cy)
-  marks = authors.map((m) => ({ email: m.email, name: m.name, x: cx + m.x, y: cy + m.y }))
   placed = { paths: scene.paths, points: scene.nodes }
   grid = undefined
   drawSelection(cx, cy, k * fit)
@@ -403,17 +393,8 @@ function pick(at: Point): number | undefined {
   return id < 0 ? undefined : id
 }
 
-/** What a tap selects: an Author, else the Directory of a Node, and nothing at all clears the Directory. */
+/** What a tap selects: the Directory of the Node tapped, and nothing at all clears the Directory. */
 function tapAt(at: Point) {
-  const p = toDrawing(at)
-  const reach = PICK_RADIUS / (gestures.view.k * fit)
-  let near: (typeof marks)[number] | undefined
-  let best = reach * reach
-  for (const m of marks) {
-    const d = (m.x - p.x) ** 2 + (m.y - p.y) ** 2
-    if (d <= best) [near, best] = [m, d]
-  }
-  if (near) return actions.pickAuthor({ email: near.email, name: near.name })
   const id = pick(at)
   if (id === undefined) return actions.clearPath()
   actions.pickPath(directoryOf(placed.paths[id]!, id >= (built?.directories ?? 0)))
@@ -464,9 +445,8 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  hovered = built = lastOf = wedge = info = topOf = undefined
+  hovered = built = wedge = info = topOf = undefined
   tree = buildTree(history)
-  heat = buildHeat(history)
   contributions = buildContributions(history)
   shown.top = contributions.topAuthors
   view.author = undefined
@@ -487,7 +467,7 @@ function show(json: unknown) {
 
 app.ticker.add((ticker) => {
   if (view.playing && view.timeline) play(ticker.deltaMS)
-  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0 || effects.liveBeams(performance.now()).length > 0
+  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0
   if (dirty || moving) {
     draw()
     // Stay due while moving, so the first tick after the tween draws its end state.

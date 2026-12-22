@@ -17,7 +17,7 @@ const places = { origin: (path: string) => (path === 'moved.txt' ? { x: 5, y: 5 
 describe('Effects', () => {
   it('plays all four kinds of one Commit, on Files and on Directories', () => {
     const fx = new Effects()
-    fx.start(changes, ['', 'gone'], ['', 'new'], before, places, 0, 'a@x.org')
+    fx.start(changes, ['', 'gone'], ['', 'new'], before, places, 0)
     const summary = fx.list.map((e) => `${e.kind}:${e.directory ? 'dir' : 'file'}:${e.path}`)
     expect(summary).toEqual([
       'added:file:new/a.txt',
@@ -33,24 +33,16 @@ describe('Effects', () => {
 
   it('skips a deleted Node that was never shown, as after a jump', () => {
     const fx = new Effects()
-    fx.start(changes, ['', 'gone'], ['', 'new'], new Map(), places, 0, 'a@x.org')
+    fx.start(changes, ['', 'gone'], ['', 'new'], new Map(), places, 0)
     expect(fx.list.map((e) => e.path)).not.toContain('gone/b.txt')
     expect(fx.list.map((e) => e.path)).not.toContain('gone')
   })
 
   it('drops each effect once its duration has passed', () => {
     const fx = new Effects()
-    fx.start(changes, [], [], before, places, 1000, 'a@x.org')
+    fx.start(changes, [], [], before, places, 1000)
     expect(fx.live(1000 + DURATION.added)).toHaveLength(3)
     expect(fx.live(1000 + DURATION.moved)).toHaveLength(0)
-  })
-
-  it('draws a line from the Author to each File changed, for a second', () => {
-    const fx = new Effects()
-    fx.start(changes, [], [], before, places, 1000, 'a@x.org')
-    expect(fx.liveBeams(1000)[0]).toEqual({ beam: { email: 'a@x.org', paths: ['new/a.txt', 'm.txt', 'moved.txt'], start: 1000 }, alpha: 1 })
-    expect(fx.liveBeams(1500)[0]!.alpha).toBe(0.5)
-    expect(fx.liveBeams(2000)).toEqual([])
   })
 
   it('reports progress from 0 to 1', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadHistory } from '../history/index.ts'
 import { buildContributions, type Selection } from '../contributions'
-import { buildFileHeat, buildHeat, HALF_LIFE_MS, heatColor, shades } from './index.ts'
+import { buildFileHeat, HALF_LIFE_MS, heatColor, shades } from './index.ts'
 
 const DAY = 86_400_000
 const t0 = Date.UTC(2024, 0, 1)
@@ -18,18 +18,8 @@ const history = loadHistory({
     commit(90, [{ file: 0, kind: 'moved', path: 'c/x.ts' }]),
   ],
 })
-const heat = buildHeat(history)
 const contributions = buildContributions(history)
 const files = (selection: Selection = {}) => buildFileHeat(history, (visit) => contributions.work(selection, visit))
-
-describe('buildHeat', () => {
-  it('gives an Author one bump per Commit, however many Files it changed', () => {
-    expect(heat.author('a@x.org', t0)).toBeCloseTo(1)
-    expect(heat.author('a@x.org', t0 + 90 * DAY)).toBeCloseTo(0.5)
-    expect(heat.author('b@x.org', t0 + 90 * DAY)).toBeCloseTo(1)
-    expect(heat.author('c@x.org', t0)).toBe(0)
-  })
-})
 
 describe('buildFileHeat', () => {
   const file = files()
