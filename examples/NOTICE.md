@@ -9,6 +9,7 @@ Each stays under its upstream repository's license.
 | Example Repo | Upstream | License (SPDX) |
 | --- | --- | --- |
 | structra | [realJohnDoe/structra](https://github.com/realJohnDoe/structra) | `MIT` |
+| meridian | [realJohnDoe/meridian](https://github.com/realJohnDoe/meridian) | `MIT` |
 | flask | [pallets/flask](https://github.com/pallets/flask) | `BSD-3-Clause` |
 | express | [expressjs/express](https://github.com/expressjs/express) | `MIT` |
 | django | [django/django](https://github.com/django/django) | `BSD-3-Clause` |

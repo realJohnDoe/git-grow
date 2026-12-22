@@ -18,6 +18,13 @@ release = "main (no releases yet)"
 commit = "4fe9f960cd454fd52f4468fcac62bd15e0937a9a"
 
 [[repo]]
+name = "meridian"
+url = "https://github.com/realJohnDoe/meridian"
+license = "MIT"
+release = "main (no releases yet)"
+commit = "0a4f7d09b2d9ab4015afeecbdc94054858400b51"
+
+[[repo]]
 name = "flask"
 url = "https://github.com/pallets/flask"
 license = "BSD-3-Clause"
