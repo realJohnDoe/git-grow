@@ -121,7 +121,7 @@
     const span = tl.end - tl.start
     const x = (ms: number) => Math.min(1, Math.max(0, span > 0 ? (ms - tl.start) / span : 0)) * width
     const max = Math.max(1, ...bars.map((b) => b.total))
-    const rest = view.author && !top.some((a) => a.email === view.author?.email) ? PICKED_COLOR : OTHERS_COLOR
+    const rest = view.author && !top.some((a) => a?.email === view.author?.email) ? PICKED_COLOR : OTHERS_COLOR
     const colors = [...TOP_COLORS, rest]
     const scale = (HEIGHT - 4) / max
     for (const b of bars) {
@@ -224,10 +224,10 @@
 {/snippet}
 
 {#snippet peopleKey()}
-  {#if !view.author && top.length}
+  {#if !view.author && answer}
     <div class="key">
-      {#each top as a, i (a.email)}
-        <span><i style:background={TOP_COLORS[i]}></i><Name text={a.name} /></span>
+      {#each top as a, i (i)}
+        <span>{#if a}<i style:background={TOP_COLORS[i]}></i><Name text={a.name} />{/if}</span>
       {/each}
       <span><i style:background={OTHERS_COLOR}></i>Others</span>
     </div>
@@ -549,23 +549,26 @@
   #panel:not([hidden]) ~ .shades {
     display: none;
   }
+  /* Always two lines, or one when wide, so that nothing moves when other names come in while the period does. */
   .key {
     flex: none;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 4px 12px;
     padding: 0 16px 8px;
     font-size: 13px;
     color: #a9b7c6;
   }
   .key > span {
-    min-width: 0;
     display: flex;
     align-items: center;
     gap: 5px;
+    min-width: 0;
   }
   .key i,
   .shades i {
+    flex: none;
     width: 9px;
     height: 9px;
     border-radius: 50%;
@@ -849,7 +852,20 @@
   .wide .date {
     padding: 0;
   }
+  .when-head .key {
+    display: flex;
+    flex-basis: 100%;
+  }
+  .when-head .key > span:empty {
+    display: none;
+  }
+  .when-head .key > span {
+    max-width: 17em;
+  }
   @media (min-width: 1280px) {
+    .when-head .key {
+      flex-basis: auto;
+    }
     .wide {
       grid-template-columns: minmax(0, 1fr) 320px 320px;
       grid-template-areas: 'head head head' 'tree who where' 'when when when';

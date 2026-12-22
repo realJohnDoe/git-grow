@@ -23,6 +23,18 @@ The tree now shows who works where and how recently, so colour has to say who. T
 
 The half-life, the scale and the Change effects stay. Rejected: keeping the icon colours and showing the selected person's Heat in them, because someone whose last Contribution is years old then has a blank tree. The consequences below about saturated Directories and the icon's colours no longer apply.
 
+## Amendment: the top three in view (issue #97)
+
+The person colours went to the three Authors with the most Contributions of all time, whatever was shown, and a File's hue to the Author with the largest share of its Heat. So the tree and the lists ranked people differently. The tree, the Timeline's bars and the lists now all **count Contributions**. This **replaces whose hue a File gets and who gets a colour** above:
+
+- **A File's hue** is that of the Author with the most counted Contributions to it; of equal counts, whoever got there first. Brightness is still its Heat.
+- **The top three** are the first three in Who: the Authors with the most Contributions in the period and the selected Directory. They are worked out again with every answer, and the tree, the lists, the key and the Timeline's bars all use the same three.
+- **A selected Author does not change them**, as the lists still show everyone.
+- **Whoever stays in the top three keeps their colour**, even when their order changes, and a newcomer gets the colour of whoever left. So a colour depends on what was shown before, and the key's order can differ from Who's: that is the price for people not swapping colours during Play or a drag. A newly opened repository starts afresh.
+- **Three stays the limit**, as more colours can't be told apart by colour-blind people.
+
+Rejected: the three who lead the most Files, by Heat share. It coloured much more of a large repository (41% of django's Files), but the coloured people could be far down the list, which was unintuitive. The price is that nearly all of django is grey at all time.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

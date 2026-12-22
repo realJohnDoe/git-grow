@@ -29,9 +29,15 @@ describe('buildHeat', () => {
     expect(file(1, t0 + HALF_LIFE_MS)?.heat).toBeCloseTo(0.5)
   })
 
-  it('gives the Author with the largest share up to t', () => {
+  it('gives the Author with the most Contributions up to t, however long ago, and the first of equals', () => {
     expect(file(0, t0 + 89 * DAY)?.email).toBe('a@x.org')
-    expect(file(0, t0 + 90 * DAY)).toEqual({ heat: expect.closeTo(0.5 + 1), email: 'b@x.org' })
+    expect(file(0, t0 + 90 * DAY)).toEqual({ heat: expect.closeTo(0.5 + 1), email: 'a@x.org' })
+    const more = loadHistory({
+      commits: [0, 900, 901].map((d, i) => commit(d, [{ file: 0, kind: i ? 'modified' : 'added', path: 'x.ts' }])),
+    })
+    const heat = buildHeat(more, buildContributions(more))({})
+    expect(heat(0, t0 + 900 * DAY)?.email).toBe('a@x.org')
+    expect(heat(0, t0 + 901 * DAY)?.email).toBe('b@x.org')
   })
 
   it('gives the same answer at the same time however it is reached', () => {

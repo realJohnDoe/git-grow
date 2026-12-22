@@ -101,7 +101,9 @@ function ask() {
   if (!contributions || !heatOf) return
   const start = performance.now()
   const selection = { author: view.author?.email, path: view.path, period: view.period }
-  shown.answer = contributions.query(selection)
+  // The tree, the lists, the key and the bars all take their colours from the answer's top three.
+  shown.answer = contributions.query(selection, shown.top.map((a) => a?.email))
+  shown.top = shown.answer.top
   fileHeat = heatOf(selection)
   askMs = performance.now() - start
   tinted = undefined
@@ -449,7 +451,7 @@ function show(json: unknown) {
   motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
-  shown.top = contributions.topAuthors
+  shown.top = []
   view.author = undefined
   view.path = ''
   view.period = undefined

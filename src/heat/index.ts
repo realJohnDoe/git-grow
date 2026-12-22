@@ -62,7 +62,7 @@ interface Bumps {
   sums: number[]
 }
 
-/** A File's counted Heat, and the Author with the largest share of it. */
+/** A File's counted Heat, and the Author with the most counted Contributions to it. */
 export interface FileHeat {
   heat: number
   email: string
@@ -75,29 +75,29 @@ export type HeatAt = (file: number, t: number) => FileHeat | undefined
  * The Heat of each File from the Contributions `work` visits, oldest first: one bump per
  * Contribution and File.
  *
- * All bumps decay at the same rate, so the Author with the largest share only changes with a new
- * Contribution. Who leads after each one is worked out here, and asking is one binary search.
+ * Who has the most only changes with a new Contribution, and of equal counts whoever got there first
+ * stays. That is worked out here for each one, so asking is one binary search.
  */
 function buildFileHeat(history: History, work: (visit: (contribution: Contribution, file: number) => void) => void): HeatAt {
   const weight = weigher(history)
   /** `leaders[k]` leads after the first k + 1 bumps. */
   const files = new Map<number, Bumps & { leaders: string[] }>()
-  const shares = new Map<number, Map<string, number>>()
+  const counts = new Map<number, Map<string, number>>()
   work(({ date, email }, id) => {
     let file = files.get(id)
-    let by = shares.get(id)
+    let by = counts.get(id)
     if (!file || !by) {
       files.set(id, (file = { times: [], sums: [0], leaders: [] }))
-      shares.set(id, (by = new Map()))
+      counts.set(id, (by = new Map()))
     }
     const time = date.getTime()
     const bump = weight(time)
-    const share = (by.get(email) ?? 0) + bump
-    by.set(email, share)
+    const count = (by.get(email) ?? 0) + 1
+    by.set(email, count)
     const leader = file.leaders[file.leaders.length - 1]
     file.times.push(time)
     file.sums.push(file.sums[file.sums.length - 1]! + bump)
-    file.leaders.push(leader === undefined || share > by.get(leader)! ? email : leader)
+    file.leaders.push(leader === undefined || count > by.get(leader)! ? email : leader)
   })
   return (id, t) => {
     const file = files.get(id)
