@@ -1,6 +1,24 @@
 /** Playing the whole Timeline takes about this long, at every History File's size. */
 export const PLAY_MS = 60_000
 
+/** A stretch of the Timeline in ms, `from` included and `to` not. */
+export interface Period {
+  from: number
+  to: number
+}
+
+/** The calendar year, in UTC. */
+export const yearPeriod = (year: number): Period => ({ from: Date.UTC(year, 0, 1), to: Date.UTC(year + 1, 0, 1) })
+
+/** The first moment of the quarter `later` quarters after the one holding `time`, in UTC. */
+function quarterStart(time: number, later: number): number {
+  const date = new Date(time)
+  return Date.UTC(date.getUTCFullYear(), (Math.floor(date.getUTCMonth() / 3) + later) * 3, 1)
+}
+
+/** The whole quarters, the Timeline's bars, from one time to another, in either order. */
+export const quarters = (a: number, b: number): Period => ({ from: quarterStart(Math.min(a, b), 0), to: quarterStart(Math.max(a, b), 1) })
+
 export interface Timeline {
   /** The first Commit's Commit Date, in ms. */
   start: number
@@ -8,6 +26,8 @@ export interface Timeline {
   end: number
   /** The latest Commit not after `time`, or -1 before the first. */
   commitAt(time: number): number
+  /** The time of Commit `index` on the Timeline: the latest Commit Date up to it. */
+  timeOf(index: number): number
   /** Where Commit `index` sits on the Timeline, from 0 to 1. */
   fractionOf(index: number): number
 }
@@ -39,6 +59,7 @@ export function buildTimeline(dates: number[]): Timeline {
       }
       return lo - 1
     },
+    timeOf: (index) => upTo[index] ?? start,
     fractionOf: (index) => (span > 0 ? Math.min(1, Math.max(0, ((upTo[index] ?? start) - start) / span)) : 0),
   }
 }

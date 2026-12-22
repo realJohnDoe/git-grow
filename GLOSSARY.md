@@ -51,6 +51,10 @@ _Avoid_: author date, timestamp
 Real time from the first Commit's Commit Date to the last one's. Playback moves through it at a chosen speed, and the tree shown is the one at the latest Commit not after the current time.
 _Avoid_: slider, history (for the axis)
 
+**Period**:
+A selected stretch of the Timeline. Who, where and when are answered for it, and the tree shown is the one at its end. Without one, everything is all time.
+_Avoid_: range, window, time filter
+
 **Heat**:
 How active a Node or Author has been recently. Every Change to a Node, and every Commit by an Author, adds the same bump, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A Directory's Heat counts every Change under it. Nodes that are not hot are cold.
 _Avoid_: hotness, temperature, age, activity
