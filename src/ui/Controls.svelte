@@ -3,9 +3,10 @@
   import { shades } from '../heat'
   import { barMonths } from '../timeline'
   import List, { type Row } from './List.svelte'
+  import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
+  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -72,6 +73,9 @@
   const whereRows = $derived.by((): Row[] => {
     if (!answer) return []
     const scale = bars(answer.places.map((p) => ({ n: p.contributions })))
+    // A name with an email is long, so the number of people makes way for it.
+    const most = (people: number, by: string) =>
+      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Most by ' : `${people.toLocaleString('en-US')} people, most by `
     const rows: Row[] = answer.places.map((p) => ({
       key: p.path,
       name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
@@ -79,9 +83,8 @@
         ? p.kind === 'directory'
           ? count(p.files, 'file')
           : 'file'
-        : p.people === 1
-          ? `Only ${p.top.name}`
-          : `${p.people.toLocaleString('en-US')} people, most by ${p.top.name}`,
+        : most(p.people, p.top.name),
+      by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.contributions),
       color: view.author ? color(view.author.email) : color(p.top.email),
@@ -210,7 +213,7 @@
 
 {#snippet line(parts: import('./words.ts').Part[])}
   <span class="slot" aria-hidden="true">
-    {#each parts as p, i (i)}<span class={{ name: p.name }}>{p.text}</span>{/each}
+    {#each parts as p, i (i)}{#if p.name}<Name text={p.text} flat />{:else}<span>{p.text}</span>{/if}{/each}
   </span>
 {/snippet}
 
@@ -224,7 +227,7 @@
   {#if !view.author && top.length}
     <div class="key">
       {#each top as a, i (a.email)}
-        <span><i style:background={TOP_COLORS[i]}></i>{a.name}</span>
+        <span><i style:background={TOP_COLORS[i]}></i><Name text={a.name} /></span>
       {/each}
       <span><i style:background={OTHERS_COLOR}></i>Others</span>
     </div>
@@ -351,7 +354,7 @@
         <div class={["seg", view.tab === s.id && "on"]}>
           <button type="button" class="open" aria-pressed={view.tab === s.id} onclick={() => (view.tab = s.id)}>
             <span class="label">{s.label}</span>
-            <span class={["value", s.set && "set"]}>{s.value}</span>
+            <span class={["value", s.set && "set"]}><Name text={s.value} /></span>
           </button>
           {#if s.set}
             <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
@@ -469,11 +472,6 @@
     overflow: hidden;
     white-space: pre;
   }
-  .slot .name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .spoken {
     position: absolute;
     width: 1px;
@@ -560,7 +558,8 @@
     font-size: 13px;
     color: #a9b7c6;
   }
-  .key span {
+  .key > span {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 5px;

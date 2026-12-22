@@ -330,20 +330,20 @@ function topAuthor(path: string): string | undefined {
   const period = view.period
   const key = `${period?.from}:${period?.to}:${path}`
   if (topOf?.key === key) return topOf.name
-  const counts = new Map<string, { name: string; n: number }>()
-  let top: { name: string; n: number } | undefined
+  const counts = new Map<string, { email: string; n: number }>()
+  let top: { email: string; n: number } | undefined
   let previous: unknown
   contributions?.work({ path, period }, (c) => {
     // Visited once per File, and also after the period ends.
     if (c === previous || (period && c.date.getTime() >= period.to)) return
     previous = c
-    const who = counts.get(c.email) ?? { name: c.name, n: 0 }
+    const who = counts.get(c.email) ?? { email: c.email, n: 0 }
     counts.set(c.email, who)
     who.n++
     if (!top || who.n > top.n) top = who
   })
-  topOf = { key, name: top?.name }
-  return top?.name
+  topOf = { key, name: top && contributions!.author(top.email).name }
+  return topOf.name
 }
 
 /** A Node's Path, the Commit Date of the last Change to it or anything under it, and its top Author. */
