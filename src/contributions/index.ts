@@ -1,7 +1,7 @@
 /** Who contributed, where and when: what the screens draw for a selection. No DOM, no Pixi. */
 
 import type { Contribution, History } from '../history'
-import { buildTimeline, type Period } from '../timeline'
+import { barMonths, barOf, barStart, buildTimeline, type Period } from '../timeline'
 
 export interface Selection {
   /** The Author's email. */
@@ -37,19 +37,11 @@ export interface Place {
   top: Author
 }
 
-export interface Year {
-  year: number
-  contributions: number
-  people: number
-  top?: Author
-  /** The Path of the place with the most Contributions that year. */
-  place?: string
-}
-
+/** A month or a quarter, as `barMonths` says for the Timeline. */
 export interface Bar {
-  year: number
-  /** 1 to 4. */
-  quarter: number
+  /** Its first moment, in ms, and that of the next bar. */
+  from: number
+  to: number
   /** Contributions by each of `topAuthors`, then by everyone else. */
   counts: number[]
   /** Contributions by everyone, whichever Author is selected. */
@@ -73,9 +65,7 @@ export interface Answer {
   people: Person[]
   /** What is directly under the Path at the end of the period, most Contributions first. */
   places: Place[]
-  /** Every year of the history, newest first, whichever period is selected. */
-  years: Year[]
-  /** Every quarter of the history, oldest first, whichever period is selected. */
+  /** Every bar of the history, oldest first, whichever period is selected. */
   bars: Bar[]
 }
 
@@ -93,8 +83,6 @@ export interface Contributions {
 
 /** True if `path` is `dir` or under it, by whole segments. */
 const under = (path: string | undefined, dir: string) => !dir || (path !== undefined && (path === dir || path.startsWith(dir + '/')))
-
-const quarterOf = (date: Date) => date.getUTCFullYear() * 4 + Math.floor(date.getUTCMonth() / 3)
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
   const list = map.get(key)
@@ -181,8 +169,10 @@ export function buildContributions(history: History): Contributions {
 
   const final = new Map(history.filesAt(lastCommit).map((f) => [f.id, f.path]))
   const everything = all.map((_, i) => i)
-  const firstQuarter = all.length ? quarterOf(all[0]!.date) : 0
-  const lastQuarter = all.length ? quarterOf(all[all.length - 1]!.date) : -1
+  const months = barMonths(timeline)
+  const barAt = (date: Date) => barOf(date.getTime(), months)
+  const firstBar = all.length ? barAt(all[0]!.date) : 0
+  const lastBar = all.length ? barAt(all[all.length - 1]!.date) : -1
   const within = (c: Contribution, period: Selection['period']) => !period || (c.date.getTime() >= period.from && c.date.getTime() < period.to)
   const endOf = (period: Selection['period']) => (period ? timeline.commitAt(period.to - 1) : lastCommit)
   const pathsAt = (commit: number) => new Map(history.filesAt(commit).map((f) => [f.id, f.path]))
@@ -241,10 +231,10 @@ export function buildContributions(history: History): Contributions {
     const notable = (child: Child) => path !== '' || child.kind === 'directory'
 
     const people = new Map<string, { n: number; first: Date; last: Date; places: Map<string, number> }>()
-    const totalPerQuarter = new Map<number, number>()
+    const totalPerBar = new Map<number, number>()
     for (const i of matches) {
       const c = all[i]!
-      bump(totalPerQuarter, quarterOf(c.date))
+      bump(totalPerBar, barAt(c.date))
       if (!within(c, period)) continue
       let person = people.get(c.email)
       if (!person) people.set(c.email, (person = { n: 0, first: c.date, last: c.date, places: new Map() }))
@@ -256,7 +246,7 @@ export function buildContributions(history: History): Contributions {
       .sort(([a, p], [b, q]) => q.n - p.n || byRank(a, b))
       .map(([email, p]) => ({ author: authors.get(email)!, contributions: p.n, first: p.first, last: p.last, place: most(p.places, byName) }))
 
-    return { matches, set: new Set(matches), placesOf, notable, people: list, totalPerQuarter }
+    return { matches, set: new Set(matches), placesOf, notable, people: list, totalPerBar }
   }
 
   let memo: { key: string; value: ReturnType<typeof scope> } | undefined
@@ -275,32 +265,27 @@ export function buildContributions(history: History): Contributions {
     query({ author, path = '', period }) {
       const key = JSON.stringify([path, period?.from, period?.to])
       if (memo?.key !== key) memo = { key, value: scope(path, period) }
-      const { matches, set, placesOf, notable, people, totalPerQuarter } = memo.value
+      const { matches, set, placesOf, notable, people, totalPerBar } = memo.value
       const mine = author === undefined ? matches : (byAuthor.get(author) ?? []).filter((i) => set.has(i))
 
       const bars: Bar[] = []
-      for (let q = firstQuarter; q <= lastQuarter; q++) {
-        bars.push({ year: Math.floor(q / 4), quarter: (q % 4) + 1, counts: new Array<number>(top.length + 1).fill(0), total: totalPerQuarter.get(q) ?? 0 })
+      for (let q = firstBar; q <= lastBar; q++) {
+        bars.push({ from: barStart(q, months), to: barStart(q + 1, months), counts: new Array<number>(top.length + 1).fill(0), total: totalPerBar.get(q) ?? 0 })
       }
-      const years = new Map<number, { n: number; by: Map<string, number>; at: Map<string, number> }>()
+      const years = new Map<number, number>()
       const places = new Map<Child, { n: number; by: Map<string, number> }>()
       const by = new Map<string, number>()
       let count = 0
       for (const i of mine) {
         const c = all[i]!
         const slot = top.indexOf(c.email)
-        bars[quarterOf(c.date) - firstQuarter]!.counts[slot < 0 ? top.length : slot]!++
+        bars[barAt(c.date) - firstBar]!.counts[slot < 0 ? top.length : slot]!++
         const y = c.date.getUTCFullYear()
-        let year = years.get(y)
-        if (!year) years.set(y, (year = { n: 0, by: new Map(), at: new Map() }))
-        year.n++
-        bump(year.by, c.email)
-        const children = placesOf(i)
-        for (const child of children) if (notable(child)) bump(year.at, child.path)
+        bump(years, y)
         if (!within(c, period)) continue
         count++
         bump(by, c.email)
-        for (const child of children) {
+        for (const child of placesOf(i)) {
           let place = places.get(child)
           if (!place) places.set(child, (place = { n: 0, by: new Map() }))
           place.n++
@@ -309,17 +294,10 @@ export function buildContributions(history: History): Contributions {
       }
 
       const placeList = [...places].sort(([a, p], [b, q]) => q.n - p.n || byName(a.path, b.path))
-      const yearList: Year[] = []
-      for (let y = Math.floor(lastQuarter / 4); y >= Math.floor(firstQuarter / 4); y--) {
-        const year = years.get(y)
-        const who = year && most(year.by, byRank)
-        yearList.push({ year: y, contributions: year?.n ?? 0, people: year?.by.size ?? 0, top: who === undefined ? undefined : authors.get(who), place: year && most(year.at, byName) })
-      }
-
       const from = period ? new Date(period.from).getUTCFullYear() : -Infinity
       const to = period ? new Date(period.to - 1).getUTCFullYear() : Infinity
-      const busiest = yearList.filter((y) => y.year >= from && y.year <= to && y.contributions)
-      busiest.sort((a, b) => b.contributions - a.contributions)
+      // The latest of equally busy years.
+      const busiest = most(new Map([...years].filter(([y]) => y >= from && y <= to)), (a, b) => b - a)
 
       return {
         headline: {
@@ -330,11 +308,10 @@ export function buildContributions(history: History): Contributions {
             .slice(0, 2)
             .map(([email, n]) => ({ author: authors.get(email)!, contributions: n })),
           place: placeList.find(([child]) => notable(child))?.[0].path,
-          busiestYear: from === to ? undefined : busiest[0]?.year,
+          busiestYear: from === to ? undefined : busiest,
         },
         people,
         places: placeList.map(([child, p]) => ({ ...child, contributions: p.n, people: p.by.size, top: authors.get(most(p.by, byRank)!)! })),
-        years: yearList,
         bars,
       }
     },

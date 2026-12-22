@@ -7,17 +7,23 @@ export interface Period {
   to: number
 }
 
-/** The calendar year, in UTC. */
-export const yearPeriod = (year: number): Period => ({ from: Date.UTC(year, 0, 1), to: Date.UTC(year + 1, 0, 1) })
+/** A Timeline shorter than this has a bar per month instead of per quarter. */
+const MONTHLY_MS = 3 * 365.25 * 86_400_000
 
-/** The first moment of the quarter `later` quarters after the one holding `time`, in UTC. */
-function quarterStart(time: number, later: number): number {
+/** How many months a bar of the Timeline covers. */
+export const barMonths = (timeline: Pick<Timeline, 'start' | 'end'>): number => (timeline.end - timeline.start < MONTHLY_MS ? 1 : 3)
+
+/** The number of the bar that holds `time`, in UTC, for bars of `months` months. */
+export function barOf(time: number, months: number): number {
   const date = new Date(time)
-  return Date.UTC(date.getUTCFullYear(), (Math.floor(date.getUTCMonth() / 3) + later) * 3, 1)
+  return Math.floor(((date.getUTCFullYear() - 1970) * 12 + date.getUTCMonth()) / months)
 }
 
-/** The whole quarters, the Timeline's bars, from one time to another, in either order. */
-export const quarters = (a: number, b: number): Period => ({ from: quarterStart(Math.min(a, b), 0), to: quarterStart(Math.max(a, b), 1) })
+/** The first moment of a bar. */
+export const barStart = (bar: number, months: number): number => Date.UTC(1970, bar * months, 1)
+
+/** The last moment of the bar that holds `time`. */
+export const barEnd = (time: number, months: number): number => barStart(barOf(time, months) + 1, months) - 1
 
 export interface Timeline {
   /** The first Commit's Commit Date, in ms. */

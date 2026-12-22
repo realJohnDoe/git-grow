@@ -1,4 +1,4 @@
-/** What the controls say and which colour and list a tap leads to. No DOM, no Pixi. */
+/** What the controls say and which colours they use. No DOM, no Pixi. */
 
 import type { Author, Headline } from '../contributions'
 import type { Period } from '../timeline'
@@ -12,30 +12,12 @@ export const PICKED_COLOR = '#f2f6fa'
 /** A `#rrggbb` colour as a number, for the canvas. */
 export const rgb = (color: string) => parseInt(color.slice(1), 16)
 
-export type Tab = 'who' | 'where' | 'when'
-
-export interface Choice {
-  /** The selected Author's email. */
-  author?: string
-  /** The selected Path; `''` is everywhere. */
-  path: string
-}
+export type Tab = 'who' | 'where'
 
 /** The colour of an Author: their own if in the top three, else grey, or white while selected. */
 export function personColor(email: string, top: readonly Author[], selected?: string): string {
   const i = top.findIndex((a) => a.email === email)
   return TOP_COLORS[i] ?? (email === selected ? PICKED_COLOR : OTHERS_COLOR)
-}
-
-/** Tapping a person selects them and opens Where; tapping them again clears them. */
-export function afterPerson(now: Choice, email: string): { author?: string; tab: Tab } {
-  return now.author === email ? { tab: 'who' } : { author: email, tab: 'where' }
-}
-
-/** Tapping a Path selects it and opens Who, or Where if a person is selected; tapping it again clears it. */
-export function afterPath(now: Choice, path: string): { path: string; tab: Tab } {
-  const on = path !== '' && path !== now.path
-  return { path: on ? path : '', tab: on && now.author === undefined ? 'who' : 'where' }
 }
 
 /** The Directory a tap on a Node of the tree selects: a File stands for the Directory it is in. */
@@ -52,9 +34,6 @@ export function periodText(p: Period): string {
   const [a, b] = [p.from, p.to - 1].map((ms) => new Date(ms).getUTCFullYear())
   return a === b ? String(a) : `${a} to ${b}`
 }
-
-/** Selecting or clearing a period: a selected one opens Who, or Where if a person is selected. */
-export const afterPeriod = (now: Choice, period: Period | undefined): Tab => (!period ? 'when' : now.author === undefined ? 'who' : 'where')
 
 const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterPath, afterPeriod, afterPerson, directoryOf, headlineText, parentOf, periodText, personColor, shortPath, subText } from './words.ts'
+import { directoryOf, headlineText, parentOf, periodText, personColor, shortPath, subText } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -16,18 +16,6 @@ describe('personColor', () => {
 })
 
 describe('taps', () => {
-  it('a person opens Where, and again clears them', () => {
-    expect(afterPerson({ path: '' }, 'a@x')).toEqual({ author: 'a@x', tab: 'where' })
-    expect(afterPerson({ author: 'a@x', path: '' }, 'a@x')).toEqual({ tab: 'who' })
-  })
-  it('a Path opens Who, or Where when a person is selected', () => {
-    expect(afterPath({ path: '' }, 'docs')).toEqual({ path: 'docs', tab: 'who' })
-    expect(afterPath({ author: 'a@x', path: '' }, 'docs')).toEqual({ path: 'docs', tab: 'where' })
-  })
-  it('the same Path again, or the Root, clears it', () => {
-    expect(afterPath({ path: 'docs' }, 'docs')).toEqual({ path: '', tab: 'where' })
-    expect(afterPath({ path: 'docs' }, '')).toEqual({ path: '', tab: 'where' })
-  })
   it('a File in the tree stands for its Directory', () => {
     expect(directoryOf('docs/a/b.rst', true)).toBe('docs/a')
     expect(directoryOf('README', true)).toBe('')
@@ -45,12 +33,6 @@ describe('paths and dates', () => {
   it('names a period by the years it touches', () => {
     expect(periodText({ from: Date.UTC(2017, 0, 1), to: Date.UTC(2018, 0, 1) })).toBe('2017')
     expect(periodText({ from: Date.UTC(2017, 5, 1), to: Date.UTC(2019, 5, 1) })).toBe('2017 to 2019')
-  })
-  it('a period opens Who or Where, and clearing it opens When', () => {
-    const period = { from: 0, to: 1 }
-    expect(afterPeriod({ path: '' }, period)).toBe('who')
-    expect(afterPeriod({ author: 'a@x', path: '' }, period)).toBe('where')
-    expect(afterPeriod({ path: '' }, undefined)).toBe('when')
   })
 })
 

@@ -1,14 +1,14 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity'
   import { shades } from '../heat'
-  import { quarters, yearPeriod, type Period } from '../timeline'
+  import { barEnd, barMonths } from '../timeline'
   import List, { type Row } from './List.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, periodText, personColor, rgb, shortPath, subText } from './words.ts'
+  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, parentOf, personColor, rgb, shortPath, subText } from './words.ts'
 
-  /** From this width, Who, where and when show side by side; below it, one list at a time. */
+  /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
-  /** The quarter under the mouse on the Timeline and its count. */
+  /** The bar under the mouse on the Timeline and its count. */
   let tip = $state('')
 
   let width = $state(0)
@@ -22,6 +22,8 @@
       ? (view.time - view.timeline.start) / (view.timeline.end - view.timeline.start)
       : 0,
   )
+  /** How many months a bar covers. */
+  const months = $derived(view.timeline ? barMonths(view.timeline) : 3)
   const answer = $derived(shown.answer)
   const top = $derived(shown.top)
   const color = (email: string) => personColor(email, top, view.author?.email)
@@ -84,39 +86,17 @@
     return rows
   })
 
-  const isYear = (year: number) => {
-    const { from, to } = yearPeriod(year)
-    return view.period?.from === from && view.period.to === to
-  }
-  const pickYear = (year: number) => actions.pickPeriod(isYear(year) ? undefined : yearPeriod(year))
-  const whenRows = $derived.by((): Row[] => {
-    if (!answer) return []
-    const scale = bars(answer.years.map((y) => ({ n: y.contributions })))
-    return answer.years.map((y) => ({
-      key: String(y.year),
-      name: String(y.year),
-      sub: !y.contributions ? 'No contributions' : view.author ? (y.place ? `Mostly ${shortPath(y.place, view.path)}` : '') : y.people === 1 && y.top ? `Only ${y.top.name}` : `${y.people.toLocaleString('en-US')} people${y.top ? `, most by ${y.top.name}` : ''}`,
-      n: y.contributions.toLocaleString('en-US'),
-      bar: scale(y.contributions),
-      color: view.author ? color(view.author.email) : y.top ? color(y.top.email) : OTHERS_COLOR,
-      selected: isYear(y.year),
-      pick: () => pickYear(y.year),
-    }))
-  })
-
   const lists = $derived({
     who: { rows: whoRows, label: 'Who', empty: 'Nobody contributed here.' },
-    where: { rows: whereRows, label: 'Where', empty: 'Nothing is under here.' },
-    when: { rows: whenRows, label: 'When', empty: 'No years.' },
+    where: { rows: whereRows, label: 'Where', empty: 'Nothing is under here.', base: view.path },
   })
 
   const segments = $derived([
     { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
     { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
-    { id: 'when' as const, label: 'When', value: view.period ? periodText(view.period).replace(' to ', '–') : 'All time', set: view.period !== undefined, clear: () => actions.pickPeriod(undefined) },
   ])
 
-  // The Timeline: a stack of bars per quarter, one colour per Author of the top three and one for the rest.
+  // The Timeline: a stack of bars per quarter, or per month in a young repository, one colour per Author of the top three and one for the rest.
   $effect(() => {
     const tl = view.timeline
     const ctx = canvas?.getContext('2d')
@@ -133,8 +113,8 @@
     const colors = [...TOP_COLORS, rest]
     const scale = (HEIGHT - 4) / max
     for (const b of bars) {
-      const from = x(Date.UTC(b.year, (b.quarter - 1) * 3, 1))
-      const to = x(Date.UTC(b.year, b.quarter * 3, 1))
+      const from = x(b.from)
+      const to = x(b.to)
       const w = Math.max(1, to - from - 1)
       ctx.fillStyle = '#2a333d'
       if (view.author) ctx.fillRect(from, HEIGHT - 4 - b.total * scale, w, b.total * scale)
@@ -149,34 +129,33 @@
     }
   })
 
-  // A year label where there is room for one.
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const barName = (from: number) => {
+    const [year, month] = [new Date(from).getUTCFullYear(), new Date(from).getUTCMonth()]
+    return months === 1 ? `${MONTHS[month]} ${year}` : `Q${month / 3 + 1} ${year}`
+  }
+
+  // A label where there is room for one: of a year, or with monthly bars also of months, where January shows its year.
   const ticks = $derived.by(() => {
     const tl = view.timeline
     if (!tl || tl.end <= tl.start || !width) return []
-    const first = new Date(tl.start).getUTCFullYear() + 1
-    const last = new Date(tl.end).getUTCFullYear()
-    const perYear = (width * 365.25 * 86_400_000) / (tl.end - tl.start)
-    const step = Math.max(1, Math.ceil(44 / perYear))
-    const out: { year: number; left: number }[] = []
-    for (let y = first; y <= last; y++) {
-      const f = (Date.UTC(y, 0, 1) - tl.start) / (tl.end - tl.start)
-      if (y % step === 0 && f > 0.04 && f < 0.96) out.push({ year: y, left: f * 100 })
+    const perMonth = (width * 365.25 * 86_400_000) / 12 / (tl.end - tl.start)
+    const fits = Math.ceil(44 / perMonth)
+    const step = (months === 1 && [1, 2, 3, 6].find((n) => n >= fits)) || 12 * Math.ceil(fits / 12)
+    const out: { time: number; text: string; left: number }[] = []
+    // Counted from the year 0, so that the years labelled are multiples of the step.
+    const first = new Date(tl.start)
+    for (let m = Math.ceil((first.getUTCFullYear() * 12 + first.getUTCMonth()) / step) * step; ; m += step) {
+      const [year, month] = [Math.floor(m / 12), m % 12]
+      const time = Date.UTC(year, month, 1)
+      if (time > tl.end) return out
+      const f = (time - tl.start) / (tl.end - tl.start)
+      if (f > 0.04 && f < 0.96) out.push({ time, text: month ? MONTHS[month]! : String(year), left: f * 100 })
     }
-    return out
   })
 
-  /** How near a pointer must be to an edge of the period to drag that edge, and how far to move before a tap is a drag. */
-  const EDGE_PX = 16
-  const DRAG_PX = 4
-  /** Where a time is on the Timeline, from 0 to 1. */
-  const at = (ms: number) => {
-    const tl = view.timeline
-    return tl && tl.end > tl.start ? Math.min(1, Math.max(0, (ms - tl.start) / (tl.end - tl.start))) : 0
-  }
-  const edges = $derived(view.period && { from: at(view.period.from) * 100, to: at(view.period.to - 1) * 100 })
-
-  /** The pointer that is down: where it went down, the time its drag starts from, and whether it has moved. */
-  let drag: { id: number; x: number; down: number; anchor: number; moved: boolean } | undefined
+  /** The pointer that is dragging the end of the period. */
+  let dragging: number | undefined
 
   function timeAt(x: number) {
     const tl = view.timeline!
@@ -184,42 +163,23 @@
     return tl.start + Math.min(1, Math.max(0, (x - box.left) / box.width)) * (tl.end - tl.start)
   }
 
-  /** The other edge's time, when the pointer is on an edge of the period. */
-  function anchorAt(x: number, period: Period) {
-    const box = bar!.getBoundingClientRect()
-    const off = (ms: number) => Math.abs(x - box.left - at(ms) * box.width)
-    const [from, to] = [off(period.from), off(period.to - 1)]
-    if (Math.min(from, to) > EDGE_PX) return
-    return from < to ? period.to - 1 : period.from
-  }
-
+  // A tap or a drag ends the period with the bar under the pointer.
   function onDown(e: PointerEvent) {
     if (!view.timeline || !bar || !e.isPrimary || e.button !== 0) return
     bar.setPointerCapture(e.pointerId)
-    const down = timeAt(e.clientX)
-    drag = { id: e.pointerId, x: e.clientX, down, anchor: (view.period && anchorAt(e.clientX, view.period)) ?? down, moved: false }
+    dragging = e.pointerId
+    actions.moveEnd(barEnd(timeAt(e.clientX), months))
   }
 
   function hover(x: number) {
-    const { from } = quarters(timeAt(x), timeAt(x))
-    const date = new Date(from)
-    const b = answer?.bars.find((b) => b.year === date.getUTCFullYear() && b.quarter === date.getUTCMonth() / 3 + 1)
-    tip = b ? `Q${b.quarter} ${b.year}: ${count(b.counts.reduce((a, n) => a + n, 0), 'contribution')}` : ''
+    const time = timeAt(x)
+    const b = answer?.bars.find((b) => b.from <= time && time < b.to)
+    tip = b ? `${barName(b.from)}: ${count(b.counts.reduce((a, n) => a + n, 0), 'contribution')}` : ''
   }
 
   function onMove(e: PointerEvent) {
     if (view.timeline && e.pointerType === 'mouse') hover(e.clientX)
-    if (drag?.id !== e.pointerId) return
-    drag.moved ||= Math.abs(e.clientX - drag.x) > DRAG_PX
-    if (drag.moved) actions.dragPeriod(quarters(drag.anchor, timeAt(e.clientX)))
-  }
-
-  function onUp(e: PointerEvent) {
-    if (drag?.id !== e.pointerId) return
-    // A drag has selected its period already; this opens its list.
-    if (drag.moved) actions.pickPeriod(view.period)
-    else pickYear(new Date(drag.down).getUTCFullYear())
-    drag = undefined
+    if (dragging === e.pointerId) actions.moveEnd(barEnd(timeAt(e.clientX), months))
   }
 
   // Arrow keys move the end of the period by one Commit.
@@ -295,7 +255,9 @@
 
     <div class="time">
       <button type="button" class="play" onclick={actions.toggle} aria-label={view.playing ? 'Pause' : 'Play'} disabled={!view.timeline}>
-        {view.playing ? '⏸' : '▶'}
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <path d={view.playing ? 'M4.5 3.5h2.5v11h-2.5zM11 3.5h2.5v11h-2.5z' : 'M5.5 3.5l9 5.5-9 5.5z'} />
+        </svg>
       </button>
       <div class="line">
         <div
@@ -311,21 +273,17 @@
           aria-valuetext={!view.timeline ? '' : view.period ? `${day(view.period.from)} to ${day(view.time)}` : day(view.time)}
           onpointerdown={onDown}
           onpointermove={onMove}
-          onpointerup={onUp}
-          onpointercancel={() => (drag = undefined)}
+          onpointerup={() => (dragging = undefined)}
+          onpointercancel={() => (dragging = undefined)}
           onpointerleave={() => (tip = '')}
           onkeydown={onKey}
         >
           <canvas bind:this={canvas} style:width="{width}px" style:height="{HEIGHT}px"></canvas>
-          {#if edges}
-            <div class="veil" style:left="0" style:width="{edges.from}%"></div>
-            <div class="veil" style:left="{edges.to}%" style:right="0"></div>
-            <div class="head" style:left="{edges.from}%"></div>
-          {/if}
+          <div class="veil" style:left="{fraction * 100}%"></div>
           <div class="head" style:left="{fraction * 100}%"></div>
         </div>
         <div class="ticks" aria-hidden="true">
-          {#each ticks as t (t.year)}<span style:left="{t.left}%">{t.year}</span>{/each}
+          {#each ticks as t (t.time)}<span style:left="{t.left}%">{t.text}</span>{/each}
         </div>
       </div>
     </div>
@@ -334,7 +292,7 @@
         <input type="date" aria-label="Jump to date" value={day(view.time)} min={day(view.timeline.start)} max={day(view.timeline.end)} onchange={jump} />
       {/if}
       <span id="label">
-        {view.timeline && view.index >= 0 ? `${day(view.time)} · ${view.index + 1} / ${view.total} · ${view.files} files` : ''}
+        {view.timeline && view.index >= 0 ? `Commit ${view.index + 1} / ${view.total} · ${view.files} files` : ''}
       </span>
     </div>
   </div>
@@ -512,6 +470,9 @@
     height: 44px;
     margin-top: 8px;
     padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     border-radius: 50%;
     background: #f2f6fa;
@@ -540,6 +501,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
+    right: 0;
     background: #0c0f13b3;
     pointer-events: none;
   }
@@ -547,9 +509,9 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 3px;
+    width: 2px;
     margin-left: -1px;
-    border-radius: 2px;
+    border-radius: 1px;
     background: #7fd1ae;
     pointer-events: none;
   }
@@ -592,7 +554,7 @@
   .segs {
     flex: none;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border-top: 1px solid #2f3b48;
     border-bottom: 1px solid #2f3b48;
   }

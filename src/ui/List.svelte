@@ -17,7 +17,18 @@
 <script lang="ts">
   import { tick } from 'svelte'
 
-  let { rows, label, empty }: { rows: Row[]; label: string; empty: string } = $props()
+  let {
+    rows,
+    label,
+    empty,
+    base = '',
+  }: {
+    rows: Row[]
+    label: string
+    empty: string
+    /** What the rows are under: when it changes, they are other rows, shown from the top. */
+    base?: string
+  } = $props()
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
   const ROW = 52
@@ -31,6 +42,12 @@
   const active = $derived(Math.min(rows.length - 1, chosen >= 0 ? chosen : Math.max(0, marked)))
   const first = $derived(Math.max(0, Math.floor(top / ROW) - 4))
   const last = $derived(Math.min(rows.length, Math.ceil((top + height) / ROW) + 4))
+
+  $effect(() => {
+    void base
+    chosen = -1
+    if (box) box.scrollTop = 0
+  })
 
   async function move(to: number) {
     chosen = Math.min(rows.length - 1, Math.max(0, to))
