@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { buildTree } from '../tree/index.ts'
 import { loadHistory } from './index.ts'
 
 /** A random History File of `n` Commits: Files are added, modified, moved and deleted. */
@@ -64,30 +63,12 @@ describe('filesAt', () => {
     for (let i = 699; i >= 0; i -= 11) expect(sorted(history.filesAt(i))).toEqual(replay(commits, i))
   })
 
+  it('knows every Path a File ever had', () => {
+    const seen = new Set(commits.flatMap((_, i) => history.filesAt(i).map((f) => f.path)))
+    expect([...seen].filter((path) => !history.paths().has(path))).toEqual([])
+  })
+
   it('returns the same array for the same Commit', () => {
     expect(history.filesAt(42)).toBe(history.filesAt(42))
-  })
-})
-
-describe('buildTree on a random history', () => {
-  const { json } = randomHistory(700, 7)
-  const history = loadHistory(json)
-  const tree = buildTree(history)
-
-  it('has every Directory alive exactly at the Commits in its lifespan, and the Root always', () => {
-    const alive = (dir: string, i: number) => tree.directoriesAt(i).includes(dir)
-    for (const [path, node] of tree.directories)
-      for (let i = 0; i < 700; i += 3) {
-        const inSpan = node.lifespan.some((s) => s.start <= i && i <= s.end)
-        expect(alive(path, i), `${path || 'root'} at ${i}`).toBe(inSpan)
-      }
-  })
-
-  it('has every File alive exactly at the Commits in its lifespan', () => {
-    for (const [id, node] of tree.files)
-      for (let i = 0; i < 700; i += 3) {
-        const inSpan = node.lifespan.some((s) => s.start <= i && i <= s.end)
-        expect(history.filesAt(i).some((f) => f.id === id), `file ${id} at ${i}`).toBe(inSpan)
-      }
   })
 })

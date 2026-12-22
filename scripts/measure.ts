@@ -8,6 +8,7 @@
  * fps while stepping through the Commits at a fixed rate, the JS heap, the latency
  * of a tap that selects a Node, the time from a Timeline jump to a settled frame, and the time
  * from a tap on a person or a Directory in the lists to the lists and the tree showing it.
+ * Then, at full CPU speed, the fps and the work per move while the Timeline is dragged.
  * The numbers depend on the machine that runs this, so compare runs from one machine.
  */
 import { statSync } from 'node:fs'
@@ -20,11 +21,25 @@ const STEP_SECONDS = 30
 const TAPS = 5
 const JUMPS = 6 // alternating between the first and the last Commit
 const PICKS = 5
+const DRAG_MOVES = 300 // one per frame
+const DRAG_FROM = 0.6 // back and forth between here and the end of the Timeline, where django is largest
+const DRAG_SWEEP = 75 // moves from one end of that stretch to the other
+
+const SHOW_ALL = { name: /^Show (all|everything)$/ } // short on a phone
 
 interface Samples {
   frame: number[]
   layout: number[]
+  effects: number[]
   draw: number[]
+}
+
+interface Drag {
+  fps: number
+  /** Mean ms per move. */
+  layout: number
+  effects: number
+  draw: number
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
@@ -77,7 +92,7 @@ async function selectMs(page: Page): Promise<number> {
 
 /**
  * Picks the first unselected row of the Who (or Where) list with a tap, and times from the pointer-up
- * to the first DOM change that shows the pick (`lists`), then to the next frame, which draws the tree (`tree`). Each pick is cleared with Show everything, untimed. Median of PICKS.
+ * to the first DOM change that shows the pick (`lists`), then to the next frame, which draws the tree (`tree`). Each pick is cleared, untimed. Median of PICKS.
  */
 async function pickMs(page: Page, tab: 'who' | 'where'): Promise<{ lists: number; tree: number }> {
   const lists: number[] = []
@@ -101,8 +116,8 @@ async function pickMs(page: Page, tab: 'who' | 'where'): Promise<{ lists: number
     const t = await page.evaluate(() => (window as unknown as { __pick: { up: number; lists: number; frame: number } }).__pick)
     lists.push(t.lists - t.up)
     tree.push(t.frame - t.up)
-    await page.getByRole('button', { name: 'Show everything' }).click()
-    await page.getByRole('button', { name: 'Show everything' }).waitFor({ state: 'detached' })
+    await page.getByRole('button', SHOW_ALL).click()
+    await page.getByRole('button', SHOW_ALL).waitFor({ state: 'detached' })
   }
   return { lists: median(lists), tree: median(tree) }
 }
@@ -124,6 +139,34 @@ async function jumpMs(page: Page, total: number): Promise<number> {
     )
   }
   return median(times)
+}
+
+/** Drags the end of the period back and forth, one move per frame, unthrottled. */
+async function drag(page: Page): Promise<Drag> {
+  const { seconds, samples } = await page.evaluate(
+    async ([moves, from, sweep]) => {
+      const { samples } = (window as unknown as { __gitGrow: { samples: Samples } }).__gitGrow
+      const bar = document.querySelector('#timeline')!
+      const box = bar.getBoundingClientRect()
+      let start = 0
+      for (let i = 0; i <= moves; i++) {
+        const at = 1 - (1 - from) * (1 - Math.abs(1 - ((i / sweep) % 2)))
+        // Pointer 1 is the mouse's, the one that can be captured without a real event.
+        const init = { pointerId: 1, isPrimary: true, bubbles: true, clientX: box.left + at * box.width }
+        bar.dispatchEvent(new PointerEvent(i ? 'pointermove' : 'pointerdown', init))
+        await new Promise((r) => requestAnimationFrame(r))
+        if (i) continue
+        for (const list of [samples.layout, samples.effects, samples.draw]) list.length = 0
+        start = performance.now()
+      }
+      const seconds = (performance.now() - start) / 1000
+      bar.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }))
+      return { seconds, samples }
+    },
+    [DRAG_MOVES, DRAG_FROM, DRAG_SWEEP] as const,
+  )
+  const perMove = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / DRAG_MOVES
+  return { fps: DRAG_MOVES / seconds, layout: perMove(samples.layout), effects: perMove(samples.effects), draw: perMove(samples.draw) }
 }
 
 const names = process.argv.slice(2)
@@ -198,6 +241,8 @@ try {
     const jump = await jumpMs(page, total)
     const person = await pickMs(page, 'who')
     const directory = await pickMs(page, 'where')
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    const dragged = await drag(page)
 
     const fps = (1000 / mean(samples.frame)).toFixed(1)
     const p95 = percentile(samples.frame, 0.95)
@@ -218,6 +263,7 @@ try {
       ms(jump),
       `${ms(person.lists)} / ${ms(person.tree)}`,
       `${ms(directory.lists)} / ${ms(directory.tree)}`,
+      `${dragged.fps.toFixed(1)} fps; ${ms(dragged.layout + dragged.effects + dragged.draw)} (layout ${dragged.layout.toFixed(1)}, effects ${dragged.effects.toFixed(1)}, draw ${dragged.draw.toFixed(1)})`,
     ])
     const frameMean = mean(samples.frame)
     layoutNotes.push(
@@ -232,13 +278,14 @@ try {
   await server.close()
 }
 
-console.log('| Repo | Commits | Files | History File | Load | fps | JS heap | Select | Jump | Pick person (lists / tree) | Pick Directory (lists / tree) |')
-console.log('|---|---|---|---|---|---|---|---|---|---|---|')
+console.log('| Repo | Commits | Files | History File | Load | fps | JS heap | Select | Jump | Pick person (lists / tree) | Pick Directory (lists / tree) | Drag (work per move) |')
+console.log('|---|---|---|---|---|---|---|---|---|---|---|---|')
 for (const row of rows) console.log(`| ${row.join(' | ')} |`)
 console.log(
   `\nStepping ${1000 / STEP_MS} Commits/s for ${STEP_SECONDS} s, CPU throttled ${THROTTLE}x. ` +
     `Select: median of ${TAPS} taps on the middle of the canvas, pointer-up to the panel. ` +
     `Jump: median of ${JUMPS} Timeline jumps between the first and last Commit, call to the first frame after the tween. ` +
-    `Pick: median of ${PICKS} taps on the first unselected row of the Who or Where list, pointer-up to the first DOM change it causes (lists) and to the next frame (tree).\n`,
+    `Pick: median of ${PICKS} taps on the first unselected row of the Who or Where list, pointer-up to the first DOM change it causes (lists) and to the next frame (tree). ` +
+    `Drag: ${DRAG_MOVES} Timeline moves, one per frame, over the last ${Math.round(100 * (1 - DRAG_FROM))}% of the Timeline, at full CPU speed.\n`,
 )
 console.log(layoutNotes.join('\n'))

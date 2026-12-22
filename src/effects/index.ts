@@ -21,9 +21,15 @@ export const progress = (e: Effect, now: number) => Math.min(1, Math.max(0, (now
 /** Eases 0 to 1, overshooting slightly on the way. */
 export const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2
 
-/** Where Nodes sit and where a moved File started, as `Motion` tells it. */
+/** What the layout's move to the Commit did, as `Motion` tells it. */
 export interface Places {
+  /** Where the Node at `path` started, if it is there after the Commit. */
   origin(path: string): Position | undefined
+  /** Where the Node at `path` was shown just before, if it was there. */
+  last(path: string): Position | undefined
+  /** The Directories the Commit made, and those it emptied. */
+  appeared(): string[]
+  vanished(): string[]
 }
 
 /**
@@ -33,32 +39,19 @@ export interface Places {
 export class Effects {
   list: Effect[] = []
 
-  /**
-   * Starts the effects of `changes`. `before` is where Nodes were shown just before the
-   * layout moved to this Commit, `places` the layout after, and `dirsBefore`/`dirsAfter`
-   * the Directories that exist before and after the Commit.
-   */
-  start(
-    changes: readonly HistoryChange[],
-    dirsBefore: string[],
-    dirsAfter: string[],
-    before: Map<string, Position>,
-    places: Places,
-    now: number,
-  ) {
+  /** Starts the effects of `changes`, once the layout has moved to their Commit. */
+  start(changes: readonly HistoryChange[], places: Places, now: number) {
     const list: Effect[] = []
     for (const { kind, path } of changes) {
       if (kind === 'deleted') {
-        const at = before.get(path)
+        const at = places.last(path)
         if (at) list.push({ kind, path, directory: false, start: now, at })
       } else list.push({ kind, path, directory: false, start: now, at: kind === 'moved' ? places.origin(path) : undefined })
     }
-    const was = new Set(dirsBefore)
-    const is = new Set(dirsAfter)
-    for (const path of dirsAfter) if (!was.has(path)) list.push({ kind: 'added', path, directory: true, start: now })
-    for (const path of dirsBefore) {
-      const at = before.get(path)
-      if (!is.has(path) && at) list.push({ kind: 'deleted', path, directory: true, start: now, at })
+    for (const path of places.appeared()) list.push({ kind: 'added', path, directory: true, start: now })
+    for (const path of places.vanished()) {
+      const at = places.last(path)
+      if (at) list.push({ kind: 'deleted', path, directory: true, start: now, at })
     }
     this.list = list
   }
