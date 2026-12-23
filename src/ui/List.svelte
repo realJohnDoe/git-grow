@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  export { cross }
+
   export interface Row {
     key: string
     name: string
@@ -26,6 +28,7 @@
     empty,
     base = '',
     titled = false,
+    selection,
   }: {
     rows: Row[]
     label: string
@@ -34,11 +37,14 @@
     base?: string
     /** Shows the label as a heading. */
     titled?: boolean
+    /** What is selected in this list, shown beside the heading with a button that clears it. */
+    selection?: { value: string; clear(): void }
   } = $props()
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
   const ROW = 52
   let box = $state<HTMLDivElement>()
+  let none = $state<HTMLParagraphElement>()
   let top = $state(0)
   let height = $state(300)
   let focused = $state(false)
@@ -63,6 +69,16 @@
     else if ((chosen + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (chosen + 1) * ROW - box.clientHeight
   }
 
+  /** The button goes with the selection, so the focus moves to the list. */
+  async function clear() {
+    selection!.clear()
+    await tick()
+    if (box) {
+      box.focus()
+      await move(active)
+    } else none?.focus()
+  }
+
   const page = () => Math.max(1, Math.floor(height / ROW) - 1)
 
   function onKey(e: KeyboardEvent) {
@@ -78,15 +94,25 @@
   }
 </script>
 
+{#snippet cross()}
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.8" /></svg>
+{/snippet}
+
 <div class={['heads', titled && 'titled']}>
   {#if titled}<h2>{label}</h2>{/if}
+  {#if selection}
+    <span class="picked">
+      <span class="value"><Name text={selection.value} /></span>
+      <button type="button" class="clear" aria-label="Clear {label.toLowerCase()}" onclick={clear}>{@render cross()}</button>
+    </span>
+  {/if}
   {#if rows.some((r) => !r.up)}
     <span class="track">Recent</span>
     <span class="n">Total</span>
   {/if}
 </div>
 {#if rows.length === 0}
-  <p class="empty">{empty}</p>
+  <p class="empty" tabindex="-1" bind:this={none}>{empty}</p>
 {:else}
   <div
     class="list"
@@ -161,6 +187,44 @@
     font-size: 16px;
     font-weight: 600;
     color: #f2f6fa;
+  }
+  /* The name and its button then take the room before the columns. */
+  h2:has(+ .picked) {
+    flex: none;
+  }
+  .picked {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  .value {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    color: #f2f6fa;
+  }
+  /* Little room here, so a domain is cut too, after the rest. */
+  .value :global(.cut > span:nth-child(3)) {
+    flex-shrink: 1;
+  }
+  .clear {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: #c3ceda;
+    cursor: pointer;
+  }
+  .clear:focus-visible {
+    outline: 2px solid #f2f6fa;
+    outline-offset: -2px;
   }
   .heads .track {
     height: auto;
