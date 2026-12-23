@@ -33,7 +33,7 @@ export const view = $state<{
   /** The selected Path; `''` is everywhere. */
   path: string
   tab: Tab
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'who' })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where' })
 
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {

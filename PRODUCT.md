@@ -41,7 +41,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 - A History File works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.
 - Only first-parent Commits are replayed. A squash merge counts as one Contribution by its Author, because git no longer knows who else worked on it.
 - Repositories range from a handful of Authors to thousands: django has 3,427. Names, lists and colours must cope with both.
-- At most three Authors are coloured at once, the top three in view; the others are grey. A selected Author outside the top three is white.
+- At most three Authors are coloured at once, the three with the most Contributions in view, who need not be first in the list; the others are grey. A selected Author outside the top three is white.
 - Each Author has one fixed colour within a repository, never given to anyone else ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).
 
 ## Brand Commitments

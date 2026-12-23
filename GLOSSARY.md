@@ -56,7 +56,7 @@ The stretch of the Timeline from the first Commit to a selected end. Its start c
 _Avoid_: range, window, time filter
 
 **Heat**:
-How active a File has been recently. Every Contribution to a File adds the same bump to the File's Heat, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A File's Heat can be one person's: with an Author selected only their Contributions count, and a selected Directory or period limits what counts in the same way. Directories show no Heat. Files that are not hot are cold.
+How active a File has been recently. Every Contribution to a File adds the same bump to the File's Heat, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A File's Heat can be one person's: with an Author selected only their Contributions count, and a selected Directory or period limits what counts in the same way. In the tree only Files show Heat. The lists are sorted by it: there, an Author or a Directory has the Heat of the Contributions made by or to it, each counted once however many Files it touched. Files that are not hot are cold.
 _Avoid_: hotness, temperature, age, activity
 
 **Author**:

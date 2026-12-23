@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadHistory } from '../history/index.ts'
+import { buildHeat } from '../heat'
 import { buildContributions } from './index.ts'
 
 type Change = [file: number, kind: 'added' | 'modified' | 'deleted' | 'moved', path: string]
@@ -11,21 +12,20 @@ const commit = (date: string, who: string, changes: Change[]) => ({
   changes: changes.map(([file, kind, path]) => ({ file, kind, path })),
 })
 
-const q = buildContributions(
-  loadHistory({
-    commits: [
-      commit('2010-01-05', 'ann', [[0, 'added', 'flask/app.py'], [1, 'added', 'flaskr/x.py'], [2, 'added', 'README']]),
-      commit('2010-05-05', 'bob', [[0, 'modified', 'flask/app.py'], [3, 'added', 'docs/api/a.rst']]),
-      commit('2011-02-01', 'ann', [[0, 'moved', 'src/flask/app.py']]),
-      {
-        ...commit('2012-03-01', 'eve', [[4, 'added', 'src/flask/cli.py']]),
-        merged: [{ hash: 'm', date: '2010-07-01T00:00:00Z', email: 'cat@x.org', name: 'cat', files: [4] }],
-      },
-      commit('2012-04-01', 'ann', [[3, 'modified', 'docs/api/a.rst']]),
-      commit('2012-05-01', 'dan', [[2, 'modified', 'README']]),
-    ],
-  }),
-)
+const history = loadHistory({
+  commits: [
+    commit('2010-01-05', 'ann', [[0, 'added', 'flask/app.py'], [1, 'added', 'flaskr/x.py'], [2, 'added', 'README']]),
+    commit('2010-05-05', 'bob', [[0, 'modified', 'flask/app.py'], [3, 'added', 'docs/api/a.rst']]),
+    commit('2011-02-01', 'ann', [[0, 'moved', 'src/flask/app.py']]),
+    {
+      ...commit('2012-03-01', 'eve', [[4, 'added', 'src/flask/cli.py']]),
+      merged: [{ hash: 'm', date: '2010-07-01T00:00:00Z', email: 'cat@x.org', name: 'cat', files: [4] }],
+    },
+    commit('2012-04-01', 'ann', [[3, 'modified', 'docs/api/a.rst']]),
+    commit('2012-05-01', 'dan', [[2, 'modified', 'README']]),
+  ],
+})
+const q = buildContributions(history)
 const year = (y: number) => ({ from: Date.UTC(y, 0, 1), to: Date.UTC(y + 1, 0, 1) })
 const names = (list: { author: { name: string } }[]) => list.map((p) => p.author.name)
 const places = (s: Parameters<typeof q.query>[0]) => q.query(s).places.map((p) => [p.path, p.contributions, p.people, p.top.name])
@@ -33,24 +33,35 @@ const places = (s: Parameters<typeof q.query>[0]) => q.query(s).places.map((p) =
 describe('everything', () => {
   const all = q.query({})
 
-  it('lists people with their counts, dates and main place', () => {
-    expect(names(all.people)).toEqual(['ann', 'bob', 'cat', 'dan'])
-    const [ann] = all.people
+  it('lists people by Heat with their counts, dates and main place', () => {
+    // Dan has one Contribution and Ann three, but his is the last one.
+    expect(names(all.people)).toEqual(['dan', 'ann', 'cat', 'bob'])
+    expect(all.people[0]!.heat).toBeCloseTo(1)
+    const ann = all.people[1]
     expect([ann!.contributions, ann!.first.getUTCFullYear(), ann!.last.getUTCFullYear(), ann!.place]).toEqual([3, 2010, 2012, 'src/flask'])
   })
 
   it('lists places, with a chain of lone Directories as one', () => {
     expect(places({})).toEqual([
-      ['src/flask', 4, 3, 'ann'],
       ['README', 2, 2, 'ann'],
       ['docs/api', 2, 2, 'ann'],
+      ['src/flask', 4, 3, 'ann'],
       ['flaskr', 1, 1, 'ann'],
     ])
-    expect(all.places[0]).toMatchObject({ kind: 'directory', files: 2 })
+    expect(all.places[2]).toMatchObject({ kind: 'directory', files: 2 })
     expect(places({ path: 'src/flask' })).toEqual([
       ['src/flask/app.py', 3, 2, 'ann'],
       ['src/flask/cli.py', 1, 1, 'cat'],
     ])
+  })
+
+  it('gives a File the Heat it has in the tree, at the end of the period', () => {
+    const heatOf = buildHeat(history, q)
+    for (const author of [undefined, 'ann@x.org']) for (const period of [undefined, { from: Date.UTC(2010, 0, 5), to: Date.UTC(2012, 3, 15) }]) {
+      const readme = q.query({ author, period }).places.find((p) => p.path === 'README')!
+      const inTree = heatOf({ author, period })(2, period ? period.to - 1 : Date.UTC(2012, 4, 1))!
+      expect(readme.heat).toBeCloseTo(inTree.heat, 6)
+    }
   })
 
   it('splits every month of a young repository by the top three Authors and everyone else', () => {
@@ -95,7 +106,7 @@ describe('a Path that was moved', () => {
   })
 
   it('has it in a period before the move, by the Path at the last Commit', () => {
-    expect(names(q.query({ path: 'src/flask', period: year(2010) }).people)).toEqual(['ann', 'bob', 'cat'])
+    expect(names(q.query({ path: 'src/flask', period: year(2010) }).people)).toEqual(['cat', 'bob', 'ann'])
   })
 })
 
@@ -103,7 +114,7 @@ describe('combined selections', () => {
   it('keeps the people and bars apart from the choice they switch', () => {
     const got = q.query({ author: 'ann@x.org', path: 'src/flask', period: year(2010) })
     expect(got.headline).toEqual({ contributions: 1, people: 1, top: [{ author: { email: 'ann@x.org', name: 'ann' }, contributions: 1 }], place: undefined, busiestYear: undefined })
-    expect(names(got.people)).toEqual(['ann', 'bob', 'cat'])
+    expect(names(got.people)).toEqual(['cat', 'bob', 'ann'])
     // src/flask did not exist yet at the end of 2010, so nothing is directly under it.
     expect(got.places).toEqual([])
     expect(places({ author: 'ann@x.org', period: year(2010) })[0]).toEqual(['README', 1, 1, 'ann'])
@@ -132,7 +143,7 @@ describe('two Authors who share a name', () => {
   )
 
   it('are told apart by their email, in every selection, and nobody else', () => {
-    expect(names(twins.query({}).people)).toEqual(['Ann (ann@x.org)', 'Ann (ann@y.org)', 'Bob'])
+    expect(names(twins.query({}).people)).toEqual(['Bob', 'Ann (ann@y.org)', 'Ann (ann@x.org)'])
     expect(names(twins.query({ path: 'a' }).people)).toEqual(['Ann (ann@x.org)'])
     expect(twins.author('ann@y.org').name).toBe('Ann (ann@y.org)')
   })
