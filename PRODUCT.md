@@ -42,7 +42,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 - Only first-parent Commits are replayed. A squash merge counts as one Contribution by its Author, because git no longer knows who else worked on it.
 - Repositories range from a handful of Authors to thousands: django has 3,427. Names, lists and colours must cope with both.
 - At most three Authors are coloured at once, the top three in view; the others are grey. A selected Author outside the top three is white.
-- Decided but not built at the time of writing: each Author keeps one fixed colour within a repository ([#104](https://github.com/realJohnDoe/git-grow/issues/104)).
+- Each Author has one fixed colour within a repository, never given to anyone else ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).
 
 ## Brand Commitments
 
@@ -72,4 +72,4 @@ Standing requirements for all future work, not a claim that the app already pass
 
 - **WCAG 2.2 AA**, including text contrast of at least 4.5:1, full keyboard use, visible focus and support for Reduce Motion.
 - **Touch targets of at least 44 × 44 px.**
-- **Colours of Authors shown together stay distinguishable with colour blindness**, even where that limits how many are coloured.
+- **Colours of Authors shown together stay distinguishable with colour blindness**, even where that limits how many are coloured. Known exception: inside some Directories, two of the three can have similar colours ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).
