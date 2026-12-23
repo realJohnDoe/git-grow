@@ -291,11 +291,13 @@
 
   <div id="stage">
     <div id="panel" hidden></div>
-    {#if view.focused && parentOf(view.path)}
+    {#if parentOf(view.path)}
       <button type="button" class="whole up" onclick={() => actions.pickPath(parentOf(view.path))}>↑ {parentOf(view.path).split('/').pop()}</button>
+    {:else if !view.path && view.moved && view.inside}
+      <button type="button" class="whole up" onclick={() => actions.pickPath(view.inside)}>In {view.inside}</button>
     {/if}
-    {#if view.moved || view.focused}
-      <button type="button" class="whole" onclick={actions.showTree}>{view.focused ? 'Whole tree' : 'Show whole tree'}</button>
+    {#if view.moved || view.path}
+      <button type="button" class="whole" onclick={actions.showTree}>Whole tree</button>
     {/if}
     {#if !wide.current}{@render shadeKey()}{/if}
   </div>

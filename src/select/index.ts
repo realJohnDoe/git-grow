@@ -9,8 +9,9 @@ export interface Point {
 export const PICK_RADIUS = 24
 /** A pointer that moves more than this many CSS px between down and up is not a tap. */
 export const TAP_SLOP = 8
-const MIN_ZOOM = 0.2
-const MAX_ZOOM = 20
+// PROTOTYPE: far enough to read every File of django.
+const MIN_ZOOM = 0.002
+const MAX_ZOOM = 1000
 /** How far inside the canvas at least one point stays, in CSS px, when panning and zooming. */
 const KEEP = 24
 

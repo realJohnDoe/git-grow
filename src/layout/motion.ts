@@ -1,5 +1,5 @@
 import type { HistoryFileEntry } from '../history'
-import type { Box, Layout, Position, Rule } from './index.ts'
+import type { Box, Layout, Position } from './index.ts'
 
 /** The tween between two Commits' layouts, at most this long. */
 export const TWEEN_MS = 350
@@ -18,7 +18,7 @@ const directoriesOnlyIn = (a: Layout, b: Layout) =>
  * its place in the new layout. A Move starts at the File's old place and a new
  * Node at its parent's start. The end state depends only on the last Commit shown.
  */
-export class Motion<R = Rule> {
+export class Motion {
   /** Where the tween ends: the layout of the last Commit shown, whose indices `at` uses. */
   layout: Layout
   /** The layout before that, and where its Nodes were shown when the tween started. */
@@ -29,7 +29,7 @@ export class Motion<R = Rule> {
   private start = 0
   private duration = 1
 
-  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[], rule?: R) => Layout) {
+  constructor(public layoutAt: (files: readonly HistoryFileEntry[]) => Layout) {
     this.layout = layoutAt([])
     this.from = this.layout.xy
     this.fromBox = this.layout.box
@@ -37,10 +37,10 @@ export class Motion<R = Rule> {
   }
 
   /** Starts the tween to the tree of `files`, `duration` ms from `now`. */
-  go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS, rule?: R) {
+  go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS) {
     const before = (this.before = { layout: this.layout, xy: this.at(now) })
     this.fromBox = this.box(now)
-    const to = this.layoutAt(files, rule)
+    const to = this.layoutAt(files)
     /** The index each File had before, by File id. */
     const was = new Int32Array(1 + Math.max(maxOf(before.layout.files), maxOf(to.files))).fill(-1)
     for (let i = before.layout.directories; i < before.layout.files.length; i++) was[before.layout.files[i]!] = i
@@ -88,7 +88,7 @@ export class Motion<R = Rule> {
   }
 
   /** How far the tween is at time `now`, from 0 to 1. */
-  eased(now: number) {
+  private eased(now: number) {
     return ease(Math.min(1, Math.max(0, (now - this.start) / this.duration)))
   }
 

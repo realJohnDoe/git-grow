@@ -16,11 +16,9 @@
 {#if open}
   <div class="more">
     <p>{VARIANTS.find((v) => v.id === proto.variant)?.about}</p>
-    {#if proto.variant !== 'before'}
-      {@render choice('Directories', [['Branches', !proto.arcs, { arcs: false }], ['Arcs', proto.arcs, { arcs: true }]])}
-      {@render choice('Selected', [['In place', !proto.centre, { centre: false }], ['In the middle', proto.centre, { centre: true }]])}
-      {@render choice('Levels', [['1', proto.levels === 1, { levels: 1 }], ['2', proto.levels === 2, { levels: 2 }], ['3', proto.levels === 3, { levels: 3 }], ['All that fit', proto.levels === 9, { levels: 9 }]])}
-      {@render choice('Nodes', [['More', proto.size === 0.7, { size: 0.7 }], ['Normal', proto.size === 1, { size: 1 }], ['Fewer', proto.size === 1.5, { size: 1.5 }]])}
+    {@render choice('Detail', [['Less', proto.detail === 0.6, { detail: 0.6 }], ['Normal', proto.detail === 1, { detail: 1 }], ['More', proto.detail === 1.6, { detail: 1.6 }]])}
+    {#if proto.variant === 'tree'}
+      {@render choice('Outlines', [['Off', !proto.outlines, { outlines: false }], ['On', proto.outlines, { outlines: true }]])}
     {/if}
     <p class="facts">{proto.facts}</p>
   </div>

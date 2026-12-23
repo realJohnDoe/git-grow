@@ -1,18 +1,15 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type Renderer } from 'pixi.js'
 import { easeOutBack, progress, type Effect } from '../effects'
 import type { Layout } from '../layout'
-import { lookOf } from '../prototype/plan.ts'
+import { ramp, roomOf } from '../prototype/map.ts'
 
 /** The radius of the circle texture, large enough to stay sharp at the deepest zoom. */
 const TEXTURE_RADIUS = 64
 const FILE = { radius: 5, color: 0x7fd1ae }
 const DIRECTORY = { radius: 4, color: 0x5b6d80 }
-/** PROTOTYPE: a closed Directory grows with the logarithm of the Files under it: 7 for one, 20 for 4,000. */
-const closedRadius = (files: number) => 7 + 1.1 * Math.log2(files)
 const EDGE_COLOR = 0x2a333d
-/** PROTOTYPE: open Directories by how far they are under the selected one, and those around it. */
-const LEVEL_COLORS = [0xf2f6fa, 0xb4c1ce, 0x7f90a1, 0x5b6d80]
-const levelColor = (level: number) => (level < 0 ? 0x3d4957 : LEVEL_COLORS[Math.min(level, 3)]!)
+/** PROTOTYPE: an open Directory with little room on the screen, and with much. */
+const HUBS = [0x5b6d80, 0xe6edf3] as const
 /** The tint a moved File starts with, fading back to its own colour; and the colour of a modified ring. */
 const MOVED_TINT = 0xff70d4
 const RING_COLOR = 0xecfff0
@@ -48,8 +45,6 @@ export class Scene {
   /** The edge to each Node from its Directory: edge `i` is Node `i + 1`'s, as the Root has none. */
   private readonly lines: Particle[] = []
   private layout: Layout | undefined
-  /** PROTOTYPE: Directories are drawn as arcs by main.ts, so they and the edges are hidden here. */
-  arcs = false
   /** The colour of each Node, by id. */
   private colors: number[] = []
   /** The Nodes whose size or tint an effect changed last frame, to put back. */
@@ -58,9 +53,16 @@ export class Scene {
   private readonly overlay = new Graphics()
   private readonly edges = layer()
   private readonly circles = layer()
+  /** PROTOTYPE: how far effects reach, which is the same on the screen at every zoom. */
+  reach = RING_REACH
   private readonly circle: Texture
   /** PROTOTYPE: a disc in a ring, for closed Directories. */
   private readonly ringed: Texture
+  /** PROTOTYPE: the radius of each Node as drawn, in the drawing's units, and how much of it shows, from 0 to 1. */
+  private radii = new Float32Array()
+  shows = new Float32Array()
+  /** The colour of each Directory while it is closed, or of each File. */
+  private own: number[] = []
 
   constructor(renderer: Renderer) {
     const disc = new Graphics().circle(0, 0, TEXTURE_RADIUS).fill(0xffffff)
@@ -90,52 +92,75 @@ export class Scene {
     const count = layout.paths.length
     resize(this.circles, count, () => new Particle({ texture: this.circle, anchorX: 0.5, anchorY: 0.5 }))
     resize(this.edges, count - 1, () => new Particle({ texture: Texture.WHITE, anchorY: 0.5, tint: EDGE_COLOR }))
-    // A reused particle may have been another kind of Node, or in the middle of an effect.
-    for (let i = 0; i < count; i++) {
+    this.radii = new Float32Array(count)
+    this.shows = new Float32Array(count)
+  }
+
+  /** PROTOTYPE: sizes, colours and hides everything for a zoom of `scale` CSS px per unit; `detail` shows things earlier. */
+  zoom(scale: number, detail: number) {
+    const layout = roomOf(this.layout)!
+    this.reach = RING_REACH / scale
+    const { room, child, parents, directories, kind } = layout
+    this.colors.length = this.nodes.length
+    for (let i = 0; i < this.nodes.length; i++) {
+      const px = room[i]! * scale
+      const show = i ? ramp(px * detail) : 1
+      this.shows[i] = show
       const node = this.nodes[i]!
-      node.texture = layout.closed[i] ? this.ringed : this.circle
-      node.scaleX = node.scaleY = this.look(i).radius / TEXTURE_RADIUS
-    }
-    const look = lookOf(layout)
-    for (let i = 1; i < count; i++) {
+      node.alpha = show
+      if (i) this.lines[i - 1]!.alpha = 0
+      if (!show) {
+        node.scaleX = node.scaleY = 0
+        continue
+      }
+      let radius: number
+      if (i < directories) {
+        const open = ramp(child[i]! * scale * detail)
+        // Closed, it grows with its room; open, the more room it has the larger and brighter it is, so what is higher up stands out.
+        const closed = Math.min(0.42 * px, kind === 'circles' ? 0.49 * px : 11)
+        const large = Math.min(1, Math.max(0, Math.log2(Math.min(px, 1500) / 24) / 5))
+        const hub = kind === 'circles' ? 0 : 2.5 + 6 * large
+        radius = closed + (hub - closed) * open
+        this.colors[i] = mix(this.own[i]!, mix(HUBS[0], HUBS[1], large), open)
+        node.texture = open < 0.5 && kind !== 'circles' ? this.ringed : this.circle
+        // A closed circle is shaded like a country on a map, so that it does not pass for a File, and fades as what is in it appears.
+        if (kind === 'circles') {
+          radius = 0.49 * px
+          node.alpha = show * (0.6 - 0.56 * open)
+          this.colors[i] = this.own[i]!
+        }
+      } else {
+        radius = Math.min(0.42 * px, kind === 'circles' ? 16 : 7)
+        this.colors[i] = this.own[i]!
+        node.texture = this.circle
+      }
+      this.radii[i] = radius / scale
+      node.scaleX = node.scaleY = this.radii[i]! / TEXTURE_RADIUS
+      node.tint = this.colors[i]!
+      if (!i || kind === 'circles') continue
       const line = this.lines[i - 1]!
-      line.scaleY = 1
-      line.tint = EDGE_COLOR
-      if (!look) continue
-      const level = look.levels[i]!
-      const open = i < layout.directories && !layout.closed[i]
-      // A branch is as thick as what it carries, and tapers off with every level.
-      line.scaleY = this.arcs ? 0 : level < 0 ? 1 : open ? Math.max(1.5, 7 - 2 * level) : 0.8
-      line.tint = level < 0 ? EDGE_COLOR : open ? mix(levelColor(level), 0x0c0f13, 0.45) : 0x33404d
+      const dir = i < directories
+      // A branch is as thick as what it carries. The Files of a Tree are a bunch, which needs no lines.
+      const width = dir ? Math.min(6, 0.8 + room[i]! * scale * 0.012) : 0.6
+      line.scaleY = width / scale
+      line.tint = mix(EDGE_COLOR, 0x6b7d8f, dir ? Math.min(1, width / 5) : 0.15)
+      line.alpha = kind === 'tree' && !dir ? 0 : show * Math.min(1, this.shows[parents[i]!]!)
     }
+  }
+
+  /** PROTOTYPE: the radius of a Node as drawn, in the drawing's units. */
+  radius(id: number) {
+    return this.radii[id]!
   }
 
   private look(id: number) {
-    const closed = this.layout!.closed[id]
-    const look = lookOf(this.layout)
-    if (look) {
-      const directory = id < this.layout!.directories
-      return { radius: this.arcs && directory ? 0 : look.radii[id]!, color: directory ? levelColor(look.levels[id]!) : FILE.color }
-    }
-    if (closed) return { radius: closedRadius(closed), color: DIRECTORY.color }
-    return id < this.layout!.directories ? DIRECTORY : FILE
-  }
-
-  /** PROTOTYPE: the colour of a Node. */
-  color(id: number) {
-    return this.colors[id]!
-  }
-
-  /** PROTOTYPE: the radius of a Node, in the drawing's units. */
-  radius(id: number) {
-    return this.look(id).radius
+    return { radius: this.radii[id]!, color: this.colors[id]! }
   }
 
   /** Colours every Node: Files by `fileColor`, given the File id, Directories always the same. */
   tint(fileColor: (file: number) => number, closedColor: (path: string) => number) {
-    const { files, directories, closed, paths } = this.layout!
-    this.colors = Array.from(files, (file, i) => (closed[i] ? closedColor(paths[i]!) : i < directories ? this.look(i).color : fileColor(file)))
-    for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = this.colors[i]!
+    const { files, directories, paths } = this.layout!
+    this.own = Array.from(files, (file, i) => (i < directories ? closedColor(paths[i]!) : fileColor(file)))
   }
 
   /** Moves Node `i` to `(xy[2i], xy[2i + 1])`, offset by `(cx, cy)`, and stretches the edges between them. */
@@ -172,18 +197,18 @@ export class Scene {
     for (const e of effects) {
       const p = progress(e, now)
       const id = this.layout!.find(e.path)
-      const node = this.nodes[id]
+      const node = this.shows[id]! > 0.3 ? this.nodes[id] : undefined
       if (e.kind === 'deleted' && e.at) {
         const { radius, color } = e.directory ? DIRECTORY : FILE
-        g.circle(cx + e.at.x, cy + e.at.y, radius * (1 - p)).fill({ color, alpha: 1 - p })
+        g.circle(cx + e.at.x, cy + e.at.y, Math.min(radius, this.reach) * (1 - p)).fill({ color, alpha: 1 - p })
       }
       if (!node) continue
       const { radius } = this.look(id)
       if (e.kind === 'added') node.scaleX = node.scaleY = (radius / TEXTURE_RADIUS) * Math.max(0, easeOutBack(p))
-      else if (e.kind === 'modified') g.circle(node.x, node.y, radius + RING_REACH * p).stroke({ width: 2, color: RING_COLOR, alpha: 1 - p })
+      else if (e.kind === 'modified') g.circle(node.x, node.y, radius + this.reach * p).stroke({ width: this.reach / 6, color: RING_COLOR, alpha: 1 - p })
       else if (e.kind === 'moved') {
         node.tint = mix(MOVED_TINT, this.colors[id] ?? 0, p)
-        if (e.at) g.moveTo(cx + e.at.x, cy + e.at.y).lineTo(node.x, node.y).stroke({ width: 2, color: MOVED_TINT, alpha: 0.7 * (1 - p) })
+        if (e.at) g.moveTo(cx + e.at.x, cy + e.at.y).lineTo(node.x, node.y).stroke({ width: this.reach / 6, color: MOVED_TINT, alpha: 0.7 * (1 - p) })
       }
       this.touched.push(id)
     }

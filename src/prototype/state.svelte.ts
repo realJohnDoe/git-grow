@@ -1,40 +1,30 @@
 /**
- * PROTOTYPE for issue #118, not for main. Round 1 compared zooming to a Directory, a limited number of
- * Nodes, and unfolding a Directory in place; unfolding won (see the branch's first commit). This round
- * asks how it can be less cluttered and show better which Nodes are higher up.
+ * PROTOTYPE for issue #118, not for main. Round 1 compared zooming, a limited number of Nodes and unfolding
+ * a Directory in place; round 2 decluttered unfolding (see the branch's commits). Both moved the Nodes on a
+ * selection, which was confusing. This round works like a map: where things are never depends on the
+ * selection or the zoom, which only decide what is large enough to draw.
  */
 export const VARIANTS = [
-  { id: 'before', name: 'Before', about: 'Unfold as in the first round, with at most 100 Nodes.' },
-  { id: 'branches', name: 'Branches', about: 'Branches and Directories are thicker and brighter the higher up they are.' },
-  { id: 'arcs', name: 'Arcs', about: 'A Directory is an arc around all that is in it. Only Files are dots. No lines.' },
-  { id: 'centre', name: 'Centre', about: 'The selected Directory is in the middle, with two levels around it and nothing else.' },
+  { id: 'rings', name: 'Rings', about: 'The layout of today: a ring per level.' },
+  { id: 'tree', name: 'Tree', about: 'Every Directory is a small tree of its own, at the end of a branch. Its Files are a bunch of leaves.' },
+  { id: 'circles', name: 'Circles', about: 'A Directory is a circle around everything in it, like a country on a map.' },
 ] as const
 export type Variant = (typeof VARIANTS)[number]['id']
-
 const asked = new URLSearchParams(location.search).get('variant')
-const PRESETS = {
-  before: {},
-  branches: { arcs: false, centre: false, levels: 9 },
-  arcs: { arcs: true, centre: false, levels: 9 },
-  centre: { arcs: false, centre: true, levels: 2 },
-}
-const first = VARIANTS.find((v) => v.id === asked)?.id ?? 'branches'
 
-export const proto = $state({
-  variant: first as Variant,
-  arcs: false,
-  centre: false,
-  levels: 9,
-  /** What a Node claims, next to normal. */
-  size: 1,
+export const proto = $state<{ variant: Variant; detail: number; outlines: boolean; facts: string }>({
+  variant: VARIANTS.find((v) => v.id === asked)?.id ?? 'circles',
+  /** How early details appear: 1 is normal, more is earlier. */
+  detail: 1,
+  /** Faint circles around the Directories in Tree. */
+  outlines: false,
   facts: '',
-  ...PRESETS[first],
 })
 
 /** Set by main.ts: shows the tree again after a setting changed. */
 export const protoActions = { changed() {} }
 
 export function set(change: Partial<typeof proto>) {
-  Object.assign(proto, change, change.variant && PRESETS[change.variant])
+  Object.assign(proto, change)
   protoActions.changed()
 }
