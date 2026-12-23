@@ -5,7 +5,7 @@
     sub: string
     /** An Author's name that ends the sub line. */
     by?: string
-    /** The number shown at the end, and its bar from 0 to 100. */
+    /** The Contributions, shown at the end, and the bar for the Heat, from 0 to 100. */
     n: string
     bar: number
     color: string
@@ -25,12 +25,15 @@
     label,
     empty,
     base = '',
+    titled = false,
   }: {
     rows: Row[]
     label: string
     empty: string
     /** What the rows are under: when it changes, they are other rows, shown from the top. */
     base?: string
+    /** Shows the label as a heading. */
+    titled?: boolean
   } = $props()
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
@@ -75,6 +78,13 @@
   }
 </script>
 
+<div class={['heads', titled && 'titled']}>
+  {#if titled}<h2>{label}</h2>{/if}
+  {#if rows.some((r) => !r.up)}
+    <span class="track">Recent</span>
+    <span class="n">Total</span>
+  {/if}
+</div>
 {#if rows.length === 0}
   <p class="empty">{empty}</p>
 {:else}
@@ -125,10 +135,44 @@
 {/if}
 
 <style>
+  /* Over the columns of the rows, so it leaves the same room for a scrollbar. */
+  .heads {
+    flex: none;
+    height: 28px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    border-bottom: 1px solid #1d2630;
+    font-size: 13px;
+    color: #a9b7c6;
+  }
+  .heads.titled {
+    height: 46px;
+    border-color: #2f3b48;
+  }
+  h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #f2f6fa;
+  }
+  .heads .track {
+    height: auto;
+  }
+  .heads .n {
+    font-size: inherit;
+  }
   .list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     outline: none;
   }
   .space {
@@ -196,7 +240,7 @@
   }
   .n {
     flex: none;
-    width: 48px;
+    width: 54px;
     text-align: right;
     font-size: 15px;
     font-variant-numeric: tabular-nums;

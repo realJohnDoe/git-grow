@@ -46,6 +46,16 @@ One colour could be one person in 2012 and another in 2020. The maintainer now w
 
 The price: inside some Directories, two of the three can have similar colours, and the lighter and darker colours can look a little more or less hot than they are.
 
+## Amendment: the lists are sorted by Heat (after issue #104)
+
+Who and Where were sorted by Contributions, so the brightest parts of the tree could be far down Where, and people who left years ago came first in Who. The maintainer now wants both **sorted by Heat, highest first**, and Where before Who.
+
+- **An Author's or a place's Heat** is that of its counted Contributions, with the half-life above, at the end of the period. Each Contribution is one bump however many Files it touches, as in the counts, so one reformatting commit does not outweigh months of work. For a File it is the Heat the tree shows.
+- **The rows show both**: the bar is the Heat ("Recent"), the number the Contributions ("Total").
+- **The top three still go by Contributions**, for the Timeline's bars, the key and all colours. This replaces "the first three in Who" and "listed in Who's order" above. The headline counts Contributions too.
+
+The price: the coloured people need not be first in Who, and whoever is first there can be grey.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

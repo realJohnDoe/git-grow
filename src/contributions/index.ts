@@ -1,5 +1,6 @@
 /** Who contributed, where and when: what the screens draw for a selection. No DOM, no Pixi. */
 
+import { weigher } from '../heat'
 import type { Contribution, History } from '../history'
 import { latest } from '../latest.ts'
 import { barMonths, barOf, barStart, buildTimeline, type Period } from '../timeline'
@@ -22,6 +23,8 @@ export interface Author {
 export interface Person {
   author: Author
   contributions: number
+  /** Their Contributions, each halving with time like a File's Heat, at the end of the period. */
+  heat: number
   first: Date
   last: Date
   /** The Path of the place they worked in most. */
@@ -34,6 +37,8 @@ export interface Place {
   /** The Files in it at the end of the period. */
   files: number
   contributions: number
+  /** The Contributions to it, each halving with time like a File's Heat, at the end of the period. */
+  heat: number
   people: number
   top: Author
 }
@@ -61,12 +66,12 @@ export interface Headline {
 }
 
 export interface Answer {
-  /** The Authors who come first in `people`, three at most, whichever Author is selected. */
+  /** The Authors with the most Contributions, three at most, whichever Author is selected. */
   top: Author[]
   headline: Headline
-  /** Most Contributions first, whichever Author is selected. */
+  /** Highest Heat first, whichever Author is selected. */
   people: Person[]
-  /** What is directly under the Path at the end of the period, most Contributions first. */
+  /** What is directly under the Path at the end of the period, highest Heat first. */
   places: Place[]
   /** Every bar of the history, oldest first, whichever period is selected. */
   bars: Bar[]
@@ -226,6 +231,9 @@ export function buildContributions(history: History): Contributions {
 
   const months = barMonths(timeline)
   const times = all.map((c) => c.date.getTime())
+  const weight = weigher(history)
+  /** What each Contribution adds to a Heat, once divided by the weight at the time asked for. Work dated after the last Commit adds nothing, as in the tree. */
+  const weights = times.map((time) => (time > timeline.end ? 0 : weight(time)))
   const ranks = all.map((c) => rank.get(c.email)!)
   const barAt = times.map((time) => barOf(time, months))
   const yearAt = all.map((c) => c.date.getUTCFullYear())
@@ -273,8 +281,11 @@ export function buildContributions(history: History): Contributions {
     // At the Root, only Directories count as the place someone worked in most.
     const notable = (child: Child) => path !== '' || child.kind === 'directory'
 
-    /** An Author's Contributions to each child, and the last Contribution counted there. */
+    /** The weight at the end of the period. */
+    const now = weight(Math.min(to - 1, timeline.end))
+    /** An Author's Contributions to each child, their Heat, and the last Contribution counted there. */
     const counts = new Int32Array(segments.length)
+    const heats = new Float64Array(segments.length)
     const counted = new Int32Array(segments.length).fill(NONE)
     let touched: number[] = []
     const count = (p: number, i: number) => {
@@ -282,6 +293,7 @@ export function buildContributions(history: History): Contributions {
       if (s === NONE || counted[s] === i) return
       counted[s] = i
       if (counts[s]!++ === 0) touched.push(s)
+      heats[s]! += weights[i]! / now
     }
     // These run once per Contribution or File, and are functions of their own so that the browser
     // compiles them early: written out in the loop over the Authors, the first answers took about twice as long.
@@ -306,10 +318,11 @@ export function buildContributions(history: History): Contributions {
 
     /** Whether each Contribution is in the Path, whatever its date. */
     const matches = new Uint8Array(all.length)
-    /** Who contributed in the period, by rank, with their Contributions to each child. */
-    const workers: { person: Person; places: [Child, number][] }[] = []
+    /** Who contributed in the period, by rank, with their Contributions to each child and the Heat of those. */
+    const workers: { person: Person; places: [Child, number, number][] }[] = []
     for (const email of ranked) {
       let contributions = 0
+      let heat = 0
       let first = NONE
       let last = NONE
       for (const i of byAuthor.get(email)!) {
@@ -317,21 +330,23 @@ export function buildContributions(history: History): Contributions {
         matches[i] = 1
         if (times[i]! < from || times[i]! >= to) continue
         contributions++
+        heat += weights[i]! / now
         if (first === NONE) first = i
         last = i
         countPlaces(i)
       }
       if (!contributions) continue
-      const places = touched.map((s): [Child, number] => [children[s]!, counts[s]!])
-      for (const s of touched) counts[s] = 0
+      const places = touched.map((s): [Child, number, number] => [children[s]!, counts[s]!, heats[s]!])
+      for (const s of touched) counts[s] = heats[s] = 0
       touched = []
-      const place = most(places.filter(([child]) => notable(child)), (a, b) => byName(a.path, b.path))?.path
-      workers.push({ person: { author: authors.get(email)!, contributions, first: all[first]!.date, last: all[last]!.date, place }, places })
+      const place = most(places.filter(([child]) => notable(child)).map(([child, n]) => [child, n]), (a, b) => byName(a.path, b.path))?.path
+      workers.push({ person: { author: authors.get(email)!, contributions, heat, first: all[first]!.date, last: all[last]!.date, place }, places })
     }
     // The sort is stable, so equal counts stay by rank.
-    const people = workers.map((w) => w.person).sort((a, b) => b.contributions - a.contributions)
+    const byCount = workers.map((w) => w.person).sort((a, b) => b.contributions - a.contributions)
+    const people = [...byCount].sort((a, b) => b.heat - a.heat)
 
-    return { matches, notable, workers, people }
+    return { matches, notable, workers, byCount, people }
   })
 
   const ever = everTop()
@@ -356,11 +371,11 @@ export function buildContributions(history: History): Contributions {
       })
     },
     query({ author, path = '', period }) {
-      const { matches, notable, workers, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
+      const { matches, notable, workers, byCount, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
-      const top = people.slice(0, TOP).map((p) => p.author)
+      const top = byCount.slice(0, TOP).map((p) => p.author)
       /** Which of the `counts` of a bar each Author is in, by rank. */
       const slotOf = new Uint8Array(ranked.length).fill(top.length)
       top.forEach((a, slot) => (slotOf[rank.get(a.email)!] = slot))
@@ -378,12 +393,13 @@ export function buildContributions(history: History): Contributions {
         bump(years, yearAt[i]!)
       }
 
-      const places = new Map<Child, { contributions: number; people: number; top: Author; most: number }>()
+      const places = new Map<Child, { contributions: number; heat: number; people: number; top: Author; most: number }>()
       for (const { person, places: worked } of chosen) {
-        for (const [child, n] of worked) {
+        for (const [child, n, heat] of worked) {
           let place = places.get(child)
-          if (!place) places.set(child, (place = { contributions: 0, people: 0, top: person.author, most: n }))
+          if (!place) places.set(child, (place = { contributions: 0, heat: 0, people: 0, top: person.author, most: n }))
           place.contributions += n
+          place.heat += heat
           place.people++
           // By rank, so of equal counts the first one stays.
           if (n > place.most) [place.top, place.most] = [person.author, n]
@@ -395,7 +411,7 @@ export function buildContributions(history: History): Contributions {
       const to = period ? new Date(period.to - 1).getUTCFullYear() : Infinity
       // The latest of equally busy years.
       const busiest = most([...years].filter(([y]) => y >= from && y <= to), (a, b) => b - a)
-      const leaders = author === undefined ? people : chosen.map((w) => w.person)
+      const leaders = author === undefined ? byCount : chosen.map((w) => w.person)
 
       return {
         top,
@@ -407,7 +423,7 @@ export function buildContributions(history: History): Contributions {
           busiestYear: from === to ? undefined : busiest,
         },
         people,
-        places: placeList.map(([child, { contributions, people, top }]) => ({ ...child, contributions, people, top })),
+        places: placeList.map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top })).sort((a, b) => b.heat - a.heat),
         bars,
       }
     },

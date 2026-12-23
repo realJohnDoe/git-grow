@@ -38,7 +38,7 @@ export function heatColor(hue: number, heat: number): number {
 }
 
 /** The weight of a bump made at `time`, relative to one made at the first Commit. */
-function weigher(history: History) {
+export function weigher(history: History) {
   const t0 = history.commits[0]?.date.getTime() ?? 0
   return (time: number) => 2 ** ((time - t0) / HALF_LIFE_MS)
 }

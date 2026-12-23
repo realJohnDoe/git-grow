@@ -45,14 +45,15 @@
   const slots = $derived(answer && !wide.current ? slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : undefined)
 
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
-  const bars = (rows: { n: number }[]) => {
-    const max = Math.max(1, ...rows.map((r) => r.n))
-    return (n: number) => Math.max(n ? 2 : 0, (100 * n) / max)
+  /** The length of a row's bar: its Heat, which the rows are sorted by, next to the highest. */
+  const bars = (rows: { heat: number }[]) => {
+    const max = rows[0]?.heat || 1
+    return (heat: number) => Math.max(2, (100 * heat) / max)
   }
 
   const whoRows = $derived.by((): Row[] => {
     if (!answer) return []
-    const scale = bars(answer.people.map((p) => ({ n: p.contributions })))
+    const scale = bars(answer.people)
     return answer.people.map((p) => {
       const first = p.first.getUTCFullYear()
       const last = p.last.getUTCFullYear()
@@ -62,7 +63,7 @@
         name: p.author.name,
         sub: years(first === last ? [first] : [first, last]) + at,
         n: p.contributions.toLocaleString('en-US'),
-        bar: scale(p.contributions),
+        bar: scale(p.heat),
         color: color(p.author.email),
         selected: view.author?.email === p.author.email,
         pick: () => actions.pickAuthor(p.author),
@@ -72,7 +73,7 @@
 
   const whereRows = $derived.by((): Row[] => {
     if (!answer) return []
-    const scale = bars(answer.places.map((p) => ({ n: p.contributions })))
+    const scale = bars(answer.places)
     // A name with an email is long, so the number of people makes way for it.
     const most = (people: number, by: string) =>
       people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Most by ' : `${people.toLocaleString('en-US')} people, most by `
@@ -86,7 +87,7 @@
         : most(p.people, p.top.name),
       by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
-      bar: scale(p.contributions),
+      bar: scale(p.heat),
       color: view.author ? color(view.author.email) : color(p.top.email),
       selected: false,
       pick: () => actions.pickPath(p.path),
@@ -99,13 +100,13 @@
   })
 
   const lists = $derived({
-    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '' },
     where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', base: view.path },
+    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '' },
   })
 
   const segments = $derived([
-    { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
     { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
+    { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
   ])
 
   // The Timeline: a stack of bars per quarter, or per month in a young repository, one colour per Author of the top three and one for the rest.
@@ -372,10 +373,9 @@
 
   <div class="lists">
     {#if wide.current}
-      {#each [lists.who, lists.where] as l (l.label)}
+      {#each [lists.where, lists.who] as l (l.label)}
         <section>
-          <h2>{l.label}</h2>
-          <List {...l} />
+          <List {...l} titled />
         </section>
       {/each}
     {:else}
@@ -743,9 +743,9 @@
     cursor: pointer;
   }
   .lists {
-    /* At least four rows of 52 px. The height stays bounded, so the list draws only the rows in view. */
-    flex: 1 0 208px;
-    min-height: 208px;
+    /* At least four rows of 52 px and their heading. The height stays bounded, so the list draws only the rows in view. */
+    flex: 1 0 236px;
+    min-height: 236px;
     display: flex;
     flex-direction: column;
   }
@@ -755,7 +755,7 @@
   }
   .wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'head head' 'tree tree' 'when when' 'who where';
+    grid-template-areas: 'head head' 'tree tree' 'when when' 'where who';
     grid-template-rows: auto clamp(200px, 50dvh, 560px) auto 420px;
     align-content: start;
     gap: 14px 16px;
@@ -811,7 +811,7 @@
     display: contents;
   }
   section {
-    grid-area: who;
+    grid-area: where;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -822,24 +822,15 @@
   }
   /* Narrower than on a phone, to leave room for the names. */
   section :global(.track) {
-    width: 36px;
-  }
-  section :global(.n) {
-    width: auto;
-    min-width: 40px;
+    width: 44px;
   }
   section + section {
-    grid-area: where;
+    grid-area: who;
   }
   h2 {
     margin: 0;
     font-size: 16px;
     font-weight: 600;
-  }
-  section h2 {
-    flex: none;
-    padding: 12px 16px;
-    border-bottom: 1px solid #2f3b48;
   }
   .wide .when {
     grid-area: when;
@@ -882,8 +873,8 @@
       flex-basis: auto;
     }
     .wide {
-      grid-template-columns: minmax(0, 1fr) 320px 320px;
-      grid-template-areas: 'head head head' 'tree who where' 'when when when';
+      grid-template-columns: minmax(0, 1fr) 352px 352px;
+      grid-template-areas: 'head head head' 'tree where who' 'when when when';
       grid-template-rows: auto minmax(400px, 1fr) auto;
     }
   }

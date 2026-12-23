@@ -11,7 +11,7 @@ export const PICKED_COLOR = '#f2f6fa'
 /** A `#rrggbb` colour as a number, for the canvas. */
 export const rgb = (color: string) => parseInt(color.slice(1), 16)
 
-export type Tab = 'who' | 'where'
+export type Tab = 'where' | 'who'
 
 /** The colour of an Author: their own of `colors` if in the top three, else grey, or white while selected. */
 export function personColor(email: string, top: readonly Author[], colors: ReadonlyMap<string, string>, selected?: string): string {
