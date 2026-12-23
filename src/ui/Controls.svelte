@@ -118,8 +118,8 @@
   })
 
   const lists = $derived({
-    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', base: view.path },
-    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '' },
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', base: view.path },
+    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
   })
 
   const segments = $derived([
@@ -390,17 +390,20 @@
   {/if}
 
   <div class="lists">
-    {#if wide.current}
-      {#each segments as s (s.id)}
-        <section>
-          <List {...lists[s.id]} titled selection={s.set ? s : undefined} />
-        </section>
-      {/each}
-    {:else}
-      {#key view.tab}
-        <List {...lists[view.tab]} />
-      {/key}
-    {/if}
+    <!-- Another repository has other rows. -->
+    {#key shown.colors}
+      {#if wide.current}
+        {#each segments as s (s.id)}
+          <section>
+            <List {...lists[s.id]} titled selection={s.set ? s : undefined} />
+          </section>
+        {/each}
+      {:else}
+        {#key view.tab}
+          <List {...lists[view.tab]} />
+        {/key}
+      {/if}
+    {/key}
   </div>
 </div>
 
@@ -764,9 +767,9 @@
     cursor: pointer;
   }
   .lists {
-    /* At least four rows of 52 px and their heading. The height stays bounded, so the list draws only the rows in view. */
-    flex: 1 0 236px;
-    min-height: 236px;
+    /* At least four rows of 52 px, their heading and the search field. The height stays bounded, so the list draws only the rows in view. */
+    flex: 1 0 288px;
+    min-height: 288px;
     display: flex;
     flex-direction: column;
   }
