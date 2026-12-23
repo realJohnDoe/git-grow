@@ -2,7 +2,7 @@
   import { MediaQuery } from 'svelte/reactivity'
   import { shades } from '../heat'
   import { barMonths } from '../timeline'
-  import List, { type Row } from './List.svelte'
+  import List, { cross, type Row } from './List.svelte'
   import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
@@ -381,7 +381,7 @@
           </button>
           {#if s.set}
             <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.8" /></svg>
+              {@render cross()}
             </button>
           {/if}
         </div>
@@ -391,9 +391,9 @@
 
   <div class="lists">
     {#if wide.current}
-      {#each [lists.where, lists.who] as l (l.label)}
+      {#each segments as s (s.id)}
         <section>
-          <List {...l} titled />
+          <List {...lists[s.id]} titled selection={s.set ? s : undefined} />
         </section>
       {/each}
     {:else}
