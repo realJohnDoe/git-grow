@@ -66,7 +66,7 @@ export interface Headline {
 }
 
 export interface Answer {
-  /** The Authors with the most Contributions, three at most, whichever Author is selected. */
+  /** The first of `people`, three at most: the Authors with the highest Heat, whichever Author is selected. */
   top: Author[]
   headline: Headline
   /** Highest Heat first, whichever Author is selected. */
@@ -81,8 +81,9 @@ export interface Contributions {
   /** The Author with this email, who must have a Contribution. */
   author(email: string): Author
   /**
-   * The emails of all Authors, in the order they get their colours: first whoever is in the `top` of
-   * the whole repository for any period from the first Commit, then everyone else, both most Contributions first.
+   * The emails of all Authors, in the order they get their colours: first the `top` of all time,
+   * then whoever is in the `top` of the whole repository for any period from the first Commit, then
+   * everyone else, both most Contributions first.
    */
   colorOrder: readonly string[]
   query(selection: Selection): Answer
@@ -211,22 +212,30 @@ export function buildContributions(history: History): Contributions {
   const rank = new Map(ranked.map((email, i) => [email, i]))
   const byName = (a: string, b: string) => (a < b ? -1 : 1)
 
-  /** The ranks of everyone ever in the top of the whole repository, for a period from the first Commit. */
+  /**
+   * The ranks of everyone ever in the top of the whole repository, for a period from the first Commit:
+   * first the top of all time, which is what a repository opens with, then the others by rank.
+   */
   function everTop(): Set<number> {
-    // All time also counts work from before the first Commit, so it can have a top of its own.
-    const ever = new Set(ranked.slice(0, TOP).keys())
-    const counts = new Int32Array(ranked.length)
+    // Heat halves for everyone alike, so the order of these sums is that of the Heat at any time.
+    const sums = new Float64Array(ranked.length)
+    const hottest = (some: number[]) => some.sort((a, b) => sums[b]! - sums[a]! || a - b).slice(0, TOP)
+    const ever = new Set<number>()
     let top: number[] = []
-    all.forEach((c, i) => {
-      if (times[i]! < timeline.start) return
+    all.forEach((_, i) => {
+      if (times[i]! < timeline.start || times[i]! > timeline.end) return
       const r = ranks[i]!
-      counts[r]!++
-      // Counts only grow, so only this Author can have come in.
-      top = [...top.filter((o) => o !== r), r].sort((a, b) => counts[b]! - counts[a]! || a - b).slice(0, TOP)
+      sums[r]! += weights[i]!
+      // Sums only grow, so only this Author can have come in.
+      top = hottest([...top.filter((o) => o !== r), r])
       // A period ends after everything of the same time.
       if (times[i + 1] !== times[i]) for (const o of top) ever.add(o)
     })
-    return ever
+    // All time also counts work from before the first Commit, so it can have a top of its own.
+    all.forEach((_, i) => {
+      if (times[i]! < timeline.start) sums[ranks[i]!]! += weights[i]!
+    })
+    return new Set([...hottest([...ranked.keys()]), ...[...ever].sort((a, b) => a - b)])
   }
 
   const months = barMonths(timeline)
@@ -352,7 +361,7 @@ export function buildContributions(history: History): Contributions {
   const ever = everTop()
 
   return {
-    colorOrder: [...ranked.filter((_, r) => ever.has(r)), ...ranked.filter((_, r) => !ever.has(r))],
+    colorOrder: [...[...ever].map((r) => ranked[r]!), ...ranked.filter((_, r) => !ever.has(r))],
     author: (email) => authors.get(email)!,
     holds(path, period) {
       const { isUnder } = inside(path)
@@ -375,7 +384,7 @@ export function buildContributions(history: History): Contributions {
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
-      const top = byCount.slice(0, TOP).map((p) => p.author)
+      const top = people.slice(0, TOP).map((p) => p.author)
       /** Which of the `counts` of a bar each Author is in, by rank. */
       const slotOf = new Uint8Array(ranked.length).fill(top.length)
       top.forEach((a, slot) => (slotOf[rank.get(a.email)!] = slot))

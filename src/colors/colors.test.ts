@@ -81,13 +81,14 @@ describe.each(['structra', 'meridian', 'express', 'flask', 'django'])('the top t
   const { query, colorOrder } = buildContributions(history)
   const [from, end] = [history.commits[0]!, history.commits.at(-1)!].map((c) => c.date.getTime()) as [number, number]
 
-  it('have colours no one else in it ever has there, all from the first eight', () => {
+  it('have colours no one else in it ever has there, and those of all time the first three', () => {
     const ever = new Set(query({}).top.map((a) => a.email))
     for (let i = 0; i <= 80; i++) for (const a of query({ period: { from, to: from + ((end - from) * i) / 80 + 1 } }).top) ever.add(a.email)
     const colors = authorColors(colorOrder)
     const used = [...ever].map((email) => colors.get(email)!)
     expect(new Set(used).size).toBe(ever.size)
-    expect(used.filter((c) => !PALETTE.slice(0, 8).includes(c))).toEqual([])
+    const allTime = query({}).top.map((a) => colors.get(a.email))
+    expect(allTime).toEqual(PALETTE.slice(0, allTime.length))
   }, 60_000)
 
   it('have the same colour in every period and Directory, whatever was shown before', () => {
