@@ -8,6 +8,7 @@ import { buildHeat, heatColor, NONE_COLOR, type HeatAt, weigher } from './heat'
 import { loadHistory, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
+import { NODE_RADIUS, spotsOf, type Placed, type Spot } from './names'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
@@ -37,6 +38,14 @@ new ResizeObserver(() => {
 
 const picker = document.querySelector<HTMLInputElement>('#picker')!
 const panel = document.querySelector<HTMLElement>('#panel')!
+/** The top of the panel, which is over the bottom of the canvas. */
+let panelTop = Infinity
+new ResizeObserver(() => {
+  panelTop = panel.offsetHeight ? panel.offsetTop : Infinity
+  dirty = true
+}).observe(panel)
+/** The size of the "Show whole tree" button with the room around it, in the canvas's top right corner. */
+let whole: { width: number; height: number } | undefined
 const scene = new Scene(app.renderer)
 const ring = new Graphics()
 scene.root.addChild(ring)
@@ -270,7 +279,8 @@ function drawNow() {
   grid = undefined
   drawSelection(root.x, root.y, box, k * fit)
   const [halfW, halfH] = [(w * fit) / 2, (h * fit) / 2]
-  drawNames(width, height, { x: cx + (root.x - cx) * fit, y: cy + (root.y - cy) * fit }, { x0: cx - halfW, y0: cy - halfH, x1: cx + halfW, y1: cy + halfH })
+  if (view.moved) drawNamesMoved(width, height, { root: scene.root.toGlobal(root), scale: k * fit, xy: at })
+  else drawNames(width, height, { x: cx + (root.x - cx) * fit, y: cy + (root.y - cy) * fit }, { x0: cx - halfW, y0: cy - halfH, x1: cx + halfW, y1: cy + halfH })
   showPanel()
 }
 
@@ -319,9 +329,19 @@ function exit(root: Point, box: Box, mx: number, my: number, dx: number, dy: num
   )
 }
 
+/** The label for the `i`th name drawn, saying `path`. */
+function labelAt(i: number, path: string, picked: boolean) {
+  const label = (names.children[i] as Text | undefined) ?? names.addChild(new Text({ text: '' }))
+  label.text = path
+  label.style = picked ? PICKED_STYLE : NAME_STYLE
+  return label
+}
+
+const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+
 /**
  * Writes the names of the top-level Directories, and of the selected one, just outside `tree`,
- * each in its Directory's direction from the Root. Both are where the tree is at the normal zoom.
+ * each in its Directory's direction from the Root, while the tree is at the normal zoom.
  */
 function drawNames(width: number, height: number, root: Point, tree: Box) {
   const layout = built
@@ -337,12 +357,10 @@ function drawNames(width: number, height: number, root: Point, tree: Box) {
       if (!path.includes('/') && a1 - a0 > MIN_SPAN && !near(path)) wanted.push({ path, angle: (a0 + a1) / 2, picked: false })
     }
   }
-  const taken: { x0: number; x1: number; y0: number; y1: number }[] = []
+  const taken: Box[] = []
   let used = 0
   for (const { path, angle, picked } of wanted) {
-    const label = (names.children[used] as Text | undefined) ?? names.addChild(new Text({ text: '' }))
-    label.text = path
-    label.style = picked ? PICKED_STYLE : NAME_STYLE
+    const label = labelAt(used, path, picked)
     const [dx, dy] = [Math.sin(angle), -Math.cos(angle)]
     const [w, h] = [label.width, label.height]
     // The name's middle goes as far from the Root as it takes for the name to be clear of the tree.
@@ -360,11 +378,71 @@ function drawNames(width: number, height: number, root: Point, tree: Box) {
     }
     y = Math.max(2, Math.min(height - h - 2, y))
     const box = { x0: x, x1: x + w, y0: y, y1: y + h }
-    if (taken.some((t) => box.x0 < t.x1 && t.x0 < box.x1 && box.y0 < t.y1 && t.y0 < box.y1)) continue
+    if (taken.some((t) => overlap(t, box))) continue
     taken.push(box)
     label.position.set(x, y)
     label.visible = true
     used++
+  }
+  for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
+}
+
+/**
+ * Writes the same names while the tree is zoomed or moved: each beside a part of its Directory that is in
+ * view, on the side away from the Root, or at the edge of the canvas if the Directory goes on past it.
+ */
+function drawNamesMoved(width: number, height: number, placed: Placed) {
+  const layout = built!
+  const sel = view.path
+  const id = sel ? layout.find(sel) : -1
+  const span = (i: number) => layout.spans[2 * i + 1]! - layout.spans[2 * i]!
+  const ids: number[] = []
+  for (let i = 1; i < layout.directories; i++) {
+    // Zoomed in, there is room for the names of smaller Directories.
+    if (layout.parents[i] === 0 && i !== id && span(i) * gestures.view.k > MIN_SPAN) ids.push(i)
+  }
+  // The larger ones get their places first, but after the selected one.
+  ids.sort((a, b) => span(b) - span(a))
+  if (id > 0 && id < layout.directories) ids.unshift(id)
+  if (!whole) {
+    const button = stage.querySelector<HTMLElement>('.whole')
+    if (button) whole = { width: width - button.offsetLeft + GAP, height: button.offsetTop + button.offsetHeight + GAP }
+    // The button comes only after this draw.
+    else dirty = true
+  }
+  const taken: Box[] = [{ x0: key.x, y0: key.y, x1: Infinity, y1: Infinity }]
+  if (whole) taken.push({ x0: width - whole.width, y0: 0, x1: width, y1: whole.height })
+  // The panel of a selection stays, but one for the Node under the mouse must not push names about.
+  const inView = { x0: 0, y0: 0, x1: width, y1: sel ? Math.min(height, panelTop) : height }
+  /** The rows clear of the button and the key, for a name that has no room beside them. */
+  const between = { ...inView, y0: whole?.height ?? 0, y1: Math.min(inView.y1, key.y) }
+  let used = 0
+  let named = false
+  for (const i of ids) {
+    const path = layout.paths[i]!
+    // The selected Directory's name stands for the one it is in.
+    if (named && sel.startsWith(path + '/')) continue
+    const spots = spotsOf(layout, i, placed, inView)
+    if (!spots.length) continue
+    // Kept even without room for it, as giving a label another text on every frame is slow.
+    const label = labelAt(used++, path, i === id)
+    const [w, h] = [label.width, label.height]
+    const place = (spot: Spot, view: Box) => {
+      const [ox, oy] = [spot.x - placed.root.x, spot.y - placed.root.y]
+      const far = Math.hypot(ox, oy) || 1
+      const [dx, dy] = [ox / far, oy / far]
+      const gap = GAP + (spot.node ? NODE_RADIUS * placed.scale : 0)
+      const reach = Math.min((gap + w / 2) / Math.abs(dx), (gap + h / 2) / Math.abs(dy))
+      const x = Math.max(4, Math.min(width - w - 4, spot.x + reach * dx - w / 2))
+      const y = Math.max(view.y0 + 2, Math.min(view.y1 - h - 2, spot.y + reach * dy - h / 2))
+      const box = { x0: x, y0: y, x1: x + w, y1: y + h }
+      if (taken.some((t) => overlap(t, box))) return false
+      taken.push(box)
+      label.position.set(x, y)
+      return true
+    }
+    label.visible = spots.some((spot) => place(spot, inView)) || spotsOf(layout, i, placed, between).some((spot) => place(spot, between))
+    named ||= i === id && label.visible
   }
   for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
 }
