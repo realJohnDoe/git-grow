@@ -64,4 +64,41 @@ describe('Gestures', () => {
     expect(w.x).toBeCloseTo(50)
     expect(w.y).toBeCloseTo(50)
   })
+
+  it('goes back to no pan and no zoom on reset', () => {
+    const g = new Gestures()
+    g.wheel({ x: 50, y: 50 }, -300)
+    g.down(1, { x: 10, y: 10 })
+    g.move(1, { x: 60, y: 40 })
+    g.reset()
+    expect(g.view).toEqual({ x: 0, y: 0, k: 1 })
+  })
+
+  it('leaves the view alone while a point is inside the canvas', () => {
+    const g = new Gestures()
+    g.down(1, { x: 0, y: 0 })
+    g.move(1, { x: 100, y: 0 })
+    g.keep([{ x: 100, y: 100 }], 400, 300)
+    expect(g.view).toEqual({ x: 100, y: 0, k: 1 })
+  })
+
+  it('stops a drag before the last point leaves the canvas', () => {
+    const g = new Gestures()
+    const points = [{ x: 100, y: 100 }, { x: 300, y: 200 }]
+    g.down(1, { x: 0, y: 0 })
+    g.move(1, { x: 5000, y: -5000 })
+    g.keep(points, 400, 300)
+    // Dragged up and right, the point nearest the bottom left stays, just inside the top right corner.
+    expect(g.view.x + 100).toBe(376)
+    expect(g.view.y + 100).toBe(24)
+  })
+
+  it('keeps a point in the canvas when zooming into empty space', () => {
+    const g = new Gestures()
+    const points = [{ x: 100, y: 100 }, { x: 300, y: 200 }]
+    g.wheel({ x: 200, y: 150 }, -3000)
+    g.keep(points, 400, 300)
+    const inside = points.map((p) => ({ x: p.x * g.view.k + g.view.x, y: p.y * g.view.k + g.view.y })).filter((p) => p.x >= 23 && p.x <= 377 && p.y >= 23 && p.y <= 277)
+    expect(inside).not.toHaveLength(0)
+  })
 })

@@ -289,6 +289,9 @@
 
   <div id="stage">
     <div id="panel" hidden></div>
+    {#if view.moved}
+      <button type="button" class="whole" onclick={actions.showTree}>Show whole tree</button>
+    {/if}
     {#if !wide.current}{@render shadeKey()}{/if}
   </div>
 
@@ -423,7 +426,8 @@
     padding: 6px 16px 0;
   }
   select,
-  .plain {
+  .plain,
+  .whole {
     height: 44px;
     min-width: 0;
     padding: 0 8px;
@@ -439,6 +443,16 @@
     margin-left: auto;
     padding: 0 14px;
     background: transparent;
+    font-size: 14px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .whole {
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    right: 8px;
+    padding: 0 14px;
     font-size: 14px;
     font-weight: 400;
     cursor: pointer;

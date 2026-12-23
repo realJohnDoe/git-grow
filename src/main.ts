@@ -164,7 +164,13 @@ actions.moveEnd = (time) => {
   behind = true
   dirty = true
 }
+actions.showTree = () => {
+  gestures.reset()
+  draw()
+}
 actions.reset = () => {
+  gestures.reset()
+  dirty = true
   if (view.timeline) actions.moveEnd(view.timeline.end)
   choose(undefined, '')
 }
@@ -259,6 +265,7 @@ function drawNow() {
   scene.root.scale.set(k * fit)
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
   app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
+  view.moved = k !== 1 || gestures.view.x !== 0 || gestures.view.y !== 0
   scene.place(at, root.x, root.y, effects.live(now), now)
   placed = { paths: built!.paths, points: scene.nodes }
   grid = undefined
@@ -436,6 +443,15 @@ function tapAt(at: Point) {
   lastTap = tap.last
 }
 
+/** Stops a pan or zoom from leaving the canvas empty. */
+function keepInView() {
+  const [width, height] = [app.screen.width, app.screen.height]
+  const [cx, cy] = [width / 2, height / 2]
+  // Where the Nodes are without pan and zoom: the opposite of `toDrawing`.
+  const points = placed.points.map((p) => ({ x: cx + (p.x - cx) * fit, y: cy + (p.y - cy) * fit }))
+  gestures.keep(points, width, height)
+}
+
 const canvas = app.canvas
 const where = (e: MouseEvent): Point => {
   const box = canvas.getBoundingClientRect()
@@ -446,8 +462,10 @@ canvas.addEventListener('pointerdown', (e) => {
   gestures.down(e.pointerId, where(e))
 })
 canvas.addEventListener('pointermove', (e) => {
-  if (gestures.move(e.pointerId, where(e))) draw()
-  else if (e.pointerType === 'mouse' && e.buttons === 0) {
+  if (gestures.move(e.pointerId, where(e))) {
+    keepInView()
+    draw()
+  } else if (e.pointerType === 'mouse' && e.buttons === 0) {
     const id = pick(where(e))
     const over = id === undefined ? undefined : placed.paths[id]
     if (over !== hovered) {
@@ -475,6 +493,7 @@ canvas.addEventListener(
     if (page.scrollHeight > page.clientHeight && !e.ctrlKey && !e.metaKey) return
     e.preventDefault()
     gestures.wheel(where(e), e.deltaY)
+    keepInView()
     draw()
   },
   { passive: false },
@@ -490,6 +509,7 @@ function show(json: unknown) {
   view.author = undefined
   view.path = ''
   view.period = undefined
+  gestures.reset()
   view.playing = false
   behind = false
   ask()

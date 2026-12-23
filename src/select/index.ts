@@ -11,6 +11,8 @@ export const PICK_RADIUS = 24
 export const TAP_SLOP = 8
 const MIN_ZOOM = 0.2
 const MAX_ZOOM = 20
+/** How far inside the canvas at least one point stays, in CSS px, when panning and zooming. */
+const KEEP = 24
 
 /** Points bucketed in square cells, so the nearest to a spot is found without scanning them all. */
 export class Grid {
@@ -124,6 +126,35 @@ export class Gestures {
   /** Mouse wheel zoom; `deltaY` is the wheel's. */
   wheel(at: Point, deltaY: number) {
     zoomAt(this.view, at, Math.exp(-deltaY / 300))
+  }
+
+  /** Back to no pan and no zoom. */
+  reset() {
+    Object.assign(this.view, { x: 0, y: 0, k: 1 })
+  }
+
+  /**
+   * Pans as little as it takes for one of `points`, given as they are without pan and zoom,
+   * to be inside a `width` × `height` canvas.
+   */
+  keep(points: readonly Point[], width: number, height: number) {
+    const { x, y, k } = this.view
+    const [mx, my] = [Math.min(KEEP, width / 2), Math.min(KEEP, height / 2)]
+    let best: Point | undefined
+    let bestD = Infinity
+    for (const p of points) {
+      const [sx, sy] = [p.x * k + x, p.y * k + y]
+      const dx = Math.max(mx - sx, 0) + Math.min(width - mx - sx, 0)
+      const dy = Math.max(my - sy, 0) + Math.min(height - my - sy, 0)
+      const d = dx * dx + dy * dy
+      if (d >= bestD) continue
+      if (d === 0) return
+      bestD = d
+      best = { x: dx, y: dy }
+    }
+    if (!best) return
+    this.view.x += best.x
+    this.view.y += best.y
   }
 
   /** The point of the drawing under a screen point. */
