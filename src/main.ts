@@ -1,5 +1,6 @@
 import { mount } from 'svelte'
 import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
+import { authorColors } from './colors'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
@@ -113,9 +114,7 @@ function ask() {
   if (!contributions || !heatOf) return
   const start = performance.now()
   const selection = { author: view.author?.email, path: view.path, period: view.period }
-  // The tree, the lists, the key and the bars all take their colours from the answer's top three.
-  shown.answer = contributions.query(selection, shown.top.map((a) => a?.email))
-  shown.top = shown.answer.top
+  shown.answer = contributions.query(selection)
   fileHeat = heatOf(selection)
   askMs = performance.now() - start
   tinted = undefined
@@ -225,7 +224,7 @@ function play(ms: number) {
 /** The colour of a File at the time shown. */
 function fileColor(file: number) {
   const hit = fileHeat!(file, view.time)
-  return hit ? heatColor(rgb(personColor(hit.email, shown.top, view.author?.email)), hit.heat) : NONE_COLOR
+  return hit ? heatColor(rgb(personColor(hit.email, shown.answer!.top, shown.colors, view.author?.email)), hit.heat) : NONE_COLOR
 }
 
 function draw() {
@@ -505,7 +504,7 @@ function show(json: unknown) {
   motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
-  shown.top = []
+  shown.colors = authorColors(contributions.colorOrder)
   view.author = undefined
   view.path = ''
   view.period = undefined

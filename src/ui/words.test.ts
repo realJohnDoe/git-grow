@@ -5,16 +5,15 @@ const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
 
 describe('personColor', () => {
-  it('gives the top three their own colours', () => {
-    expect(top.map((a) => personColor(a.email, top))).toEqual(['#338ced', '#d28e05', '#e24d8b'])
+  const colors = new Map([['a@x', '#aaaa00'], ['b@x', '#bbbb00'], ['c@x', '#cccc00'], ['d@x', '#dddd00']])
+  it('gives the top three their own colours, whatever their order and whoever is selected', () => {
+    expect(top.map((a) => personColor(a.email, top, colors))).toEqual(['#aaaa00', '#bbbb00', '#cccc00'])
+    expect(personColor('a@x', [author('d'), author('a')], colors)).toBe('#aaaa00')
+    expect(personColor('a@x', top, colors, 'a@x')).toBe('#aaaa00')
   })
   it('gives everyone else grey, and white once selected', () => {
-    expect(personColor('d@x', top)).toBe('#8a99ab')
-    expect(personColor('d@x', top, 'd@x')).toBe('#f2f6fa')
-    expect(personColor('a@x', top, 'a@x')).toBe('#338ced')
-  })
-  it('goes by the place, also past an empty one', () => {
-    expect(personColor('c@x', [undefined, undefined, author('c')])).toBe('#e24d8b')
+    expect(personColor('d@x', top, colors)).toBe('#8a99ab')
+    expect(personColor('d@x', top, colors, 'd@x')).toBe('#f2f6fa')
   })
 })
 

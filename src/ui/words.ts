@@ -3,8 +3,7 @@
 import type { Author, Headline } from '../contributions'
 import type { Period } from '../timeline'
 
-/** The colours of the three Authors with the most Contributions in view, by their place in `shown.top`. More could not be told apart reliably, also by colour-blind people. */
-export const TOP_COLORS = ['#338ced', '#d28e05', '#e24d8b']
+/** Every Author outside the top three. */
 export const OTHERS_COLOR = '#8a99ab'
 /** An Author outside the top three, once selected. */
 export const PICKED_COLOR = '#f2f6fa'
@@ -14,10 +13,10 @@ export const rgb = (color: string) => parseInt(color.slice(1), 16)
 
 export type Tab = 'who' | 'where'
 
-/** The colour of an Author: their own if in the top three, else grey, or white while selected. */
-export function personColor(email: string, top: readonly (Author | undefined)[], selected?: string): string {
-  const i = top.findIndex((a) => a?.email === email)
-  return TOP_COLORS[i] ?? (email === selected ? PICKED_COLOR : OTHERS_COLOR)
+/** The colour of an Author: their own of `colors` if in the top three, else grey, or white while selected. */
+export function personColor(email: string, top: readonly Author[], colors: ReadonlyMap<string, string>, selected?: string): string {
+  const own = top.some((a) => a.email === email) ? colors.get(email) : undefined
+  return own ?? (email === selected ? PICKED_COLOR : OTHERS_COLOR)
 }
 
 /** The Directory a tap on a Node of the tree selects: a File stands for the Directory it is in. */
