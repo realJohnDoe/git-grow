@@ -5,7 +5,7 @@ import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
 import { buildHeat, heatColor, NONE_COLOR, type HeatAt } from './heat'
 import { loadHistory, type History } from './history'
-import { buildLayouts, RING, type Layout } from './layout'
+import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
@@ -17,6 +17,8 @@ import { personColor, rgb, tapSelect } from './ui/words.ts'
 // Before the first paint, as Pixi takes a while to start.
 view.loading = __EXAMPLES__[0]?.name
 mount(Controls, { target: document.querySelector('#ui')! })
+/** The top left of the colour key, which on a phone is in the canvas's bottom right corner. */
+let key: Point = { x: Infinity, y: Infinity }
 /** The whole page: between the phone and the full desktop layout it scrolls. */
 const page = document.querySelector<HTMLElement>('#app')!
 const stage = document.querySelector<HTMLElement>('#stage')!
@@ -24,7 +26,13 @@ const app = new Application()
 await app.init({ resizeTo: stage, background: '#0c0f13', antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true })
 stage.appendChild(app.canvas)
 // The box changes size without the window doing so, when the controls around it change.
-new ResizeObserver(() => app.resize()).observe(stage)
+new ResizeObserver(() => {
+  const shades = stage.querySelector<HTMLElement>('.shades')
+  if (!shades) key = { x: Infinity, y: Infinity }
+  // It has no size while the panel hides it.
+  else if (shades.offsetWidth) key = { x: shades.offsetLeft, y: shades.offsetTop }
+  app.resize()
+}).observe(stage)
 
 const picker = document.querySelector<HTMLInputElement>('#picker')!
 const panel = document.querySelector<HTMLElement>('#panel')!
@@ -40,6 +48,10 @@ const PICKED_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#f2
 /** Room kept free on each side and above and below the tree, for the names. */
 const ROOM_X = 65
 const ROOM_Y = 28
+/** Kept free around the outermost Nodes' centres, in the drawing's units. */
+const PAD = 8
+/** Between the tree and a name, in CSS px. */
+const GAP = 4
 const MAX_FIT = 1.5
 const MIN_SPAN = 0.2
 
@@ -60,7 +72,7 @@ const colors = new Map<number, number>()
 let grid: Grid | undefined
 let contributions: Contributions | undefined
 let heatOf: ReturnType<typeof buildHeat> | undefined
-/** The tree is scaled about the middle of the box to fit it; `fit` is that scale. */
+/** The drawing is scaled about the middle of the canvas, where the middle of the tree is, to fit it; `fit` is that scale. */
 let fit = 1
 /** The extent of the selected Directory's wedge in the layout shown. */
 let wedge: { layout: Layout; path: string; a0: number; a1: number; r0: number; r1: number } | undefined
@@ -236,27 +248,28 @@ function drawNow() {
   const [cx, cy] = [width / 2, height / 2]
   const now = performance.now()
   const at = motion.at(now)
-  // Fit the tree to the box, leaving room for the names.
-  let reach = 0
-  for (let i = 0; i < at.length; i += 2) reach = Math.max(reach, at[i]! ** 2 + at[i + 1]! ** 2)
-  reach = Math.sqrt(reach)
-  const radius = Math.min((width - 2 * ROOM_X) / 2, (height - 2 * ROOM_Y) / 2)
-  fit = Math.min(MAX_FIT, Math.max(0.05, radius / (reach + RING + 8)))
+  // Fit the tree to the canvas, leaving room for the names.
+  const box = motion.box(now)
+  const [w, h] = [box.x1 - box.x0 + 2 * PAD, box.y1 - box.y0 + 2 * PAD]
+  fit = Math.min(MAX_FIT, Math.max(0.05, Math.min((width - 2 * ROOM_X) / w, (height - 2 * ROOM_Y) / h)))
+  // Where the Root goes for the middle of the tree to be in the middle of the canvas.
+  const root = { x: cx - (box.x0 + box.x1) / 2, y: cy - (box.y0 + box.y1) / 2 }
   const k = gestures.view.k
   scene.root.position.set(gestures.view.x + k * (1 - fit) * cx, gestures.view.y + k * (1 - fit) * cy)
   scene.root.scale.set(k * fit)
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
   app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
-  scene.place(at, cx, cy, effects.live(now), now)
+  scene.place(at, root.x, root.y, effects.live(now), now)
   placed = { paths: built!.paths, points: scene.nodes }
   grid = undefined
-  drawSelection(cx, cy, k * fit)
-  drawNames(width, height, radius)
+  drawSelection(root.x, root.y, box, k * fit)
+  const [halfW, halfH] = [(w * fit) / 2, (h * fit) / 2]
+  drawNames(width, height, { x: cx + (root.x - cx) * fit, y: cy + (root.y - cy) * fit }, { x0: cx - halfW, y0: cy - halfH, x1: cx + halfW, y1: cy + halfH })
   showPanel()
 }
 
-/** Outlines the selected Directory's wedge, or rings the selected File. */
-function drawSelection(cx: number, cy: number, scale: number) {
+/** Outlines the selected Directory's wedge around the Root at `(cx, cy)`, within `box`, or rings the selected File. */
+function drawSelection(cx: number, cy: number, box: Box, scale: number) {
   ring.clear()
   const id = view.path && built ? built.find(view.path) : -1
   if (id < 0 || !built) return
@@ -277,22 +290,34 @@ function drawSelection(cx: number, cy: number, scale: number) {
     wedge = { layout: built, path: view.path, a0: spans[2 * id]!, a1: spans[2 * id + 1]!, r0: Math.max(0, r0 - 10), r1: r1 + 10 }
   }
   const { a0, a1, r0, r1 } = wedge
-  // Angles run clockwise from straight up; Pixi's from the right.
-  const start = a0 - Math.PI / 2 - 0.03
-  const end = Math.min(a1 - Math.PI / 2 + 0.03, start + 2 * Math.PI)
-  const on = (a: number, r: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const
-  // Each arc draws the straight side up to its start. A lineTo there would repeat that point,
-  // and Pixi strokes a zero-length segment with NaN corners: stray lines to the canvas's corner.
-  ring
-    .moveTo(...on(start, r0))
-    .arc(cx, cy, r1, start, end)
-    .arc(cx, cy, r0, end, start, true)
-    .closePath()
-    .stroke(stroke)
+  const start = a0 - 0.03
+  const end = Math.min(a1 + 0.03, start + 2 * Math.PI)
+  const [out, back]: [Point[], Point[]] = [[], []]
+  const steps = Math.ceil((end - start) / 0.02)
+  for (let i = 0; i <= steps; i++) {
+    const a = start + ((end - start) * i) / steps
+    const [dx, dy] = [Math.sin(a), -Math.cos(a)]
+    // The outer side stops at the tree's edge: a wide wedge with one deep branch would else reach far out of the canvas.
+    const r = Math.max(r0 + 20, Math.min(r1, exit({ x: 0, y: 0 }, box, 10, 10, dx, dy)))
+    out.push({ x: cx + r * dx, y: cy + r * dy })
+    back.push({ x: cx + r0 * dx, y: cy + r0 * dy })
+  }
+  ring.poly([...out, ...back.reverse()]).stroke(stroke)
 }
 
-/** Writes the names of the top-level Directories, and of the selected one, just outside the tree. */
-function drawNames(width: number, height: number, radius: number) {
+/** How far from `root` the direction `(dx, dy)`, a unit vector, leaves `box` with `mx` and `my` added on its sides. */
+function exit(root: Point, box: Box, mx: number, my: number, dx: number, dy: number) {
+  return Math.min(
+    ((dx > 0 ? box.x1 - root.x : root.x - box.x0) + mx) / Math.abs(dx),
+    ((dy > 0 ? box.y1 - root.y : root.y - box.y0) + my) / Math.abs(dy),
+  )
+}
+
+/**
+ * Writes the names of the top-level Directories, and of the selected one, just outside `tree`,
+ * each in its Directory's direction from the Root. Both are where the tree is at the normal zoom.
+ */
+function drawNames(width: number, height: number, root: Point, tree: Box) {
   const layout = built
   const wanted: { path: string; angle: number; picked: boolean }[] = []
   if (layout) {
@@ -314,10 +339,20 @@ function drawNames(width: number, height: number, radius: number) {
     label.style = picked ? PICKED_STYLE : NAME_STYLE
     const [dx, dy] = [Math.sin(angle), -Math.cos(angle)]
     const [w, h] = [label.width, label.height]
-    const reach = radius + (picked ? 16 : 8)
-    const left = dx > 0.35 ? width / 2 + reach * dx : dx < -0.35 ? width / 2 + reach * dx - w : width / 2 + reach * dx - w / 2
-    const x = Math.max(4, Math.min(width - w - 4, left))
-    const y = Math.max(2, Math.min(height - h - 2, height / 2 + reach * dy - h / 2))
+    // The name's middle goes as far from the Root as it takes for the name to be clear of the tree.
+    const reach = exit(root, tree, GAP + w / 2, GAP + h / 2, dx, dy)
+    let x = Math.max(4, Math.min(width - w - 4, root.x + reach * dx - w / 2))
+    let y = root.y + reach * dy - h / 2
+    /** A name too long for the room beside the tree goes above or below it. */
+    const clear = () => {
+      if (x < tree.x1 && x + w > tree.x0 && y < tree.y1 && y + h > tree.y0) y = dy > 0 ? tree.y1 + GAP : tree.y0 - GAP - h
+    }
+    clear()
+    if (x + w > key.x && y + h > key.y) {
+      x = Math.max(4, key.x - GAP - w)
+      clear()
+    }
+    y = Math.max(2, Math.min(height - h - 2, y))
     const box = { x0: x, x1: x + w, y0: y, y1: y + h }
     if (taken.some((t) => box.x0 < t.x1 && t.x0 < box.x1 && box.y0 < t.y1 && t.y0 < box.y1)) continue
     taken.push(box)

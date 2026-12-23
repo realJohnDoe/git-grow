@@ -1,6 +1,16 @@
 # A deterministic radial tree over the current tree
 
-Nodes are laid out as a radial tree computed from the tree at the Commit shown, with no simulation. The Root sits at the center, a Node's ring is its depth, and each Directory gets an angle wedge sized by its share of the living Files under it, its children ordered by Path. The layout is recomputed only when the Commit changes, and Nodes tween from their old positions to the new ones. We chose this after playing structra, flask and express on the Pixel 7a in the layout prototype (issue #5, code on the `prototype/layout-5` branch).
+Nodes are laid out as a radial tree computed from the tree at the Commit shown, with no simulation. The Root sits at the center of the rings, a Node's ring is its depth, and each Directory gets an angle wedge sized by its share of the living Files under it, its children ordered by Path. The layout is recomputed only when the Commit changes, and Nodes tween from their old positions to the new ones. We chose this after playing structra, flask and express on the Pixel 7a in the layout prototype (issue #5, code on the `prototype/layout-5` branch).
+
+## Amendment: the Root may leave the middle of the drawing (issue #93)
+
+The tree was scaled so that its farthest Node would fit in every direction from a Root in the middle of the drawing, so one deep branch shrank everything. It is now scaled to fit the smallest box around all Nodes, and **the middle of that box is in the middle of the drawing**, not the Root. The layout itself is unchanged: the Root is still the center of the rings, and ring distance still shows depth evenly. At their last Commits, the trees of the Example Repos are 1.3 to 1.8 times larger.
+
+- **The box tweens as the Nodes do**, from the one shown to the new layout's, so the tree glides when the Commit changes. The smallest box around the Nodes as shown would jump whenever the outermost Node is deleted.
+- **Names** of Directories go in their direction from the Root, just outside the box.
+- **The outline of a selected Directory** stops at the box, as its wedge can reach far out of the drawing.
+
+The price is that the Root moves during Play. Rejected: keeping the Root in the middle and only dropping spare padding (1.1 to 1.2 times larger), or drawing the outer rings closer together, where ring distance no longer shows depth evenly.
 
 ## Considered Options
 

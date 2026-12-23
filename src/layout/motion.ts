@@ -1,5 +1,5 @@
 import type { HistoryFileEntry } from '../history'
-import type { Layout, Position } from './index.ts'
+import type { Box, Layout, Position } from './index.ts'
 
 /** The tween between two Commits' layouts, at most this long. */
 export const TWEEN_MS = 350
@@ -24,6 +24,7 @@ export class Motion {
   /** The layout before that, and where its Nodes were shown when the tween started. */
   private before: { layout: Layout; xy: Float32Array }
   private from: Float32Array
+  private fromBox: Box
   private shown = new Float32Array()
   private start = 0
   private duration = 1
@@ -31,12 +32,14 @@ export class Motion {
   constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[]) => Layout) {
     this.layout = layoutAt([])
     this.from = this.layout.xy
+    this.fromBox = this.layout.box
     this.before = { layout: this.layout, xy: this.from }
   }
 
   /** Starts the tween to the tree of `files`, `duration` ms from `now`. */
   go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS) {
     const before = (this.before = { layout: this.layout, xy: this.at(now) })
+    this.fromBox = this.box(now)
     const to = this.layoutAt(files)
     /** The index each File had before, by File id. */
     const was = new Int32Array(1 + Math.max(maxOf(before.layout.files), maxOf(to.files))).fill(-1)
@@ -63,12 +66,30 @@ export class Motion {
    * layout gives them. The array is reused: it is valid until the next call.
    */
   at(now: number): Float32Array {
-    const k = ease(Math.min(1, Math.max(0, (now - this.start) / this.duration)))
+    const k = this.eased(now)
     const { from, shown } = this
     const to = this.layout.xy
     if (k === 1) return to
     for (let i = 0; i < to.length; i++) shown[i] = from[i]! + (to[i]! - from[i]!) * k
     return shown
+  }
+
+  /**
+   * A Box around every living Node at time `now`, which tweens as the Nodes do. The smallest Box
+   * around them would jump whenever the outermost Node is deleted.
+   */
+  box(now: number): Box {
+    const k = this.eased(now)
+    const { fromBox: from } = this
+    const to = this.layout.box
+    if (k === 1) return to
+    const mix = (side: keyof Box) => from[side] + (to[side] - from[side]) * k
+    return { x0: mix('x0'), y0: mix('y0'), x1: mix('x1'), y1: mix('y1') }
+  }
+
+  /** How far the tween is at time `now`, from 0 to 1. */
+  private eased(now: number) {
+    return ease(Math.min(1, Math.max(0, (now - this.start) / this.duration)))
   }
 
   /** Where `path` started the current tween, if it is a Node of it. */
