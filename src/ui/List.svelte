@@ -19,15 +19,16 @@
 </script>
 
 <script lang="ts">
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { DURATION } from '../effects'
   import Name from './Name.svelte'
-  import { touches } from './words.ts'
+  import { matching, touches } from './words.ts'
 
   let {
     rows,
     label,
     empty,
+    find,
     base = '',
     titled = false,
     selection,
@@ -36,6 +37,8 @@
     rows: Row[]
     label: string
     empty: string
+    /** The label of the field that searches the names of a long list. */
+    find: string
     /** What the rows are under: when it changes, they are other rows, shown from the top. */
     base?: string
     /** Shows the label as a heading. */
@@ -54,21 +57,51 @@
   let height = $state(300)
   let focused = $state(false)
   let chosen = $state(-1)
+  let query = $state('')
+  let field = $state<HTMLInputElement>()
 
-  const marked = $derived(rows.findIndex((r) => r.selected))
-  const active = $derived(Math.min(rows.length - 1, chosen >= 0 ? chosen : Math.max(0, marked)))
+  /** The field shows by all the rows, not those found, and stays while it holds a text. */
+  const searchable = $derived(rows.length > 20 || query !== '')
+  const found = $derived(matching(rows, query))
+  const missed = $derived(query !== '' && found.every((r) => r.up))
+
+  const marked = $derived(found.findIndex((r) => r.selected))
+  const active = $derived(Math.min(found.length - 1, chosen >= 0 ? chosen : Math.max(0, marked)))
   const first = $derived(Math.max(0, Math.floor(top / ROW) - 4))
-  const last = $derived(Math.min(rows.length, Math.ceil((top + height) / ROW) + 4))
+  const last = $derived(Math.min(found.length, Math.ceil((top + height) / ROW) + 4))
 
-  $effect(() => {
-    void base
+  /** For other rows: none chosen, and shown from the top. */
+  function rewind() {
     chosen = -1
+    top = 0
     if (box) box.scrollTop = 0
+  }
+
+  // Read through a derived, as the props are spread and so seem to change with every answer.
+  const under = $derived(base)
+  $effect(() => {
+    void under
+    // Untracked, as the list comes and goes with what is found.
+    untrack(() => {
+      query = ''
+      rewind()
+    })
   })
+
+  function search(text: string) {
+    query = text
+    rewind()
+  }
+
+  async function emptyField() {
+    search('')
+    await tick()
+    ;(field ?? box)?.focus()
+  }
 
   // Also when other rows come into view, so that one that is new with the change still flashes for the rest of the time.
   $effect(() => {
-    void [rows, first, last]
+    void [found, first, last]
     if (!box || !landed) return
     const elapsed = performance.now() - landed.at
     if (elapsed >= DURATION.modified) return
@@ -81,7 +114,7 @@
   })
 
   async function move(to: number) {
-    chosen = Math.min(rows.length - 1, Math.max(0, to))
+    chosen = Math.min(found.length - 1, Math.max(0, to))
     await tick()
     if (!box) return
     if (chosen * ROW < box.scrollTop) box.scrollTop = chosen * ROW
@@ -95,20 +128,20 @@
     if (box) {
       box.focus()
       await move(active)
-    } else none?.focus()
+    } else (none ?? field)?.focus()
   }
 
   const page = () => Math.max(1, Math.floor(height / ROW) - 1)
 
   function onKey(e: KeyboardEvent) {
-    const keys: Record<string, number> = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + page(), PageUp: active - page(), Home: 0, End: rows.length - 1 }
+    const keys: Record<string, number> = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + page(), PageUp: active - page(), Home: 0, End: found.length - 1 }
     const to = keys[e.key]
     if (to !== undefined) {
       e.preventDefault()
       void move(to)
-    } else if ((e.key === 'Enter' || e.key === ' ') && rows[active]) {
+    } else if ((e.key === 'Enter' || e.key === ' ') && found[active]) {
       e.preventDefault()
-      rows[active]!.pick()
+      found[active]!.pick()
     }
   }
 </script>
@@ -125,14 +158,41 @@
       <button type="button" class="clear" aria-label="Clear {label.toLowerCase()}" onclick={clear}>{@render cross()}</button>
     </span>
   {/if}
-  {#if rows.some((r) => !r.up)}
+  {#if found.some((r) => !r.up)}
     <span class="track">Recent</span>
     <span class="n">Total</span>
   {/if}
 </div>
-{#if rows.length === 0}
+{#if searchable}
+  <!-- On a phone it goes above the column headings, which belong to the rows. -->
+  <div class={['find', !titled && 'first']}>
+    <input
+      type="text"
+      aria-label={find}
+      placeholder={find}
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="search"
+      bind:this={field}
+      value={query}
+      oninput={(e) => search(e.currentTarget.value)}
+      onkeydown={(e) => {
+        if (e.key === 'Escape') search('')
+      }}
+    />
+    {#if query}
+      <button type="button" class="clear" aria-label="Clear search" onclick={emptyField}>{@render cross()}</button>
+    {/if}
+  </div>
+{/if}
+<!-- Always in the page, so that a screen reader announces that nothing matches. -->
+<div role="status">
+  {#if missed}<p class="empty">No match for “{query}”.</p>{/if}
+</div>
+{#if rows.length === 0 && !query}
   <p class="empty" tabindex="-1" bind:this={none}>{empty}</p>
-{:else}
+{:else if found.length}
   <div
     class="list"
     bind:this={box}
@@ -146,8 +206,8 @@
     aria-label={label}
     aria-activedescendant="{label}-row-{active}"
   >
-    <div class="space" style:height="{rows.length * ROW}px">
-      {#each rows.slice(first, last) as row, i (row.key)}
+    <div class="space" style:height="{found.length * ROW}px">
+      {#each found.slice(first, last) as row, i (row.key)}
         <!-- Keys are handled by the listbox. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
@@ -251,6 +311,35 @@
   }
   .heads .n {
     font-size: inherit;
+  }
+  .find {
+    flex: none;
+    display: flex;
+    padding: 4px 8px;
+  }
+  .first {
+    order: -1;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    border: 1px solid #2f3b48;
+    border-radius: 6px;
+    background: #161d25;
+    color: #f2f6fa;
+    font: inherit;
+    /* Below 16px, iOS zooms the page in on focus. */
+    font-size: 16px;
+  }
+  input::placeholder {
+    color: #a9b7c6;
+  }
+  input:focus-visible {
+    outline: 2px solid #f2f6fa;
+    outline-offset: -2px;
   }
   .list {
     flex: 1;

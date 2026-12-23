@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryOf, headlineText, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect, touches } from './words.ts'
+import { directoryOf, headlineText, matching, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -84,6 +84,15 @@ describe('words', () => {
     const [, mine, place] = slotLines(h, { author: top[0]!, path: 'src', repo: 'flask' })
     expect([text(mine), text(place)]).toEqual(['a · src', 'Most in flask · Busiest 2013'])
     expect(text(slotLines({ ...h, contributions: 0 }, { path: '', repo: 'flask' })[2])).toMatch(/^Nothing here/)
+  })
+})
+
+describe('matching', () => {
+  const rows = [{ name: 'Up to everything', up: true }, { name: 'Ada Lovelace' }, { name: 'src/' }]
+  it('keeps the names containing the text, ignoring case, and the row that leads up', () => {
+    expect(matching(rows, 'LOVE')).toEqual(rows.slice(0, 2))
+    expect(matching(rows, 'nobody')).toEqual(rows.slice(0, 1))
+    expect(matching(rows, '')).toBe(rows)
   })
 })
 

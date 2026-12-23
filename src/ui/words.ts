@@ -36,6 +36,12 @@ export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastInd
 /** A Path as shown inside `base`: without it. */
 export const shortPath = (path: string, base: string) => (base && path.startsWith(base + '/') ? path.slice(base.length + 1) : path)
 
+/** The rows of a list whose name contains `text`, ignoring case. A row that leads back up always stays. */
+export function matching<R extends { name: string; up?: boolean }>(rows: R[], text: string): R[] {
+  const part = text.toLowerCase()
+  return part ? rows.filter((r) => r.up || r.name.toLowerCase().includes(part)) : rows
+}
+
 /** Whether one of the changed Paths is the row's Path or under it. */
 export const touches = (changed: readonly string[], row: string) => changed.some((path) => path === row || path.startsWith(row + '/'))
 
