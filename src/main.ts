@@ -4,7 +4,7 @@ import { authorColors } from './colors'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildHeat, heatColor, NONE_COLOR, type HeatAt } from './heat'
+import { buildHeat, heatColor, NONE_COLOR, type HeatAt, weigher } from './heat'
 import { loadHistory, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion } from './layout/motion.ts'
@@ -372,22 +372,25 @@ function drawNames(width: number, height: number, root: Point, tree: Box) {
 /** The last answer of `topAuthor`, kept while only the Commit shown changes, as playing does often. */
 let topOf: { key: string; name?: string } | undefined
 
-/** The name of who made the most Contributions to a Path, in the selected period. */
+/** The name of who has the largest share of the Heat of a Path, at the end of the selected period. */
 function topAuthor(path: string): string | undefined {
   const period = view.period
   const key = `${period?.from}:${period?.to}:${path}`
   if (topOf?.key === key) return topOf.name
-  const counts = new Map<string, { email: string; n: number }>()
-  let top: { email: string; n: number } | undefined
+  const weight = weigher(history!)
+  const end = period ? period.to - 1 : view.timeline!.end
+  const shares = new Map<string, { email: string; heat: number }>()
+  let top: { email: string; heat: number } | undefined
   let previous: unknown
   contributions?.work({ path, period }, (c) => {
-    // Visited once per File, and also after the period ends.
-    if (c === previous || (period && c.date.getTime() >= period.to)) return
+    // Visited once per File, and also after the end.
+    const time = c.date.getTime()
+    if (c === previous || time > end) return
     previous = c
-    const who = counts.get(c.email) ?? { email: c.email, n: 0 }
-    counts.set(c.email, who)
-    who.n++
-    if (!top || who.n > top.n) top = who
+    const who = shares.get(c.email) ?? { email: c.email, heat: 0 }
+    shares.set(c.email, who)
+    who.heat += weight(time)
+    if (!top || who.heat > top.heat) top = who
   })
   topOf = { key, name: top && contributions!.author(top.email).name }
   return topOf.name
@@ -405,7 +408,7 @@ function describe(path: string): string {
   }
   const date = last ? ` · last changed ${last.toISOString().slice(0, 10)}` : ''
   const by = topAuthor(path)
-  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}${by ? ` · most by ${by}` : ''}`
+  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}${by ? ` · recently by ${by}` : ''}`
 }
 
 function showPanel() {

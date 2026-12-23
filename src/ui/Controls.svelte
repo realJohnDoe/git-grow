@@ -75,8 +75,8 @@
     if (!answer) return []
     const scale = bars(answer.places)
     // A name with an email is long, so the number of people makes way for it.
-    const most = (people: number, by: string) =>
-      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Most by ' : `${people.toLocaleString('en-US')} people, most by `
+    const recent = (people: number, by: string) =>
+      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Recently by ' : `${people.toLocaleString('en-US')} people, recently by `
     const rows: Row[] = answer.places.map((p) => ({
       key: p.path,
       name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
@@ -84,7 +84,7 @@
         ? p.kind === 'directory'
           ? count(p.files, 'file')
           : 'file'
-        : most(p.people, p.top.name),
+        : recent(p.people, p.top.name),
       by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.heat),

@@ -40,6 +40,7 @@ export interface Place {
   /** The Contributions to it, each halving with time like a File's Heat, at the end of the period. */
   heat: number
   people: number
+  /** The Author with the largest share of the Heat. */
   top: Author
 }
 
@@ -406,12 +407,12 @@ export function buildContributions(history: History): Contributions {
       for (const { person, places: worked } of chosen) {
         for (const [child, n, heat] of worked) {
           let place = places.get(child)
-          if (!place) places.set(child, (place = { contributions: 0, heat: 0, people: 0, top: person.author, most: n }))
+          if (!place) places.set(child, (place = { contributions: 0, heat: 0, people: 0, top: person.author, most: heat }))
           place.contributions += n
           place.heat += heat
           place.people++
-          // By rank, so of equal counts the first one stays.
-          if (n > place.most) [place.top, place.most] = [person.author, n]
+          // By rank, so of equal shares the first one stays.
+          if (heat > place.most) [place.top, place.most] = [person.author, heat]
         }
       }
       const placeList = [...places].sort(([a, p], [b, q]) => q.contributions - p.contributions || byName(a.path, b.path))

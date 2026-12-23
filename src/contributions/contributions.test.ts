@@ -43,7 +43,7 @@ describe('everything', () => {
 
   it('lists places, with a chain of lone Directories as one', () => {
     expect(places({})).toEqual([
-      ['README', 2, 2, 'ann'],
+      ['README', 2, 2, 'dan'],
       ['docs/api', 2, 2, 'ann'],
       ['src/flask', 4, 3, 'ann'],
       ['flaskr', 1, 1, 'ann'],
