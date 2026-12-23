@@ -8,6 +8,14 @@ export interface Position {
   y: number
 }
 
+/** The rectangle around some Positions. */
+export interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
 /**
  * The Positions of every living Node at one Commit. A Node's index is its place in
  * `paths`: Directories first, each after its parent, then Files.
@@ -22,6 +30,8 @@ export interface Layout {
   files: Int32Array
   /** The Position of Node `i` is `(xy[2i], xy[2i + 1])`. */
   xy: Float32Array
+  /** The smallest Box around every Position. */
+  box: Box
   /** The wedge of Node `i`, as the angles `(spans[2i], spans[2i + 1])` clockwise from straight up, in radians. */
   spans: Float32Array
   /** The index of the Node at `path`, or -1. */
@@ -103,6 +113,7 @@ export function buildLayouts(allPaths: Iterable<string>): (files: readonly Histo
     spans[1] = 2 * Math.PI
     next[0] = 0
     share[0] = (2 * Math.PI) / count[0]!
+    const box = { x0: 0, y0: 0, x1: 0, y1: 0 }
     let directory = 1
     let file = directories
     for (let r = 1; r < total; r++) {
@@ -120,9 +131,13 @@ export function buildLayouts(allPaths: Iterable<string>): (files: readonly Histo
       spans[2 * i + 1] = x1
       const angle = (x0 + x1) / 2
       const radius = RING * depth[r]!
-      xy[2 * i] = radius * Math.sin(angle)
-      xy[2 * i + 1] = -radius * Math.cos(angle)
+      const x = (xy[2 * i] = radius * Math.sin(angle))
+      const y = (xy[2 * i + 1] = -radius * Math.cos(angle))
+      if (x < box.x0) box.x0 = x
+      else if (x > box.x1) box.x1 = x
+      if (y < box.y0) box.y0 = y
+      else if (y > box.y1) box.y1 = y
     }
-    return { paths, directories, parents, files: ids, xy, spans, find: (path) => index[ranks.get(path) ?? -1] ?? -1 }
+    return { paths, directories, parents, files: ids, xy, box, spans, find: (path) => index[ranks.get(path) ?? -1] ?? -1 }
   }
 }

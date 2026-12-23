@@ -23,7 +23,7 @@ A folder that exists exactly while at least one living File is under it. It neve
 _Avoid_: folder, tree (for a single directory)
 
 **Root**:
-The repository's top-level Directory. It always exists and sits at the center of the drawing.
+The repository's top-level Directory. It always exists, and the rings of the tree are drawn around it. It need not be in the middle of the drawing.
 
 **Move**:
 A change that gives a File a new Path while it stays the same File, as detected by git's rename detection.

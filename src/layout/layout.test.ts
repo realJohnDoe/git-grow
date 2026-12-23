@@ -124,6 +124,15 @@ describe('layoutAt', () => {
     expect(angle('src')).toBeCloseTo((3 * Math.PI) / 2)
   })
 
+  it('gives the smallest Box around the Nodes, the Root among them', () => {
+    const { box, xy } = layoutAt(at('a/x', 'b'))
+    // Two wedges of half the circle: `a` to the right, two rings out, and `b` to the left.
+    expect(box.x1).toBeCloseTo(2 * RING)
+    expect(box.x0).toBeCloseTo(-RING)
+    expect(box.y0).toBeCloseTo(Math.min(...xy.filter((_, i) => i % 2 === 1)))
+    expect(layoutAt([]).box).toEqual({ x0: 0, y0: 0, x1: 0, y1: 0 })
+  })
+
   it('omits what is not alive', () => {
     expect(layoutAt(at('src/a.ts')).paths).not.toContain('docs')
   })
@@ -202,6 +211,27 @@ describe('Motion', () => {
     const mid = shown(m, 'src/a.ts', 1100)
     m.go(A, 1100)
     expect(shown(m, 'src/a.ts', 1100)).toEqual(mid)
+  })
+
+  it('keeps a Box around every Node, which glides to the new one', () => {
+    const m = motion()
+    m.go(A, 0)
+    m.go([...B, { id: 7, path: 'lib/deep/z.ts' }], 1000)
+    // Mid-tween, the outermost File is deleted.
+    const before = m.box(1100)
+    m.go(at('src/a.ts', 'src/b.ts'), 1100)
+    expect(m.box(1100)).toEqual(before)
+    for (const now of [1100, 1150, 1300, 1450]) {
+      const { x0, y0, x1, y1 } = m.box(now)
+      const xy = m.at(now)
+      const xs = xy.filter((_, i) => i % 2 === 0)
+      const ys = xy.filter((_, i) => i % 2 === 1)
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(x0 - 1e-4)
+      expect(Math.max(...xs)).toBeLessThanOrEqual(x1 + 1e-4)
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(y0 - 1e-4)
+      expect(Math.max(...ys)).toBeLessThanOrEqual(y1 + 1e-4)
+    }
+    expect(m.box(2000)).toEqual(m.layout.box)
   })
 
   it('reaches the new layout after the tween', () => {
