@@ -76,7 +76,7 @@
     const scale = bars(answer.places)
     // A name with an email is long, so the number of people makes way for it.
     const recent = (people: number, by: string) =>
-      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Recently by ' : `${people.toLocaleString('en-US')} people, recently by `
+      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
     const rows: Row[] = answer.places.map((p) => ({
       key: p.path,
       name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),

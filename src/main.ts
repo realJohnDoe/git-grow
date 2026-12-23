@@ -408,7 +408,7 @@ function describe(path: string): string {
   }
   const date = last ? ` · last changed ${last.toISOString().slice(0, 10)}` : ''
   const by = topAuthor(path)
-  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}${by ? ` · recently by ${by}` : ''}`
+  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}${by ? ` · lately ${by}` : ''}`
 }
 
 function showPanel() {
