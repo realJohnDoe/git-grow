@@ -199,10 +199,10 @@ function drawLand(width: number, height: number) {
   }
 }
 
-const style = (fontSize: number, fontWeight: '500' | '600' | '700', fill: string) => new TextStyle({ fontSize, fontWeight, fill, stroke: { color: '#0c0f13', width: 4 } })
+const style = (fontSize: number, fontWeight: '500' | '600' | '700', fill: string) => new TextStyle({ fontSize, fontWeight, fill, fontFamily: getComputedStyle(document.body).fontFamily, padding: 6, dropShadow: { color: '#0c0f13', alpha: 0.9, blur: 4, distance: 0, angle: 0 } })
 /** The names of large, medium and small places, and of Files. */
-const PLACES = [style(17, '700', '#ffffff'), style(14, '600', '#dbe4ec'), style(12, '500', '#a9b7c6')] as const
-const FILE_STYLE = style(11, '500', '#8fa0b0')
+const PLACES = [style(17, '700', '#ffffff'), style(14, '600', '#dbe4ec'), style(12, '600', '#e3eaf0')] as const
+const FILE_STYLE = style(12, '500', '#cfd9e2')
 /** The width of each name in each style, as measuring it draws it. */
 const widths = new Map<string, number>()
 
@@ -670,16 +670,41 @@ function pick(at: Point, reach = PICK_RADIUS): number | undefined {
   return best < 0 ? undefined : best
 }
 
+/** The only thing in a Directory, if that is a Directory too: its circle is hardly smaller, so a step goes past it. */
+function lone(path: string): string | undefined {
+  const map = roomOf(built)!
+  const id = map.find(path)
+  let only: number | undefined
+  for (let i = id + 1; i < map.paths.length; i++) {
+    if (map.parents[i] !== id) continue
+    if (only !== undefined || i >= map.directories) return undefined
+    only = i
+  }
+  return only === undefined ? undefined : map.paths[only]
+}
+
+/** Where a tap on a Path leads: one level in, towards it, or one level out when it is not in the Directory shown. */
+function step(path: string | undefined): string {
+  // After a zoom by hand, the levels count from where that led.
+  const here = view.moved && proto.variant !== 'rings' ? view.inside : focusPath()
+  if (path !== undefined && (path === here || !here || path.startsWith(here + '/'))) {
+    if (path === here) return here
+    let to = path.slice(0, (path + '/').indexOf('/', here ? here.length + 1 : 0))
+    for (let next = lone(to); next !== undefined; next = lone(to)) to = next
+    return to
+  }
+  let up = parentOf(here)
+  while (up && lone(up) !== undefined) up = parentOf(up)
+  return up
+}
+
 function tapAt(at: Point) {
   const layout = built!
   const id = pick(at, 6)
   const name = nameAt(at, false)
   // Right on a name, on a Node, near a Node, near a name, or in the circle of a Directory.
   const path = name ?? (id !== undefined ? layout.paths[id] : undefined) ?? placed.paths[pick(at) ?? -1] ?? nameAt(at, true) ?? circleAt(at)
-  if (path === undefined) return choose(view.author, '')
-  const file = everyPath.has(path)
-  // From afar a File leads to its Directory; once there, it can be picked itself.
-  const to = file && parentOf(path) !== focusPath() ? parentOf(path) : path
+  const to = step(path)
   if (to === view.path) {
     // Back to it, after moving away by hand.
     takeOver()

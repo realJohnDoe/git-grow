@@ -14,8 +14,8 @@ const asked = new URLSearchParams(location.search).get('variant')
 
 export const proto = $state<{ variant: Variant; detail: number; outlines: boolean; facts: string }>({
   variant: VARIANTS.find((v) => v.id === asked)?.id ?? 'circles',
-  /** How early details appear: 1 is normal, more is earlier. */
-  detail: 1,
+  /** How early details appear: more is earlier. 1.6 was chosen. */
+  detail: 1.6,
   /** Faint circles around the Directories in Tree. */
   outlines: false,
   facts: '',
