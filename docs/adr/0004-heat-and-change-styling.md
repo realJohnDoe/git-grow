@@ -56,6 +56,18 @@ Who and Where were sorted by Contributions, so the brightest parts of the tree c
 
 The price: the coloured people need not be first in Who, and whoever is first there can be grey.
 
+## Amendment: the top three by Heat
+
+With the lists sorted by Heat, the coloured people could be anywhere in Who, and whoever was first there could be grey. The maintainer now wants **the first three in Who** coloured. This **replaces "the top three still go by Contributions"** and its price above.
+
+- **The top three** are the Authors with the highest Heat in the period and the selected Directory, in Who's order, for the tree, the lists, the key and the Timeline's bars. The headline still counts Contributions.
+- **A File's hue** is again that of the Author with the largest share of its Heat, not the most Contributions to it; of equal shares, whoever got there first. It went by Contributions only to match the lists, which now go by Heat.
+- **The person named and coloured for a place** in Where, and named in the tree's panel, is also the one with the largest share of its Heat ("lately", not "most by").
+- **Three stays the limit.** Five would colour few more Files (express 7% instead of 5%, flask 76% instead of 75%, django 29% instead of 18%), and two of the five would look alike for about 40% of the Timeline.
+- **Colours stay fixed per Author.** The top three of all time get the first three colours, then whoever is ever in the top three for a period from the first Commit, most Contributions first, then everyone else.
+
+The price: far more people are ever in the top three (137 in express, 71 in flask, 35 in django, where it was at most eight), so not all of them get one of the first eight colours, and at some points in time two of the three look alike. Fewer Files have a colour in some repositories, as Files no one has touched for years belong to people no longer in the top three: at the end of express 5% instead of 85% and of flask 75% instead of 91%, but of django 18% instead of 13%.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

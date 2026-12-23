@@ -43,7 +43,7 @@ describe('everything', () => {
 
   it('lists places, with a chain of lone Directories as one', () => {
     expect(places({})).toEqual([
-      ['README', 2, 2, 'ann'],
+      ['README', 2, 2, 'dan'],
       ['docs/api', 2, 2, 'ann'],
       ['src/flask', 4, 3, 'ann'],
       ['flaskr', 1, 1, 'ann'],
@@ -65,24 +65,24 @@ describe('everything', () => {
   })
 
   it('splits every month of a young repository by the top three Authors and everyone else', () => {
-    expect(all.top.map((a) => a.name)).toEqual(['ann', 'bob', 'cat'])
+    expect(all.top.map((a) => a.name)).toEqual(['dan', 'ann', 'cat'])
     expect(all.bars).toHaveLength(29)
-    expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), counts: [0, 1, 0, 0], total: 1 })
-    expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), counts: [0, 0, 0, 1] })
+    expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), counts: [0, 0, 0, 1], total: 1 })
+    expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), counts: [1, 0, 0, 0] })
   })
 
-  it('takes the top three from the period and Directory, whichever Author is selected', () => {
+  it('takes the top three from the top of the list, for the period and Directory, whichever Author is selected', () => {
     const top = (...args: Parameters<typeof q.query>) => q.query(...args).top.map((a) => a.name)
-    expect(top({ path: 'src/flask', author: 'eve@x.org' })).toEqual(['ann', 'bob', 'cat'])
-    expect(top({ period: year(2012) })).toEqual(['ann', 'dan'])
+    expect(top({ path: 'src/flask', author: 'eve@x.org' })).toEqual(['ann', 'cat', 'bob'])
+    expect(top({ period: year(2012) })).toEqual(['dan', 'ann'])
     expect(top({ period: year(1999) })).toEqual([])
   })
 
-  it('orders the Authors for their colours by who is ever in the top three, then by Contributions', () => {
-    // Zoe is in it for the first two Commits only, and Dan has more Contributions than her but never makes it.
+  it('orders the Authors for their colours by the top three of all time, then who is ever in it, then by Contributions', () => {
+    // Of equal counts, the latest is hottest. Zoe is in it for the first Commits only, and Dan has more Contributions than her but never makes it.
     const days = ['zoe', 'ann', 'bob', 'cat', 'ann', 'bob', 'cat', 'ann', 'bob', 'cat', 'dan', 'dan']
     const history = loadHistory({ commits: days.map((who, i) => commit(`2010-01-${10 + i}`, who, [[i, 'added', `f${i}`]])) })
-    expect(buildContributions(history).colorOrder).toEqual(['ann@x.org', 'bob@x.org', 'cat@x.org', 'zoe@x.org', 'dan@x.org'])
+    expect(buildContributions(history).colorOrder).toEqual(['cat@x.org', 'bob@x.org', 'ann@x.org', 'zoe@x.org', 'dan@x.org'])
   })
 
   it('splits by quarter from three years on', () => {
