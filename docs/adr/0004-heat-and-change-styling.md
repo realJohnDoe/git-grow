@@ -68,6 +68,12 @@ With the lists sorted by Heat, the coloured people could be anywhere in Who, and
 
 The price: far more people are ever in the top three (137 in express, 71 in flask, 35 in django, where it was at most eight), so not all of them get one of the first eight colours, and at some points in time two of the three look alike. Fewer Files have a colour in some repositories, as Files no one has touched for years belong to people no longer in the top three: at the end of express 5% instead of 85% and of flask 75% instead of 91%, but of django 18% instead of 13%.
 
+## Amendment: rows of Where flash with the tree
+
+A row of Where flashes faintly in the ring's colour, fading in 350 ms, when the tree's effects start on its File or on anything under its Directory. It follows the effects, not the lists' refresh, so jumps, scrubbing backwards and Play with Reduce Motion behave as in the tree.
+
+Rejected: listing only Files in Where, so that a flash points at exactly one Node. In django, express and flask, release notes, CI config and manifests lead such a list.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

@@ -36,6 +36,9 @@ export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastInd
 /** A Path as shown inside `base`: without it. */
 export const shortPath = (path: string, base: string) => (base && path.startsWith(base + '/') ? path.slice(base.length + 1) : path)
 
+/** Whether one of the changed Paths is the row's Path or under it. */
+export const touches = (changed: readonly string[], row: string) => changed.some((path) => path === row || path.startsWith(row + '/'))
+
 /** A period by the years it touches. */
 export function periodText(p: Period): string {
   const [a, b] = [p.from, p.to - 1].map((ms) => new Date(ms).getUTCFullYear())

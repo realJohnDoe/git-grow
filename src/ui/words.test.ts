@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryOf, headlineText, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect } from './words.ts'
+import { directoryOf, headlineText, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -84,5 +84,13 @@ describe('words', () => {
     const [, mine, place] = slotLines(h, { author: top[0]!, path: 'src', repo: 'flask' })
     expect([text(mine), text(place)]).toEqual(['a · src', 'Most in flask · Busiest 2013'])
     expect(text(slotLines({ ...h, contributions: 0 }, { path: '', repo: 'flask' })[2])).toMatch(/^Nothing here/)
+  })
+})
+
+describe('touches', () => {
+  it('flashes the row of a changed File, and of the Directories it is under, by whole segments', () => {
+    const changed = ['src/flask/app.py', 'docs']
+    expect(['src', 'src/flask', 'src/flask/app.py', 'docs'].filter((row) => touches(changed, row))).toHaveLength(4)
+    expect(['sr', 'src/flask/app', 'tests', '..'].filter((row) => touches(changed, row))).toEqual([])
   })
 })
