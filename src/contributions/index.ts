@@ -99,6 +99,13 @@ export interface Contributions {
    * bound by time, so that playing does not have to ask again for the tree.
    */
   work(selection: Selection, visit: (contribution: Contribution, file: number) => void): void
+  /**
+   * Like `work`, but visits each Directory once for every Contribution that counts for it: one of
+   * its Files was in it then, is at the end of the period or is at the last Commit, as in `places`.
+   */
+  workDirs(selection: Selection, visit: (contribution: Contribution, dir: string) => void): void
+  /** Of two Authors with equal shares of a place in `places`, whether `a` is its `top` rather than `b`. */
+  outranks(a: string, b: string): boolean
 }
 
 /** True if `path` is `dir` or under it, by whole segments. */
@@ -359,24 +366,54 @@ export function buildContributions(history: History): Contributions {
     return { matches, notable, workers, byCount, people }
   })
 
+  /** The Directories each Path is in, by its number, worked out when first asked for. */
+  const chains: string[][] = []
+  const dirsOf = (p: number) => (chains[p] ??= paths[p]!.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/')))
+
+  /** `work`, also saying which Paths the File had then, has at the end of the period and at the last Commit. */
+  function eachFile(
+    { author, path = '', period }: Selection,
+    visit: (i: number, file: number, then: number, atEnd: number, final: number) => void,
+  ) {
+    const { isUnder } = inside(path)
+    const atEnd = period ? pathsAt(endOf(period)) : final
+    all.forEach((c, i) => {
+      if ((author !== undefined && c.email !== author) || (period && times[i]! < period.from)) return
+      for (let k = starts[i]!; k < starts[i + 1]!; k++) {
+        const file = fileAt[k]!
+        const then = thenAt[k]!
+        const end = atEnd[file]!
+        const last = final[file]!
+        if (!path || isUnder[then] || isUnder[end] || isUnder[last]) visit(i, file, then, end, last)
+      }
+    })
+  }
+
   const ever = everTop()
 
   return {
     colorOrder: [...[...ever].map((r) => ranked[r]!), ...ranked.filter((_, r) => !ever.has(r))],
     author: (email) => authors.get(email)!,
+    outranks: (a, b) => rank.get(a)! < rank.get(b)!,
     holds(path, period) {
       const { isUnder } = inside(path)
       const atEnd = period ? pathsAt(endOf(period)) : final
       return (file) => !path || !!(isUnder[atEnd[file]!] || isUnder[final[file]!])
     },
-    work({ author, path = '', period }, visit) {
-      const { isUnder } = inside(path)
-      const atEnd = period ? pathsAt(endOf(period)) : final
-      all.forEach((c, i) => {
-        if ((author !== undefined && c.email !== author) || (period && times[i]! < period.from)) return
-        for (let k = starts[i]!; k < starts[i + 1]!; k++) {
-          const file = fileAt[k]!
-          if (!path || isUnder[thenAt[k]!] || isUnder[atEnd[file]!] || isUnder[final[file]!]) visit(c, file)
+    work(selection, visit) {
+      eachFile(selection, (i, file) => visit(all[i]!, file))
+    },
+    workDirs(selection, visit) {
+      /** The last Contribution visited for each Directory. */
+      const counted = new Map<string, number>()
+      eachFile(selection, (i, _, ...at) => {
+        for (const p of at) {
+          if (p === NONE) continue
+          for (const dir of dirsOf(p)) {
+            if (counted.get(dir) === i) continue
+            counted.set(dir, i)
+            visit(all[i]!, dir)
+          }
         }
       })
     },
