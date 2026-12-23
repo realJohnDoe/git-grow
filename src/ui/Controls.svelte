@@ -6,7 +6,7 @@
   import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, PICKED_COLOR, TOP_COLORS, count, headlineText, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
+  import { OTHERS_COLOR, count, headlineText, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -27,8 +27,8 @@
   /** How many months a bar covers. */
   const months = $derived(view.timeline ? barMonths(view.timeline) : 3)
   const answer = $derived(shown.answer)
-  const top = $derived(shown.top)
-  const color = (email: string) => personColor(email, top, view.author?.email)
+  const top = $derived(answer?.top ?? [])
+  const color = (email: string) => personColor(email, top, shown.colors, view.author?.email)
   // The key shows the shades of the selected person's colour, else of grey.
   const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
@@ -121,8 +121,8 @@
     const span = tl.end - tl.start
     const x = (ms: number) => Math.min(1, Math.max(0, span > 0 ? (ms - tl.start) / span : 0)) * width
     const max = Math.max(1, ...bars.map((b) => b.total))
-    const rest = view.author && !top.some((a) => a?.email === view.author?.email) ? PICKED_COLOR : OTHERS_COLOR
-    const colors = [...TOP_COLORS, rest]
+    // With an Author selected, the rest is them or nobody.
+    const colors = [...top.map((a) => color(a.email)), view.author ? color(view.author.email) : OTHERS_COLOR]
     const scale = (HEIGHT - 4) / max
     for (const b of bars) {
       const from = x(b.from)
@@ -133,7 +133,7 @@
       let y = HEIGHT - 2
       b.counts.forEach((n, i) => {
         if (!n) return
-        ctx.fillStyle = colors[i] ?? rest
+        ctx.fillStyle = colors[i]!
         const h = Math.max(1, n * scale)
         ctx.fillRect(from, y - h, w, h)
         y -= h
@@ -226,8 +226,9 @@
 {#snippet peopleKey()}
   {#if !view.author && answer}
     <div class="key">
-      {#each top as a, i (i)}
-        <span>{#if a}<i style:background={TOP_COLORS[i]}></i><Name text={a.name} />{/if}</span>
+      <!-- Always three places, so that nothing moves when there are fewer Authors. -->
+      {#each [top[0], top[1], top[2]] as a, i (i)}
+        <span>{#if a}<i style:background={color(a.email)}></i><Name text={a.name} />{/if}</span>
       {/each}
       <span><i style:background={OTHERS_COLOR}></i>Others</span>
     </div>

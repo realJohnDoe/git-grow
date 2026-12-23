@@ -38,8 +38,8 @@ export const view = $state<{
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
-  /** The three Authors with the most Contributions in the period and Directory, whichever Author is selected. Each keeps their place, which is their colour, so one can be empty. */
-  top = $state.raw<(Author | undefined)[]>([])
+  /** The colour of each Author by email, the same for as long as the repository is open. */
+  colors: ReadonlyMap<string, string> = $state.raw(new Map())
 }
 export const shown = new Shown()
 

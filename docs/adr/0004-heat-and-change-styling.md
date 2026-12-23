@@ -35,6 +35,17 @@ The person colours went to the three Authors with the most Contributions of all 
 
 Rejected: the three who lead the most Files, by Heat share. It coloured much more of a large repository (41% of django's Files), but the coloured people could be far down the list, which was unintuitive. The price is that nearly all of django is grey at all time.
 
+## Amendment: a fixed colour per Author (issue #104)
+
+One colour could be one person in 2012 and another in 2020. The maintainer now wants a colour to always mean the same person. This **replaces the rule above on keeping and passing on colours**; still only the top three in view are coloured.
+
+- **Every Author has a colour of their own**, never given to anyone else in the repository. It depends only on the History File, not on what is or was shown.
+- **Whoever is ever in the top three of the whole repository**, for any period from the first Commit, gets the first colours, most Contributions first, then everyone else in the same order. At most eight Authors per Example Repo are ever in it.
+- **The first eight colours are well apart**, chosen by a search in OKLab: at least 18 (times 100) with full colour vision, 10 with red- or green-blindness and 8 with blue-blindness. The first three, which all time shows, are at least 23, 20 and 15 apart. They differ in lightness too, as hue alone does not separate eight colours for colour-blind people. Sixteen more colours follow, then generated ones.
+- **The top three are listed in Who's order** in the key and the bars, as places no longer carry a colour.
+
+The price: inside some Directories, two of the three can have similar colours, and the lighter and darker colours can look a little more or less hot than they are.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.
