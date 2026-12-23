@@ -118,7 +118,7 @@
   })
 
   const lists = $derived({
-    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', base: view.path },
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', base: view.path, landed: shown.landed },
     who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '' },
   })
 
