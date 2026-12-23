@@ -38,7 +38,7 @@ export interface Layout {
   find(path: string): number
 }
 
-const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
 /**
  * Lays out the trees whose Files are at any of `allPaths`. Sorting those once is what makes a

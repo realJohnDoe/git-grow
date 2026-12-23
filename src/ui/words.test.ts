@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryOf, headlineText, matching, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect } from './words.ts'
+import { directoryOf, headlineText, matching, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -93,5 +93,13 @@ describe('matching', () => {
     expect(matching(rows, 'LOVE')).toEqual(rows.slice(0, 2))
     expect(matching(rows, 'nobody')).toEqual(rows.slice(0, 1))
     expect(matching(rows, '')).toBe(rows)
+  })
+})
+
+describe('touches', () => {
+  it('flashes the row of a changed File, and of the Directories it is under, by whole segments', () => {
+    const changed = ['src/flask/app.py', 'docs']
+    expect(['src', 'src/flask', 'src/flask/app.py', 'docs'].filter((row) => touches(changed, row))).toHaveLength(4)
+    expect(['sr', 'src/flask/app', 'tests', '..'].filter((row) => touches(changed, row))).toEqual([])
   })
 })

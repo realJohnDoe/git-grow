@@ -20,8 +20,9 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte'
+  import { DURATION } from '../effects'
   import Name from './Name.svelte'
-  import { matching } from './words.ts'
+  import { matching, touches } from './words.ts'
 
   let {
     rows,
@@ -31,6 +32,7 @@
     base = '',
     titled = false,
     selection,
+    landed,
   }: {
     rows: Row[]
     label: string
@@ -43,6 +45,8 @@
     titled?: boolean
     /** What is selected in this list, shown beside the heading with a button that clears it. */
     selection?: { value: string; clear(): void }
+    /** For rows keyed by Path: what just changed, and when. Those rows flash. */
+    landed?: { paths: readonly string[]; at: number }
   } = $props()
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
@@ -94,6 +98,20 @@
     await tick()
     ;(field ?? box)?.focus()
   }
+
+  // Also when other rows come into view, so that one that is new with the change still flashes for the rest of the time.
+  $effect(() => {
+    void [found, first, last]
+    if (!box || !landed) return
+    const elapsed = performance.now() - landed.at
+    if (elapsed >= DURATION.modified) return
+    for (const el of box.querySelectorAll<HTMLElement>('.row')) {
+      if (!touches(landed.paths, el.dataset.key!)) continue
+      for (const a of el.getAnimations()) a.cancel()
+      // The colour of the tree's ring, faint. The keyframes end at the row's own background.
+      el.animate([{ backgroundColor: 'rgb(236 255 240 / 14%)', offset: 0 }], { duration: DURATION.modified, delay: -elapsed })
+    }
+  })
 
   async function move(to: number) {
     chosen = Math.min(found.length - 1, Math.max(0, to))
@@ -194,6 +212,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
           id="{label}-row-{first + i}"
+          data-key={row.key}
           class={['row', row.selected && 'selected', focused && first + i === active && 'active']}
           role="option"
           tabindex="-1"

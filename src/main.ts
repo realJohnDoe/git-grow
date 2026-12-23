@@ -110,8 +110,10 @@ function seek(time: number, now = performance.now()) {
     view.files = files.length
     motion.go(files, now)
   })
-  if (forward) timed('effects', () => effects.start(changesAt(index), motion, now))
-  else effects.clear()
+  if (forward) {
+    timed('effects', () => effects.start(changesAt(index), motion, now))
+    shown.landed = { paths: effects.list.map((e) => e.path), at: now }
+  } else effects.clear()
   dirty = true
 }
 

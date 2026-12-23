@@ -62,7 +62,7 @@ interface Bumps {
   sums: number[]
 }
 
-/** A File's counted Heat, and the Author with the largest share of it. */
+/** The counted Heat of a File or Directory, and the Author with the largest share of it. */
 export interface FileHeat {
   heat: number
   email: string
@@ -72,18 +72,22 @@ export interface FileHeat {
 export type HeatAt = (file: number, t: number) => FileHeat | undefined
 
 /**
- * The Heat of each File from the Contributions `work` visits, oldest first: one bump per
- * Contribution and File.
+ * The Heat of each File, or Directory, from the Contributions `work` visits, oldest first: one bump
+ * per visit. Of equal shares, whoever got there first stays, unless `outranks` puts the other first.
  *
- * Heat halves for everyone alike, so who has the most only changes with a new Contribution, and of
- * equal shares whoever got there first stays. That is worked out here for each one, so asking is one binary search.
+ * Heat halves for everyone alike, so who has the most only changes with a new Contribution. That is
+ * worked out here for each one, so asking is one binary search.
  */
-function buildFileHeat(history: History, work: (visit: (contribution: Contribution, file: number) => void) => void): HeatAt {
+function buildFileHeat<K = number>(
+  history: History,
+  work: (visit: (contribution: Contribution, key: K) => void) => void,
+  outranks: (a: string, b: string) => boolean = () => false,
+): (key: K, t: number) => FileHeat | undefined {
   const weight = weigher(history)
   /** `leaders[k]` leads after the first k + 1 bumps. */
-  const files = new Map<number, Bumps & { leaders: string[] }>()
-  /** The summed weights of each Author's bumps, per File. */
-  const shares = new Map<number, Map<string, number>>()
+  const files = new Map<K, Bumps & { leaders: string[] }>()
+  /** The summed weights of each Author's bumps, per key. */
+  const shares = new Map<K, Map<string, number>>()
   work(({ date, email }, id) => {
     let file = files.get(id)
     let by = shares.get(id)
@@ -98,7 +102,8 @@ function buildFileHeat(history: History, work: (visit: (contribution: Contributi
     const leader = file.leaders[file.leaders.length - 1]
     file.times.push(time)
     file.sums.push(file.sums[file.sums.length - 1]! + bump)
-    file.leaders.push(leader === undefined || share > by.get(leader)! ? email : leader)
+    const most = leader === undefined ? 0 : by.get(leader)!
+    file.leaders.push(share > most || (share === most && outranks(email, leader!)) ? email : leader!)
   })
   return (id, t) => {
     const file = files.get(id)
@@ -146,4 +151,21 @@ export function buildHeat(history: History, contributions: Contributions): (sele
     const whole = contributions.holds(path, period)
     return (file, t) => (whole(file) ? all : past)(file, t)
   }
+}
+
+/** The Heat of a Directory at time `t`; nothing if no counted Contribution has touched it by then. */
+export type DirHeatAt = (path: string, t: number) => FileHeat | undefined
+
+/**
+ * The Heat of each Directory for a selection, as of its row in Where: a Contribution counts once
+ * per Directory, however many Files it touched there.
+ */
+export function buildDirHeat(history: History, contributions: Contributions): (selection: Selection) => DirHeatAt {
+  const count = latest((author: string | undefined, path: string | undefined, from: number | undefined, to: number | undefined): DirHeatAt =>
+    buildFileHeat<string>(history, (visit) =>
+      contributions.workDirs({ author, path, period: from === undefined ? undefined : { from, to: to! } }, visit),
+      contributions.outranks,
+    ),
+  )
+  return ({ author, path, period }) => count(author, path, period?.from, period?.to)
 }

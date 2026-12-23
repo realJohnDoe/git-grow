@@ -40,6 +40,8 @@ class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
   /** The colour of each Author by email, the same for as long as the repository is open. */
   colors: ReadonlyMap<string, string> = $state.raw(new Map())
+  /** The Paths the tree's effects last started on, and when, for the rows to flash with them. */
+  landed: { paths: readonly string[]; at: number } = $state.raw({ paths: [], at: -Infinity })
 }
 export const shown = new Shown()
 

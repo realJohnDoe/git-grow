@@ -118,7 +118,7 @@
   })
 
   const lists = $derived({
-    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', base: view.path },
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', base: view.path, landed: shown.landed },
     who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
   })
 
@@ -226,7 +226,9 @@
 
   function jump(e: Event & { currentTarget: HTMLInputElement }) {
     const ms = Date.parse(e.currentTarget.value)
-    if (!Number.isNaN(ms) && view.timeline) actions.moveEnd(ms)
+    // The end is the last millisecond of the chosen UTC day, so that its Commits are included.
+    // It stays in that day, so the date field keeps showing it.
+    if (!Number.isNaN(ms) && view.timeline) actions.moveEnd(ms + 86_400_000 - 1)
   }
 </script>
 

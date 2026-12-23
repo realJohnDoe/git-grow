@@ -42,6 +42,9 @@ export function matching<R extends { name: string; up?: boolean }>(rows: R[], te
   return part ? rows.filter((r) => r.up || r.name.toLowerCase().includes(part)) : rows
 }
 
+/** Whether one of the changed Paths is the row's Path or under it. */
+export const touches = (changed: readonly string[], row: string) => changed.some((path) => path === row || path.startsWith(row + '/'))
+
 /** A period by the years it touches. */
 export function periodText(p: Period): string {
   const [a, b] = [p.from, p.to - 1].map((ms) => new Date(ms).getUTCFullYear())
