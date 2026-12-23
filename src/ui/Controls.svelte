@@ -121,7 +121,9 @@
     const bars = answer?.bars ?? []
     const span = tl.end - tl.start
     const x = (ms: number) => Math.min(1, Math.max(0, span > 0 ? (ms - tl.start) / span : 0)) * width
-    const max = Math.max(1, ...bars.map((b) => b.total))
+    // With an Author selected, the bars hold only their work, spread over all slots: scale to the highest of those sums.
+    const height = (b: (typeof bars)[number]) => (view.author ? b.counts.reduce((a, n) => a + n, 0) : b.total)
+    const max = Math.max(1, ...bars.map(height))
     // With an Author selected, the rest is them or nobody.
     const colors = [...top.map((a) => color(a.email)), view.author ? color(view.author.email) : OTHERS_COLOR]
     const scale = (HEIGHT - 4) / max
@@ -129,8 +131,6 @@
       const from = x(b.from)
       const to = x(b.to)
       const w = Math.max(1, to - from - 1)
-      ctx.fillStyle = '#2a333d'
-      if (view.author) ctx.fillRect(from, HEIGHT - 4 - b.total * scale, w, b.total * scale)
       let y = HEIGHT - 2
       b.counts.forEach((n, i) => {
         if (!n) return
