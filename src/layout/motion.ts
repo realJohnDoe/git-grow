@@ -1,5 +1,5 @@
 import type { HistoryFileEntry } from '../history'
-import type { Box, Layout, Position } from './index.ts'
+import type { Box, Layout, Position, Rule } from './index.ts'
 
 /** The tween between two Commits' layouts, at most this long. */
 export const TWEEN_MS = 350
@@ -29,7 +29,7 @@ export class Motion {
   private start = 0
   private duration = 1
 
-  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[]) => Layout) {
+  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[], rule?: Rule) => Layout) {
     this.layout = layoutAt([])
     this.from = this.layout.xy
     this.fromBox = this.layout.box
@@ -37,10 +37,10 @@ export class Motion {
   }
 
   /** Starts the tween to the tree of `files`, `duration` ms from `now`. */
-  go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS) {
+  go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS, rule?: Rule) {
     const before = (this.before = { layout: this.layout, xy: this.at(now) })
     this.fromBox = this.box(now)
-    const to = this.layoutAt(files)
+    const to = this.layoutAt(files, rule)
     /** The index each File had before, by File id. */
     const was = new Int32Array(1 + Math.max(maxOf(before.layout.files), maxOf(to.files))).fill(-1)
     for (let i = before.layout.directories; i < before.layout.files.length; i++) was[before.layout.files[i]!] = i
@@ -58,7 +58,7 @@ export class Motion {
     this.from = from
     this.shown = new Float32Array(from.length)
     this.start = now
-    this.duration = Math.max(1, Math.min(duration, TWEEN_MS))
+    this.duration = Math.max(1, duration)
   }
 
   /**

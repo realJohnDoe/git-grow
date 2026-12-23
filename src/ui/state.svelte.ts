@@ -19,6 +19,8 @@ export const view = $state<{
   playing: boolean
   /** The tree is zoomed or panned. */
   moved: boolean
+  /** PROTOTYPE: a Directory is selected and the variant shows it larger. */
+  focused: boolean
   /** The Example Repos for the menu, and the menu's value. */
   repos: { name: string; label: string }[]
   repo: string
@@ -33,7 +35,7 @@ export const view = $state<{
   /** The selected Path; `''` is everywhere. */
   path: string
   tab: Tab
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where' })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, focused: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where' })
 
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {

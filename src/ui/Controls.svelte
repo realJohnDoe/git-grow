@@ -291,8 +291,11 @@
 
   <div id="stage">
     <div id="panel" hidden></div>
-    {#if view.moved}
-      <button type="button" class="whole" onclick={actions.showTree}>Show whole tree</button>
+    {#if view.focused && parentOf(view.path)}
+      <button type="button" class="whole up" onclick={() => actions.pickPath(parentOf(view.path))}>↑ {parentOf(view.path).split('/').pop()}</button>
+    {/if}
+    {#if view.moved || view.focused}
+      <button type="button" class="whole" onclick={actions.showTree}>{view.focused ? 'Whole tree' : 'Show whole tree'}</button>
     {/if}
     {#if !wide.current}{@render shadeKey()}{/if}
   </div>
@@ -388,7 +391,8 @@
 
 <style>
   #app {
-    height: 100dvh;
+    /* PROTOTYPE: 48px for the switcher. */
+    height: calc(100dvh - 48px);
     display: flex;
     flex-direction: column;
     /* A small phone has no room for everything above the lists, so the page scrolls. */
@@ -457,6 +461,14 @@
     font-size: 14px;
     font-weight: 400;
     cursor: pointer;
+  }
+  .up {
+    right: auto;
+    left: 8px;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .words {
     flex: none;

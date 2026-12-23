@@ -6,6 +6,8 @@ import type { Layout } from '../layout'
 const TEXTURE_RADIUS = 64
 const FILE = { radius: 5, color: 0x7fd1ae }
 const DIRECTORY = { radius: 4, color: 0x5b6d80 }
+/** PROTOTYPE: a closed Directory grows with the logarithm of the Files under it: 7 for one, 20 for 4,000. */
+const closedRadius = (files: number) => 7 + 1.1 * Math.log2(files)
 const EDGE_COLOR = 0x2a333d
 /** The tint a moved File starts with, fading back to its own colour; and the colour of a modified ring. */
 const MOVED_TINT = 0xff70d4
@@ -19,7 +21,7 @@ const mix = (a: number, b: number, f: number) =>
 
 /** Particles whose position, size, angle, tint and alpha may change every frame without a rebuild. */
 const layer = () =>
-  new ParticleContainer({ dynamicProperties: { position: true, vertex: true, rotation: true, color: true } })
+  new ParticleContainer({ dynamicProperties: { position: true, vertex: true, rotation: true, color: true, uvs: true } })
 
 /** Gives a layer `count` particles, keeping the ones it has. */
 function resize(layer: ParticleContainer, count: number, make: () => Particle) {
@@ -51,17 +53,25 @@ export class Scene {
   private readonly edges = layer()
   private readonly circles = layer()
   private readonly circle: Texture
+  /** PROTOTYPE: a disc in a ring, for closed Directories. */
+  private readonly ringed: Texture
 
   constructor(renderer: Renderer) {
     const disc = new Graphics().circle(0, 0, TEXTURE_RADIUS).fill(0xffffff)
+    // Both shapes are in one texture, as all particles of a layer must share it.
+    const far = 2 * TEXTURE_RADIUS + 4
+    disc.circle(far, 0, 0.62 * TEXTURE_RADIUS).fill(0xffffff)
+    disc.circle(far, 0, 0.9 * TEXTURE_RADIUS).stroke({ width: 0.17 * TEXTURE_RADIUS, color: 0xffffff })
     const r = TEXTURE_RADIUS + 2
-    this.circle = renderer.generateTexture({
+    const both = renderer.generateTexture({
       target: disc,
-      frame: new Rectangle(-r, -r, 2 * r, 2 * r),
+      frame: new Rectangle(-r, -r, 4 * r, 2 * r),
       antialias: true,
       textureSourceOptions: { autoGenerateMipmaps: true },
     })
     disc.destroy()
+    this.circle = new Texture({ source: both.source, frame: new Rectangle(0, 0, 2 * r, 2 * r) })
+    this.ringed = new Texture({ source: both.source, frame: new Rectangle(2 * r, 0, 2 * r, 2 * r) })
     this.circles.particleChildren = this.nodes
     this.edges.particleChildren = this.lines
     this.root.addChild(this.edges, this.circles, this.overlay)
@@ -77,18 +87,26 @@ export class Scene {
     // A reused particle may have been another kind of Node, or in the middle of an effect.
     for (let i = 0; i < count; i++) {
       const node = this.nodes[i]!
+      node.texture = layout.closed[i] ? this.ringed : this.circle
       node.scaleX = node.scaleY = this.look(i).radius / TEXTURE_RADIUS
     }
   }
 
   private look(id: number) {
+    const closed = this.layout!.closed[id]
+    if (closed) return { radius: closedRadius(closed), color: DIRECTORY.color }
     return id < this.layout!.directories ? DIRECTORY : FILE
   }
 
+  /** PROTOTYPE: the radius of a Node, in the drawing's units. */
+  radius(id: number) {
+    return this.look(id).radius
+  }
+
   /** Colours every Node: Files by `fileColor`, given the File id, Directories always the same. */
-  tint(fileColor: (file: number) => number) {
-    const { files, directories } = this.layout!
-    this.colors = Array.from(files, (file, i) => (i < directories ? DIRECTORY.color : fileColor(file)))
+  tint(fileColor: (file: number) => number, closedColor: (path: string) => number) {
+    const { files, directories, closed, paths } = this.layout!
+    this.colors = Array.from(files, (file, i) => (closed[i] ? closedColor(paths[i]!) : i < directories ? DIRECTORY.color : fileColor(file)))
     for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = this.colors[i]!
   }
 
