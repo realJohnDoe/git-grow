@@ -11,6 +11,7 @@ import { loadHistory, type History, type HistoryChange } from './history'
 import { buildLayouts, type Box, type Layout, type Rule } from './layout'
 import { Motion, TWEEN_MS } from './layout/motion.ts'
 import { buildDirHeat, type DirHeatAt } from './prototype/dirheat.ts'
+import { BUNDLE, lookOf, planLayout, type Plan } from './prototype/plan.ts'
 import { proto, protoActions } from './prototype/state.svelte.ts'
 import Switcher from './prototype/Switcher.svelte'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
@@ -45,7 +46,10 @@ const picker = document.querySelector<HTMLInputElement>('#picker')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const scene = new Scene(app.renderer)
 const ring = new Graphics()
+/** PROTOTYPE: rings and arcs, under everything. */
+const shape = new Graphics()
 scene.root.addChild(ring)
+scene.root.addChildAt(shape, 0)
 app.stage.addChild(scene.root)
 /** The names of the top-level Directories around the tree, in screen space. */
 const names = new Container()
@@ -88,11 +92,18 @@ let dirHeatOf: ((author: string | undefined) => DirHeatAt) | undefined
 let labelsOf: { layout: Layout; focus: number; kids: number[]; around: number[] } | undefined
 
 /** The Directory the tree makes room for: the selected one, or the one the selected File is in. */
-const focusPath = () => (proto.variant === 'today' ? '' : everyPath.has(view.path) ? parentOf(view.path) : view.path)
+const focusPath = () => (everyPath.has(view.path) ? parentOf(view.path) : view.path)
 /** The Directory the camera goes to. */
-const cameraPath = () => (proto.variant === 'zoom' || proto.variant === 'limit' ? (everyPath.has(view.path) && !proto.fileZoom ? '' : focusPath()) : '')
-const rule = (): Rule | undefined =>
-  proto.variant === 'limit' || proto.variant === 'unfold' ? { limit: proto.limit, focus: focusPath(), unfold: proto.variant === 'unfold' } : undefined
+const cameraPath = () => ''
+const fresh = () => proto.variant !== 'before'
+/** Room for the names around the tree and the details under it. */
+const ROOM_AROUND = 20
+const rule = (): Rule | Plan => {
+  if (!fresh()) return { limit: 100, focus: focusPath(), unfold: true }
+  // In steps, so that a small change of the canvas does not change the tree.
+  const room = Math.floor((Math.min(app.screen.width, app.screen.height - PANEL) / 2 - ROOM_AROUND) / 8) * 8
+  return { focus: focusPath(), room: Math.max(60, room), centre: proto.centre, levels: proto.levels, size: proto.size }
+}
 /** The rule the layout shown was made with. */
 let ruled = ''
 
@@ -103,6 +114,7 @@ function relayout() {
   if (JSON.stringify(next) === ruled) return
   ruled = JSON.stringify(next)
   effects.clear()
+  built = undefined
   motion.go(history.filesAt(view.index), reducedMotion.matches ? -Infinity : performance.now(), ZOOM_MS, next)
 }
 
@@ -117,6 +129,7 @@ function takeOver() {
 
 protoActions.changed = () => {
   takeOver()
+  built = undefined
   relayout()
   tinted = undefined
   dirty = true
@@ -148,7 +161,7 @@ function look(now: number, width: number, height: number): Camera {
     const id = path ? layout.find(path) : 0
     const near = id > 0
     const turned = aim?.path !== path || aim.near !== near
-    if (turned || proto.follow || !near) aim = { box: near ? boxOf(layout, id) : layout.box, near, path, layout }
+    if (turned || !near) aim = { box: near ? boxOf(layout, id) : layout.box, near, path, layout }
     else aim = { ...aim!, layout }
     // As long as the Nodes take, and at once when they move at once.
     cameraFrom = reducedMotion.matches || (!turned && !motion.moving(now)) ? undefined : camera
@@ -157,8 +170,8 @@ function look(now: number, width: number, height: number): Camera {
   }
   const { box, near } = aim
   const [w, h] = [box.x1 - box.x0 + 2 * PAD, box.y1 - box.y0 + 2 * PAD]
-  const tight = near || (proto.variant === 'unfold' && view.path !== '')
-  const [roomX, roomY] = tight ? [FOCUS_ROOM, FOCUS_ROOM] : [ROOM_X, ROOM_Y]
+  const tight = near || fresh() || view.path !== ''
+  const [roomX, roomY] = tight ? [fresh() ? ROOM_AROUND : FOCUS_ROOM, fresh() ? ROOM_AROUND : FOCUS_ROOM] : [ROOM_X, ROOM_Y]
   const scale = Math.min(near ? MAX_FOCUS_FIT : MAX_FIT, Math.max(0.05, Math.min((width - 2 * roomX) / w, (height - (tight ? PANEL : 0) - 2 * roomY) / h)))
   const to = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 + (tight ? PANEL / 2 / scale : 0), u: 1 / scale }
   const t = Math.min(1, (now - cameraStart) / cameraMs)
@@ -232,6 +245,119 @@ function drawNamesInside(width: number, height: number) {
   for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
 }
 
+/** Where each arc is, to move it from there to its next place. */
+let arcsFrom = new Map<string, { a0: number; a1: number; d: number }>()
+let arcsNow = new Map<string, { a0: number; a1: number; d: number }>()
+
+/** Draws faint rings, one per level, and the Directories as arcs. */
+function drawShape(cx: number, cy: number, now: number) {
+  shape.clear()
+  const look = lookOf(built)
+  if (!built || !look) return
+  const { spans, directories, closed } = built
+  if (!scene.arcs) {
+    look.rings.forEach((d, i) => shape.circle(cx, cy, d).stroke({ width: 1, color: 0x8294a6, alpha: Math.max(0.1, 0.26 - 0.07 * i) }))
+    return
+  }
+  const e = motion.eased(now)
+  for (let i = 1; i < directories; i++) {
+    const to = { a0: spans[2 * i]!, a1: spans[2 * i + 1]!, d: look.distance[i]! }
+    const mid = (to.a0 + to.a1) / 2
+    const from = arcsFrom.get(built.paths[i]!) ?? { a0: mid, a1: mid, d: to.d }
+    const at = { a0: from.a0 + (to.a0 - from.a0) * e, a1: from.a1 + (to.a1 - from.a1) * e, d: from.d + (to.d - from.d) * e }
+    arcsNow.set(built.paths[i]!, at)
+    const level = look.levels[i]!
+    // Open ones are thick outlines of what they hold, thinner with every level; closed ones are solid and coloured.
+    const width = closed[i] ? (level < 0 ? 5 : 13) : level < 0 ? 3 : Math.max(3, 9 - 2 * level)
+    const space = Math.min(1.5 / at.d, (at.a1 - at.a0) / 4)
+    const [a0, a1] = [at.a0 + space - Math.PI / 2, at.a1 - space - Math.PI / 2]
+    if (a1 <= a0) continue
+    shape.moveTo(cx + at.d * Math.cos(a0), cy + at.d * Math.sin(a0)).arc(cx, cy, at.d, a0, a1).stroke({ width, color: scene.color(i) })
+  }
+  shape.circle(cx, cy, 5).fill(0xf2f6fa)
+}
+
+const LEVEL_STYLES = [
+  new TextStyle({ fontSize: 15, fontWeight: '700', fill: '#ffffff', stroke: { color: '#0c0f13', width: 4 } }),
+  new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#dbe4ec', stroke: { color: '#0c0f13', width: 4 } }),
+  new TextStyle({ fontSize: 11, fontWeight: '500', fill: '#9fb0c0', stroke: { color: '#0c0f13', width: 3 } }),
+]
+
+/** Names what is directly in the selected Directory, larger, and then what is in that, smaller, where there is room. */
+function drawNamesByLevel(width: number, height: number) {
+  const layout = built!
+  const look = lookOf(layout)!
+  const wanted: number[] = []
+  for (let i = 0; i < layout.directories; i++) if (look.levels[i]! >= 0 && look.levels[i]! <= 2 && layout.paths[i]) wanted.push(i)
+  wanted.sort((a, b) => look.levels[a]! - look.levels[b]! || look.counts[b]! - look.counts[a]!)
+  const { x: ox, y: oy } = scene.root.position
+  const scale = scene.root.scale.x
+  const taken: Box[] = [...stage.querySelectorAll<HTMLElement>('.whole')].map((b) => ({ x0: b.offsetLeft, y0: b.offsetTop, x1: b.offsetLeft + b.offsetWidth, y1: b.offsetTop + b.offsetHeight }))
+  if (key.x < width) taken.push({ x0: key.x, y0: key.y, x1: width, y1: height })
+  const bottom = height - (panel.hidden ? 0 : panel.offsetHeight + 4)
+  const [mx, my] = [ox + scene.nodes[0]!.x * scale, oy + scene.nodes[0]!.y * scale]
+  const dots = scene.nodes.map((n, id) => ({ id, x: ox + n.x * scale, y: oy + n.y * scale, r: look.levels[id]! < 0 ? 0 : (scene.arcs && id < layout.directories ? 6 : scene.radius(id)) * scale }))
+  let used = 0
+  for (const id of wanted) {
+    const level = look.levels[id]!
+    const node = scene.nodes[id]!
+    const [x, y] = [ox + node.x * scale, oy + node.y * scale]
+    if (x < 0 || y < 0 || x > width || y > height) continue
+    const path = layout.paths[id]!
+    const bundle = look.bundles.get(path)
+    // The headline names the selected Directory, and its name would cover the middle of the tree.
+    if (level === 0) {
+      tappable.push({ path, box: { x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 } })
+      continue
+    }
+    const label = (names.children[used] as Text | undefined) ?? names.addChild(new Text({ text: '' }))
+    label.text = bundle?.label ?? path.slice(path.lastIndexOf('/') + 1)
+    label.style = LEVEL_STYLES[bundle ? 2 : level]!
+    const [w, h] = [label.width, label.height]
+    const r = (scene.arcs ? 7 : scene.radius(id)) * scale + 2
+    // Away from the middle for what ends there, else above or below; the first place that is free.
+    const far = Math.hypot(x - mx, y - my) || 1
+    const [dx, dy] = [(x - mx) / far, (y - my) / far]
+    const out = r + (Math.abs(dx) * w + Math.abs(dy) * h) / 2
+    const places = [[x + dx * out, y + dy * out], [x, y - r - h / 2], [x, y + r + h / 2], [x - dx * out, y - dy * out]]
+    if (layout.closed[id]) places.pop()
+    else places.push(places.shift()!)
+    if (!layout.closed[id] && level === 1) {
+      // The heading of its part of the circle, outside of everything in it.
+      const [a0, a1] = [layout.spans[2 * id]!, layout.spans[2 * id + 1]!]
+      let edge = 0
+      layout.paths.forEach((p, i) => {
+        if (p.startsWith(path + '/')) edge = Math.max(edge, look.distance[i]!)
+      })
+      const rim = edge * scale + 9
+      const outside = [0.5, 0.3, 0.7, 0.1, 0.9].map((f) => {
+        const [sx, sy] = [Math.sin(a0 + f * (a1 - a0)), -Math.cos(a0 + f * (a1 - a0))]
+        const reach = rim + (Math.abs(sx) * w + Math.abs(sy) * h) / 2
+        return [mx + sx * reach, my + sy * reach]
+      })
+      places.unshift(...outside)
+    }
+    let box: Box | undefined
+    for (const [px, py] of places as [number, number][]) {
+      const x0 = Math.max(3, Math.min(width - w - 3, px - w / 2))
+      const y0 = Math.max(1, Math.min(bottom - h - 1, py - h / 2))
+      const b = { x0, x1: x0 + w, y0, y1: y0 + h }
+      if (taken.some((t) => b.x0 < t.x1 + 2 && t.x0 < b.x1 + 2 && b.y0 < t.y1 && t.y0 < b.y1)) continue
+      // Not over another Node either.
+      if (dots.some((c) => c.id !== id && Math.hypot(c.x - Math.max(b.x0, Math.min(b.x1, c.x)), c.y - Math.max(b.y0, Math.min(b.y1, c.y))) < c.r)) continue
+      box = b
+      break
+    }
+    if (!box) continue
+    taken.push(box)
+    label.position.set(box.x0, box.y0)
+    label.visible = true
+    tappable.push({ path, box })
+    used++
+  }
+  for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
+}
+
 /** The Path whose name is at a point: right on it, or with `near` within a finger's reach of it. */
 function nameAt(at: Point, near: boolean): string | undefined {
   let best: { path: string; d: number } | undefined
@@ -250,7 +376,11 @@ function visibleChanges(changes: readonly HistoryChange[], layout: Layout): Hist
   const rung = new Set<string>()
   for (const c of changes) {
     let path = c.path
-    while (path && layout.find(path) < 0) path = parentOf(path)
+    while (path && layout.find(path) < 0) {
+      path = parentOf(path)
+      // It may be in the "+N" Node there.
+      if (layout.find(path) >= 0 && layout.find(path + BUNDLE) >= 0 && !layout.closed[layout.find(path)]) path += BUNDLE
+    }
     if (!layout.closed[layout.find(path)]) out.push(c)
     else if (!rung.has(path)) {
       rung.add(path)
@@ -264,7 +394,7 @@ function visibleChanges(changes: readonly HistoryChange[], layout: Layout): Hist
 let history: History | undefined
 /** The Heat of each File, counting what is selected. */
 let fileHeat: HeatAt | undefined
-let motion = new Motion(buildLayouts([]))
+let motion = new Motion<Rule | Plan>(buildLayouts([]) as never)
 const gestures = new Gestures()
 const effects = new Effects()
 /** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
@@ -332,7 +462,7 @@ let lastTap: string | undefined
 
 function choose(author: Author | undefined, path: string) {
   lastTap = undefined
-  const moves = path !== view.path && proto.variant !== 'today'
+  const moves = path !== view.path
   if (moves) takeOver()
   view.author = author
   view.path = path
@@ -438,7 +568,23 @@ function fileColor(file: number) {
 }
 
 /** PROTOTYPE: the colour of a closed Directory, from the work under it. */
-function closedColor(path: string) {
+function closedColor(path: string): number {
+  // A "+N" Node has the colour of the hottest thing in it.
+  const bundle = path.endsWith(BUNDLE) ? lookOf(motion.layout)?.bundles.get(path) : undefined
+  if (bundle) {
+    if (view.path && !path.startsWith(view.path + '/')) return NONE_COLOR
+    let [best, heat] = [NONE_COLOR, 0]
+    const heats = dirHeatOf!(view.author?.email)
+    for (const id of bundle.files) {
+      const h = fileHeat!(id, view.time)?.heat ?? 0
+      if (h > heat) [best, heat] = [fileColor(id), h]
+    }
+    for (const dir of bundle.dirs) {
+      const h = heats(dir, view.time)?.heat ?? 0
+      if (h > heat) [best, heat] = [closedColor(dir), h]
+    }
+    return best
+  }
   // Only the work in the selected Path counts, as for Files.
   if (view.path && !path.startsWith(view.path + '/') && path !== view.path) return NONE_COLOR
   const hit = dirHeatOf!(view.author?.email)(path, view.time)
@@ -453,6 +599,9 @@ function drawNow() {
   if (!history) return
   const rebuilt = built !== motion.layout
   if (rebuilt) {
+    arcsFrom = arcsNow
+    arcsNow = new Map()
+    scene.arcs = fresh() && proto.arcs
     scene.rebuild((built = motion.layout))
     let closed = 0
     for (const n of built.closed) if (n) closed++
@@ -488,7 +637,7 @@ function drawNow() {
   scene.root.scale.set(k * fit)
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
   app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
-  view.focused = proto.variant !== 'today' && view.path !== ''
+  view.focused = view.path !== ''
   view.moved = k !== 1 || gestures.view.x !== 0 || gestures.view.y !== 0
   scene.place(at, root.x, root.y, effects.live(now), now)
   placed = { paths: built!.paths, points: scene.nodes }
@@ -496,7 +645,9 @@ function drawNow() {
   drawSelection(root.x, root.y, box, k * fit)
   const [halfW, halfH] = [(w * fit) / 2, (h * fit) / 2]
   tappable = []
-  if (proto.variant !== 'today' && (view.focused || view.moved || cameraFrom)) drawNamesInside(width, height)
+  drawShape(root.x, root.y, now)
+  if (fresh()) drawNamesByLevel(width, height)
+  else if (view.focused || view.moved || cameraFrom) drawNamesInside(width, height)
   else drawNames(width, height, { x: cx + (root.x - cx) * fit, y: cy + (root.y - cy) * fit }, { x0: cx - halfW, y0: cy - halfH, x1: cx + halfW, y1: cy + halfH })
   showPanel()
 }
@@ -504,7 +655,8 @@ function drawNow() {
 /** Outlines the selected Directory's wedge around the Root at `(cx, cy)`, within `box`, or rings the selected File. */
 function drawSelection(cx: number, cy: number, box: Box, scale: number) {
   ring.clear()
-  const id = view.path && built ? built.find(view.path) : -1
+  // Colour and size say what is selected, without an outline; only a File still gets its ring.
+  const id = view.path && built && (!fresh() || everyPath.has(view.path)) ? built.find(view.path) : -1
   if (id < 0 || !built) return
   const stroke = { width: 2 / scale, color: '#f2f6fa' }
   if (id >= built.directories) {
@@ -677,11 +829,35 @@ function pick(at: Point): number | undefined {
   return id < 0 ? undefined : id
 }
 
+/** Selects a Directory. The one selected already leads up, and a "+N" Node to the Directory it is in. */
+function enter(path: string) {
+  const to = path.endsWith(BUNDLE) ? path.slice(0, -BUNDLE.length) : path
+  if (to !== view.path) choose(view.author, to)
+  else if (to === path && to) choose(view.author, parentOf(to))
+}
+
+/** The Path of the arc at a point of the canvas. */
+function arcAt(at: Point): string | undefined {
+  const look = lookOf(built)
+  if (!look || !proto.arcs) return undefined
+  const p = toDrawing(at)
+  const [dx, dy] = [p.x - scene.nodes[0]!.x, p.y - scene.nodes[0]!.y]
+  const d = Math.hypot(dx, dy)
+  const a = (Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI)
+  let best: { path: string; off: number } | undefined
+  for (let i = 1; i < built!.directories; i++) {
+    const off = Math.abs(look.distance[i]! - d)
+    if (off < 14 && a >= built!.spans[2 * i]! && a <= built!.spans[2 * i + 1]! && (!best || off < best.off)) best = { path: built!.paths[i]!, off }
+  }
+  return best?.path
+}
+
 function tapAt(at: Point) {
   // Right on a name, then on a Node, then beside a name.
   const id = pick(at)
-  const name = proto.variant === 'today' ? undefined : (nameAt(at, false) ?? (id === undefined ? nameAt(at, true) : undefined))
-  if (name !== undefined) return choose(view.author, name === view.path ? parentOf(name) : name)
+  const name = (nameAt(at, false) ?? arcAt(at) ?? (id === undefined ? nameAt(at, true) : undefined))
+  if (name !== undefined) return enter(name)
+  if (fresh() && id !== undefined && id < built!.directories) return enter(placed.paths[id]!)
   const node = id === undefined ? undefined : { path: placed.paths[id]!, file: id >= (built?.directories ?? 0) }
   const tap = tapSelect(node, lastTap)
   if (tap.path !== view.path) choose(view.author, tap.path)
@@ -748,7 +924,8 @@ function show(json: unknown) {
   history = loadHistory(json)
   hovered = built = wedge = info = topOf = lastTap = undefined
   everyPath = history.paths()
-  motion = new Motion(buildLayouts(everyPath))
+  const plain = buildLayouts(everyPath)
+  motion = new Motion<Rule | Plan>((files, rule) => (rule && 'room' in rule ? planLayout(files, rule) : plain(files, rule)))
   dirHeatOf = buildDirHeat(history)
   camera = cameraFrom = aim = labelsOf = undefined
   contributions = buildContributions(history)
@@ -785,7 +962,10 @@ app.ticker.add((ticker) => {
     dirty = moving
   }
 })
-app.renderer.on('resize', draw)
+app.renderer.on('resize', () => {
+  relayout()
+  draw()
+})
 const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
 const OWN = ''
 view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${release}` }))

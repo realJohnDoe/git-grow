@@ -1,25 +1,26 @@
 <!-- PROTOTYPE for issue #118, not for main: switches between the variants. -->
 <script lang="ts">
-  import { LIMITS, proto, set, VARIANTS } from './state.svelte.ts'
+  import { proto, set, VARIANTS } from './state.svelte.ts'
   let open = $state(false)
-  const limited = $derived(proto.variant === 'limit' || proto.variant === 'unfold')
-  const zooms = $derived(proto.variant === 'zoom' || proto.variant === 'limit')
 </script>
+
+{#snippet choice(name: string, options: [string, boolean, Partial<typeof proto>][])}
+  <div class="row">
+    <span>{name}</span>
+    {#each options as [label, on, change] (label)}
+      <button type="button" aria-pressed={on} onclick={() => set(change)}>{label}</button>
+    {/each}
+  </div>
+{/snippet}
 
 {#if open}
   <div class="more">
     <p>{VARIANTS.find((v) => v.id === proto.variant)?.about}</p>
-    {#if limited}
-      <div class="row">
-        <span>Nodes at most</span>
-        {#each LIMITS as n (n)}
-          <button type="button" aria-pressed={proto.limit === n} onclick={() => set({ limit: n })}>{n}</button>
-        {/each}
-      </div>
-    {/if}
-    {#if zooms}
-      <label><input type="checkbox" checked={proto.follow} onchange={(e) => set({ follow: e.currentTarget.checked })} /> Zoom follows the Directory while playing</label>
-      <label><input type="checkbox" checked={proto.fileZoom} onchange={(e) => set({ fileZoom: e.currentTarget.checked })} /> Picking a File zooms to its Directory</label>
+    {#if proto.variant !== 'before'}
+      {@render choice('Directories', [['Branches', !proto.arcs, { arcs: false }], ['Arcs', proto.arcs, { arcs: true }]])}
+      {@render choice('Selected', [['In place', !proto.centre, { centre: false }], ['In the middle', proto.centre, { centre: true }]])}
+      {@render choice('Levels', [['1', proto.levels === 1, { levels: 1 }], ['2', proto.levels === 2, { levels: 2 }], ['3', proto.levels === 3, { levels: 3 }], ['All that fit', proto.levels === 9, { levels: 9 }]])}
+      {@render choice('Nodes', [['More', proto.size === 0.7, { size: 0.7 }], ['Normal', proto.size === 1, { size: 1 }], ['Fewer', proto.size === 1.5, { size: 1.5 }]])}
     {/if}
     <p class="facts">{proto.facts}</p>
   </div>
@@ -80,14 +81,16 @@
     margin: 6px 0 0;
     font-size: 13px;
   }
-  .row,
-  label {
+  .row {
     display: flex;
     align-items: center;
     gap: 6px;
     min-height: 44px;
   }
+  .row span {
+    width: 76px;
+  }
   .row button {
-    padding: 0 9px;
+    padding: 0 8px;
   }
 </style>

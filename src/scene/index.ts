@@ -1,6 +1,7 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, Texture, type Renderer } from 'pixi.js'
 import { easeOutBack, progress, type Effect } from '../effects'
 import type { Layout } from '../layout'
+import { lookOf } from '../prototype/plan.ts'
 
 /** The radius of the circle texture, large enough to stay sharp at the deepest zoom. */
 const TEXTURE_RADIUS = 64
@@ -9,6 +10,9 @@ const DIRECTORY = { radius: 4, color: 0x5b6d80 }
 /** PROTOTYPE: a closed Directory grows with the logarithm of the Files under it: 7 for one, 20 for 4,000. */
 const closedRadius = (files: number) => 7 + 1.1 * Math.log2(files)
 const EDGE_COLOR = 0x2a333d
+/** PROTOTYPE: open Directories by how far they are under the selected one, and those around it. */
+const LEVEL_COLORS = [0xf2f6fa, 0xb4c1ce, 0x7f90a1, 0x5b6d80]
+const levelColor = (level: number) => (level < 0 ? 0x3d4957 : LEVEL_COLORS[Math.min(level, 3)]!)
 /** The tint a moved File starts with, fading back to its own colour; and the colour of a modified ring. */
 const MOVED_TINT = 0xff70d4
 const RING_COLOR = 0xecfff0
@@ -44,6 +48,8 @@ export class Scene {
   /** The edge to each Node from its Directory: edge `i` is Node `i + 1`'s, as the Root has none. */
   private readonly lines: Particle[] = []
   private layout: Layout | undefined
+  /** PROTOTYPE: Directories are drawn as arcs by main.ts, so they and the edges are hidden here. */
+  arcs = false
   /** The colour of each Node, by id. */
   private colors: number[] = []
   /** The Nodes whose size or tint an effect changed last frame, to put back. */
@@ -90,12 +96,34 @@ export class Scene {
       node.texture = layout.closed[i] ? this.ringed : this.circle
       node.scaleX = node.scaleY = this.look(i).radius / TEXTURE_RADIUS
     }
+    const look = lookOf(layout)
+    for (let i = 1; i < count; i++) {
+      const line = this.lines[i - 1]!
+      line.scaleY = 1
+      line.tint = EDGE_COLOR
+      if (!look) continue
+      const level = look.levels[i]!
+      const open = i < layout.directories && !layout.closed[i]
+      // A branch is as thick as what it carries, and tapers off with every level.
+      line.scaleY = this.arcs ? 0 : level < 0 ? 1 : open ? Math.max(1.5, 7 - 2 * level) : 0.8
+      line.tint = level < 0 ? EDGE_COLOR : open ? mix(levelColor(level), 0x0c0f13, 0.45) : 0x33404d
+    }
   }
 
   private look(id: number) {
     const closed = this.layout!.closed[id]
+    const look = lookOf(this.layout)
+    if (look) {
+      const directory = id < this.layout!.directories
+      return { radius: this.arcs && directory ? 0 : look.radii[id]!, color: directory ? levelColor(look.levels[id]!) : FILE.color }
+    }
     if (closed) return { radius: closedRadius(closed), color: DIRECTORY.color }
     return id < this.layout!.directories ? DIRECTORY : FILE
+  }
+
+  /** PROTOTYPE: the colour of a Node. */
+  color(id: number) {
+    return this.colors[id]!
   }
 
   /** PROTOTYPE: the radius of a Node, in the drawing's units. */
@@ -106,7 +134,7 @@ export class Scene {
   /** Colours every Node: Files by `fileColor`, given the File id, Directories always the same. */
   tint(fileColor: (file: number) => number, closedColor: (path: string) => number) {
     const { files, directories, closed, paths } = this.layout!
-    this.colors = Array.from(files, (file, i) => (closed[i] ? closedColor(paths[i]!) : i < directories ? DIRECTORY.color : fileColor(file)))
+    this.colors = Array.from(files, (file, i) => (closed[i] ? closedColor(paths[i]!) : i < directories ? this.look(i).color : fileColor(file)))
     for (let i = 0; i < this.nodes.length; i++) this.nodes[i]!.tint = this.colors[i]!
   }
 

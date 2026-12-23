@@ -18,7 +18,7 @@ const directoriesOnlyIn = (a: Layout, b: Layout) =>
  * its place in the new layout. A Move starts at the File's old place and a new
  * Node at its parent's start. The end state depends only on the last Commit shown.
  */
-export class Motion {
+export class Motion<R = Rule> {
   /** Where the tween ends: the layout of the last Commit shown, whose indices `at` uses. */
   layout: Layout
   /** The layout before that, and where its Nodes were shown when the tween started. */
@@ -29,7 +29,7 @@ export class Motion {
   private start = 0
   private duration = 1
 
-  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[], rule?: Rule) => Layout) {
+  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[], rule?: R) => Layout) {
     this.layout = layoutAt([])
     this.from = this.layout.xy
     this.fromBox = this.layout.box
@@ -37,7 +37,7 @@ export class Motion {
   }
 
   /** Starts the tween to the tree of `files`, `duration` ms from `now`. */
-  go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS, rule?: Rule) {
+  go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS, rule?: R) {
     const before = (this.before = { layout: this.layout, xy: this.at(now) })
     this.fromBox = this.box(now)
     const to = this.layoutAt(files, rule)
@@ -88,7 +88,7 @@ export class Motion {
   }
 
   /** How far the tween is at time `now`, from 0 to 1. */
-  private eased(now: number) {
+  eased(now: number) {
     return ease(Math.min(1, Math.max(0, (now - this.start) / this.duration)))
   }
 
