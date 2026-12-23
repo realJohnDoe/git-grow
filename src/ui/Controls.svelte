@@ -33,16 +33,34 @@
   const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
+  // Another repository loading over the one shown says so only once it is slow, so that a small one doesn't make the page flash.
+  const switching = $derived(answer !== undefined && view.loading !== undefined)
+  let slow = $state(false)
+  $effect(() => {
+    if (!switching) return
+    const timer = setTimeout(() => (slow = true), 300)
+    return () => {
+      clearTimeout(timer)
+      slow = false
+    }
+  })
+  const coming = $derived(slow ? view.loading : undefined)
+  const loading = $derived(answer ? coming : view.loading)
+
   const headline = $derived(
-    answer
-      ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
-      : view.loading
-        ? `Loading ${view.loading}…`
+    loading
+      ? `Loading ${loading}…`
+      : answer
+        ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
         : 'No repository loaded',
   )
-  const sub = $derived(answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
+  const sub = $derived(coming ? `Showing ${view.repoName} until then.` : answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
 
-  const slots = $derived(answer && !wide.current ? slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period }) : undefined)
+  const slots = $derived.by((): ReturnType<typeof slotLines> | undefined => {
+    if (!answer || wide.current) return
+    if (coming) return [headline, [{ text: sub }], []]
+    return slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
+  })
 
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
   /** The length of a row's bar: its Heat, which the rows are sorted by, next to the highest. */
@@ -236,7 +254,7 @@
   {/if}
 {/snippet}
 
-<div id="app" class={{ wide: wide.current }}>
+<div id="app" class={{ wide: wide.current }} aria-busy={coming !== undefined}>
   <div class="head-row">
     <p class="intro">
       <strong>git-grow</strong>
@@ -524,6 +542,9 @@
     height: clamp(220px, 36dvh, 420px);
     min-height: 200px;
     overflow: hidden;
+  }
+  #app[aria-busy='true'] #stage {
+    opacity: 0.5;
   }
   #stage :global(canvas) {
     position: absolute;
