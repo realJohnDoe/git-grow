@@ -32,7 +32,7 @@ const example = (name: string) => {
 }
 
 describe('layoutAt', () => {
-  it.each(Object.entries({ ...trees, structra: example('structra'), flask: example('flask'), django: example('django') }))('nests %s: each circle inside its parent, no siblings overlapping', (_, files) => {
+  it.each(Object.entries({ ...trees, excalidraw: example('excalidraw'), flask: example('flask'), django: example('django') }))('nests %s: each circle inside its parent, no siblings overlapping', (_, files) => {
     const l = layoutAt(files)
     const siblings = new Map<number, number[]>()
     for (let i = 1; i < l.paths.length; i++) {
@@ -108,7 +108,7 @@ describe('layoutAt', () => {
     for (const files of [...steps, ...steps.toReversed()]) expect(plain(layouts(files))).toEqual(plain(layoutAt(files)))
   })
 
-  it.each(['structra', 'django'])('equals a layout made from nothing on Commits of %s, stepping and jumping', (name) => {
+  it.each(['excalidraw', 'django'])('equals a layout made from nothing on Commits of %s, stepping and jumping', (name) => {
     const history = historyOf(name)
     const layouts = buildLayouts(history.paths())
     const last = history.commits.length - 1

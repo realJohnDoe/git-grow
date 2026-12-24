@@ -53,7 +53,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 ## Evidence on Hand
 
-- **Real data:** History Files of structra, meridian, flask, express and django in `examples/`, pinned in `examples/repos.toml`, with sources and licenses in `examples/NOTICE.md`.
+- **Real data:** History Files of excalidraw, git-grow, meridian, flask, express, django and react in `examples/`, pinned in `examples/repos.toml`, with sources and licenses in `examples/NOTICE.md`.
 - **Performance:** measurement runs in `docs/measurements/`.
 - **Design reviews:** critiques of 2026-12-22 in [#71](https://github.com/realJohnDoe/git-grow/issues/71) and [#91](https://github.com/realJohnDoe/git-grow/issues/91), including the findings not filed as issues.
 - **Absent, and not to be invented:** testimonials, usage numbers, user research.

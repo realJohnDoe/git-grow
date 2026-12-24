@@ -1,0 +1,26 @@
+# Temporary: generates the new History Files with the runner's git. Removed once it has run.
+name: tmp-regen
+on:
+  push:
+    branches: [claude/focused-thompson-pilyd3]
+    paths: [.github/workflows/tmp-regen.yml]
+permissions:
+  contents: write
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run examples:regen git-grow excalidraw react
+      - run: |
+          git --version
+          git add examples/git-grow.history.json examples/excalidraw.history.json examples/react.history.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'chore: generate the History Files of git-grow, excalidraw and react'
+          git push
