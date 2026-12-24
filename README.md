@@ -1,3 +1,5 @@
+<img src="public/logo.svg" alt="" width="96" height="96">
+
 # git-grow
 
 Watch a repository grow, and see who worked where and when.
