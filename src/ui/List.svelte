@@ -285,10 +285,6 @@
     font-weight: 600;
     color: #f2f6fa;
   }
-  /* Little room here, so a domain is cut too, after the rest. */
-  .value :global(.cut > span:nth-child(3)) {
-    flex-shrink: 1;
-  }
   .clear {
     flex: none;
     width: 44px;

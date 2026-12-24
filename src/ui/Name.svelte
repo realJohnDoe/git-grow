@@ -21,15 +21,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* The name is the same for both Authors, so it gives way first, then the local part, and the domain not at all. */
+  /* The name is what is read, so the email gives way first, from its end: the domain, then the local part. */
   span span:first-child:not(:only-child) {
-    flex-shrink: 4;
-    min-width: 1.5em;
+    flex-shrink: 1;
   }
   span span:nth-child(2) {
+    flex-shrink: 200;
     min-width: 1.1em;
   }
   span span:nth-child(3) {
-    flex-shrink: 0;
+    flex-shrink: 1000;
   }
 </style>

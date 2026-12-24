@@ -6,7 +6,7 @@
   import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, count, headlineText, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
+  import { OTHERS_COLOR, count, headlineText, nameAndEmail, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -76,10 +76,11 @@
       const first = p.first.getUTCFullYear()
       const last = p.last.getUTCFullYear()
       const at = p.place ? `, mostly ${shortPath(p.place, view.path)}` : ''
+      const { name, email } = nameAndEmail(p.author.name)
       return {
         key: p.author.email,
-        name: p.author.name,
-        sub: years(first === last ? [first] : [first, last]) + at,
+        name,
+        sub: email ?? years(first === last ? [first] : [first, last]) + at,
         n: p.contributions.toLocaleString('en-US'),
         bar: scale(p.heat),
         color: color(p.author.email),

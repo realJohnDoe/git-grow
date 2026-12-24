@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryOf, headlineText, matching, parentOf, periodText, personColor, namePieces, shortPath, slotLines, subText, tapSelect, touches } from './words.ts'
+import { directoryOf, headlineText, matching, parentOf, periodText, personColor, namePieces, nameAndEmail, shortPath, slotLines, subText, tapSelect, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -21,6 +21,13 @@ describe('namePieces', () => {
   it('keeps the domain of a shared name apart, and leaves other names whole', () => {
     expect(namePieces('Ann (ann@x.org)')).toEqual(['Ann', ' (ann', '@x.org)'])
     expect(namePieces('Ann (Smith)')).toEqual(['Ann (Smith)'])
+  })
+})
+
+describe('nameAndEmail', () => {
+  it('splits a shared name from its email, and leaves other names whole', () => {
+    expect(nameAndEmail('Ann (ann@x.org)')).toEqual({ name: 'Ann', email: 'ann@x.org' })
+    expect(nameAndEmail('Ann (Smith)')).toEqual({ name: 'Ann (Smith)' })
   })
 })
 

@@ -84,9 +84,15 @@ export interface Part {
 
 /**
  * The pieces of a name that is cut short each on its own: an Author's name, the local part and the domain of the
- * email that follows it where names collide. The domain is never cut, or two Authors could look the same.
+ * email that follows it where names collide. On one line the email is cut from its end before the name.
  */
 export const namePieces = (name: string): string[] => /^(.*?)( \(.*)(@[^@]*\))$/.exec(name)?.slice(1) ?? [name]
+
+/** An Author's name and, where it shares the name, its email, for a row with a line for each. For display only. */
+export function nameAndEmail(name: string): { name: string; email?: string } {
+  const [first = name, ...rest] = namePieces(name)
+  return rest.length ? { name: first, email: rest.join('').slice(2, -1) } : { name }
+}
 
 /** The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the period does. */
 export function slotLines(h: Headline, o: { author?: Author; path: string; repo: string; period?: Period }): [string, Part[], Part[]] {
