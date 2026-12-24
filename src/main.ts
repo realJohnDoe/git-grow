@@ -1,14 +1,14 @@
 import { mount } from 'svelte'
 import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
 import { authorColors } from './colors'
+import { isDrawn, shows } from './detail'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildHeat, heatColor, NONE_COLOR, type HeatAt, weigher } from './heat'
+import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type FileHeat, type HeatAt, weigher } from './heat'
 import { loadHistory, type History } from './history'
-import { buildLayouts, type Box, type Layout } from './layout'
-import { Motion } from './layout/motion.ts'
-import { NODE_RADIUS, spotsOf, type Placed, type Spot } from './names'
+import type { Box, Layout } from './layout'
+import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
@@ -50,42 +50,47 @@ const scene = new Scene(app.renderer)
 const ring = new Graphics()
 scene.root.addChild(ring)
 app.stage.addChild(scene.root)
-/** The names of the top-level Directories around the tree, in screen space. */
+/** The names of the top-level Directories, in screen space. */
 const names = new Container()
 app.stage.addChild(names)
 const NAME_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#a9b7c6', stroke: { color: '#0c0f13', width: 4 } })
 const PICKED_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#f2f6fa', stroke: { color: '#0c0f13', width: 4 } })
-/** Room kept free on each side and above and below the tree, for the names. */
-const ROOM_X = 65
-const ROOM_Y = 28
-/** Kept free around the outermost Nodes' centres, in the drawing's units. */
-const PAD = 8
-/** Between the tree and a name, in CSS px. */
+/** Kept free around the tree, in CSS px. */
+const MARGIN = 10
+/** Between a name and what it is beside, in CSS px. */
 const GAP = 4
 const MAX_FIT = 1.5
-const MIN_SPAN = 0.2
+/** The diameter on screen from which on a Directory has its name, in CSS px. */
+const MIN_NAMED = 24
+/** The closest a zoom by hand comes, in CSS px per unit: a File's circle is then 80 px wide. */
+const MAX_SCALE = 8
 
 let history: History | undefined
 /** The Heat of each File, counting what is selected. */
 let fileHeat: HeatAt | undefined
-let motion = new Motion(buildLayouts([]))
+/** The Heat of each Directory, likewise. */
+let dirHeat: DirHeatAt | undefined
+let motion = new Motion()
 const gestures = new Gestures()
 const effects = new Effects()
-/** The Paths of the Nodes as last drawn, and where; a Node's id is its index. */
-let placed: { paths: string[]; points: Point[] } = { paths: [], points: [] }
+/** The Paths of the Nodes as last drawn, and where in the drawing and in the layout; a Node's id is its index. */
+let placed: { paths: string[]; points: Point[]; circles: Circles } = { paths: [], points: [], circles: motion.layout }
 /** The layout the scene's particles are built for. */
 let built: Layout | undefined
 /** The time the scene's colours are for, or during a drag were last worked out for. */
 let tinted: number | undefined
-/** The colour of each File coloured since then, by File id. */
-const colors = new Map<number, number>()
+/** The colour of each File coloured since then, by File id, and of each Directory, by Path. */
+const colors = new Map<number | string, number>()
 let grid: Grid | undefined
 let contributions: Contributions | undefined
 let heatOf: ReturnType<typeof buildHeat> | undefined
+let dirHeatOf: ReturnType<typeof buildDirHeat> | undefined
 /** The drawing is scaled about the middle of the canvas, where the middle of the tree is, to fit it; `fit` is that scale. */
 let fit = 1
-/** The extent of the selected Directory's wedge in the layout shown. */
-let wedge: { layout: Layout; path: string; a0: number; a1: number; r0: number; r1: number } | undefined
+/** CSS px per unit of the layout. */
+const scaleNow = () => gestures.view.k * fit
+/** Whether a circle is large enough on screen to be drawn. */
+const isLarge = ({ r }: Circle) => isDrawn(shows(r, scaleNow()))
 let hovered: string | undefined
 let info: { key: string; text: string } | undefined
 /** A draw is due: the ticker draws, so a Commit step never builds a frame Pixi won't render. */
@@ -93,9 +98,10 @@ let dirty = false
 
 /**
  * Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes.
- * A tween that starts at `now = -Infinity` has already ended, so the new layout shows at once.
+ * A tween that starts at `now = -Infinity` has already ended, so the new layout shows at once,
+ * without effects, as it always does with Reduce Motion.
  */
-function seek(time: number, now = performance.now()) {
+function seek(time: number, now = reducedMotion.matches ? -Infinity : performance.now()) {
   const timeline = view.timeline
   if (!history || !timeline) return
   view.time = Math.min(timeline.end, Math.max(timeline.start, time))
@@ -111,8 +117,8 @@ function seek(time: number, now = performance.now()) {
     motion.go(files, now)
   })
   if (forward) {
-    timed('effects', () => effects.start(changesAt(index), motion, now))
-    shown.landed = { paths: effects.list.map((e) => e.path), at: now }
+    timed('effects', () => effects.start(changesAt(index), motion, now, isLarge))
+    shown.landed = { paths: effects.changed, at: now }
   } else effects.clear()
   dirty = true
 }
@@ -122,11 +128,12 @@ let askMs = 0
 
 /** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
 function ask() {
-  if (!contributions || !heatOf) return
+  if (!contributions || !heatOf || !dirHeatOf) return
   const start = performance.now()
   const selection = { author: view.author?.email, path: view.path, period: view.period }
   shown.answer = contributions.query(selection)
   fileHeat = heatOf(selection)
+  dirHeat = dirHeatOf(selection)
   askMs = performance.now() - start
   tinted = undefined
   dirty = true
@@ -221,9 +228,8 @@ function play(ms: number) {
   const calm = reducedMotion.matches
   waited += ms
   if (calm && waited < STEP_MS) return
-  // No tween or effects with Reduce Motion.
   const step = Math.min(YEAR_MS, (timeline.end - timeline.start) / 10)
-  seek(calm ? view.time + step : advance(timeline, view.time, ms), calm ? -Infinity : undefined)
+  seek(calm ? view.time + step : advance(timeline, view.time, ms))
   const done = view.time >= timeline.end
   // A large history takes long to answer, so it is asked less often.
   if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return
@@ -232,10 +238,21 @@ function play(ms: number) {
   if (done) view.playing = false
 }
 
-/** The colour of a File at the time shown. */
-function fileColor(file: number) {
-  const hit = fileHeat!(file, view.time)
-  return hit ? heatColor(rgb(personColor(hit.email, shown.answer!.top, shown.colors, view.author?.email)), hit.heat) : NONE_COLOR
+const colorOf = (hit: FileHeat | undefined) =>
+  hit ? heatColor(rgb(personColor(hit.email, shown.answer!.top, shown.colors, view.author?.email)), hit.heat) : NONE_COLOR
+
+/** Whether a Directory is the selected Path, in it or around it. What has moved out of the Path is not. */
+const isSelected = (path: string) => !view.path || path === view.path || path.startsWith(view.path + '/') || view.path.startsWith(path + '/')
+
+/** The colour at the time shown of a File, given its id, or of a closed Directory, given its Path. */
+function colorAt(node: number | string) {
+  let color = colors.get(node)
+  if (color === undefined) {
+    if (typeof node === 'number') color = colorOf(fileHeat!(node, view.time))
+    else color = isSelected(node) ? colorOf(dirHeat!(node, view.time)) : NONE_COLOR
+    colors.set(node, color)
+  }
+  return color
 }
 
 function draw() {
@@ -247,88 +264,46 @@ function drawNow() {
   const rebuilt = built !== motion.layout
   if (rebuilt) scene.rebuild((built = motion.layout))
   // During a drag the colours catch up together with the lists, which ask for it by clearing
-  // `tinted`. Until then only Files that have no colour yet get one.
+  // `tinted`. Until then only Nodes that have no colour yet get one.
   const recolour = tinted === undefined || (!behind && tinted !== view.time)
   if (recolour) {
     colors.clear()
     tinted = view.time
   }
-  if (recolour || rebuilt) {
-    scene.tint((file) => {
-      let color = colors.get(file)
-      if (color === undefined) colors.set(file, (color = fileColor(file)))
-      return color
-    })
-  }
+  if (recolour || rebuilt) scene.tint(colorAt, colorAt)
   const [width, height] = [app.screen.width, app.screen.height]
   const [cx, cy] = [width / 2, height / 2]
   const now = performance.now()
   const at = motion.at(now)
-  // Fit the tree to the canvas, leaving room for the names.
+  // Fit the tree to the canvas.
   const box = motion.box(now)
-  const [w, h] = [box.x1 - box.x0 + 2 * PAD, box.y1 - box.y0 + 2 * PAD]
-  fit = Math.min(MAX_FIT, Math.max(0.05, Math.min((width - 2 * ROOM_X) / w, (height - 2 * ROOM_Y) / h)))
+  fit = Math.min(MAX_FIT, Math.max(1, Math.min(width, height) - 2 * MARGIN) / (box.x1 - box.x0))
+  gestures.maxZoom = MAX_SCALE / fit
   // Where the Root goes for the middle of the tree to be in the middle of the canvas.
   const root = { x: cx - (box.x0 + box.x1) / 2, y: cy - (box.y0 + box.y1) / 2 }
   const k = gestures.view.k
   scene.root.position.set(gestures.view.x + k * (1 - fit) * cx, gestures.view.y + k * (1 - fit) * cy)
-  scene.root.scale.set(k * fit)
+  const scale = scaleNow()
+  scene.root.scale.set(scale)
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
   app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
   view.moved = k !== 1 || gestures.view.x !== 0 || gestures.view.y !== 0
-  scene.place(at, root.x, root.y, effects.live(now), now)
-  placed = { paths: built!.paths, points: scene.nodes }
+  scene.place(at, root.x, root.y, scale, effects.live(now), now)
+  placed = { paths: built!.paths, points: scene.nodes, circles: at }
   grid = undefined
-  drawSelection(root.x, root.y, box, k * fit)
-  const [halfW, halfH] = [(w * fit) / 2, (h * fit) / 2]
-  if (view.moved) drawNamesMoved(width, height, { root: scene.root.toGlobal(root), scale: k * fit, xy: at })
-  else drawNames(width, height, { x: cx + (root.x - cx) * fit, y: cy + (root.y - cy) * fit }, { x0: cx - halfW, y0: cy - halfH, x1: cx + halfW, y1: cy + halfH })
+  drawSelection(scale)
+  drawNames(width, height, scale)
   showPanel()
 }
 
-/** Outlines the selected Directory's wedge around the Root at `(cx, cy)`, within `box`, or rings the selected File. */
-function drawSelection(cx: number, cy: number, box: Box, scale: number) {
+/** Outlines the circle of the selected Directory, or rings the selected File, also while it is too small to be drawn. */
+function drawSelection(scale: number) {
   ring.clear()
   const id = view.path && built ? built.find(view.path) : -1
   if (id < 0 || !built) return
-  const stroke = { width: 2 / scale, color: '#f2f6fa' }
-  if (id >= built.directories) {
-    const node = scene.nodes[id]!
-    ring.circle(node.x, node.y, 9).stroke(stroke)
-    return
-  }
-  if (wedge?.layout !== built || wedge.path !== view.path) {
-    const { paths, xy, spans } = built
-    let r1 = 0
-    for (let i = 0; i < paths.length; i++) {
-      const p = paths[i]!
-      if (p === view.path || p.startsWith(view.path + '/')) r1 = Math.max(r1, Math.hypot(xy[2 * i]!, xy[2 * i + 1]!))
-    }
-    const r0 = Math.hypot(xy[2 * id]!, xy[2 * id + 1]!)
-    wedge = { layout: built, path: view.path, a0: spans[2 * id]!, a1: spans[2 * id + 1]!, r0: Math.max(0, r0 - 10), r1: r1 + 10 }
-  }
-  const { a0, a1, r0, r1 } = wedge
-  const start = a0 - 0.03
-  const end = Math.min(a1 + 0.03, start + 2 * Math.PI)
-  const [out, back]: [Point[], Point[]] = [[], []]
-  const steps = Math.ceil((end - start) / 0.02)
-  for (let i = 0; i <= steps; i++) {
-    const a = start + ((end - start) * i) / steps
-    const [dx, dy] = [Math.sin(a), -Math.cos(a)]
-    // The outer side stops at the tree's edge: a wide wedge with one deep branch would else reach far out of the canvas.
-    const r = Math.max(r0 + 20, Math.min(r1, exit({ x: 0, y: 0 }, box, 10, 10, dx, dy)))
-    out.push({ x: cx + r * dx, y: cy + r * dy })
-    back.push({ x: cx + r0 * dx, y: cy + r0 * dy })
-  }
-  ring.poly([...out, ...back.reverse()]).stroke(stroke)
-}
-
-/** How far from `root` the direction `(dx, dy)`, a unit vector, leaves `box` with `mx` and `my` added on its sides. */
-function exit(root: Point, box: Box, mx: number, my: number, dx: number, dy: number) {
-  return Math.min(
-    ((dx > 0 ? box.x1 - root.x : root.x - box.x0) + mx) / Math.abs(dx),
-    ((dy > 0 ? box.y1 - root.y : root.y - box.y0) + my) / Math.abs(dy),
-  )
+  const r = placed.circles.radii[id]! * scale
+  const { x, y } = scene.nodes[id]!
+  ring.circle(x, y, (id < built.directories ? Math.max(r, 5) : Math.min(r, 16) + 4) / scale).stroke({ width: 2 / scale, color: '#f2f6fa' })
 }
 
 /** The label for the `i`th name drawn, saying `path`. */
@@ -341,110 +316,40 @@ function labelAt(i: number, path: string, picked: boolean) {
 
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
 
-/**
- * Writes the names of the top-level Directories, and of the selected one, just outside `tree`,
- * each in its Directory's direction from the Root, while the tree is at the normal zoom.
- */
-function drawNames(width: number, height: number, root: Point, tree: Box) {
-  const layout = built
-  const wanted: { path: string; angle: number; picked: boolean }[] = []
-  if (layout) {
-    const sel = view.path
-    const near = (p: string) => !!sel && (p === sel || p.startsWith(sel + '/') || sel.startsWith(p + '/'))
-    const id = sel ? layout.find(sel) : -1
-    if (id >= 0 && id < layout.directories) wanted.push({ path: sel, angle: (layout.spans[2 * id]! + layout.spans[2 * id + 1]!) / 2, picked: true })
-    for (let i = 1; i < layout.directories; i++) {
-      const path = layout.paths[i]!
-      const [a0, a1] = [layout.spans[2 * i]!, layout.spans[2 * i + 1]!]
-      if (!path.includes('/') && a1 - a0 > MIN_SPAN && !near(path)) wanted.push({ path, angle: (a0 + a1) / 2, picked: false })
-    }
-  }
-  const taken: Box[] = []
-  let used = 0
-  for (const { path, angle, picked } of wanted) {
-    const label = labelAt(used, path, picked)
-    const [dx, dy] = [Math.sin(angle), -Math.cos(angle)]
-    const [w, h] = [label.width, label.height]
-    // The name's middle goes as far from the Root as it takes for the name to be clear of the tree.
-    const reach = exit(root, tree, GAP + w / 2, GAP + h / 2, dx, dy)
-    let x = Math.max(4, Math.min(width - w - 4, root.x + reach * dx - w / 2))
-    let y = root.y + reach * dy - h / 2
-    /** A name too long for the room beside the tree goes above or below it. */
-    const clear = () => {
-      if (x < tree.x1 && x + w > tree.x0 && y < tree.y1 && y + h > tree.y0) y = dy > 0 ? tree.y1 + GAP : tree.y0 - GAP - h
-    }
-    clear()
-    if (x + w > key.x && y + h > key.y) {
-      x = Math.max(4, key.x - GAP - w)
-      clear()
-    }
-    y = Math.max(2, Math.min(height - h - 2, y))
-    const box = { x0: x, x1: x + w, y0: y, y1: y + h }
-    if (taken.some((t) => overlap(t, box))) continue
-    taken.push(box)
-    label.position.set(x, y)
-    label.visible = true
-    used++
-  }
-  for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
-}
-
-/**
- * Writes the same names while the tree is zoomed or moved: each beside a part of its Directory that is in
- * view, on the side away from the Root, or at the edge of the canvas if the Directory goes on past it.
- */
-function drawNamesMoved(width: number, height: number, placed: Placed) {
+/** Writes the names of the top-level Directories at the top of their circles, the larger ones first, where there is room. */
+function drawNames(width: number, height: number, scale: number) {
   const layout = built!
-  const sel = view.path
-  const id = sel ? layout.find(sel) : -1
-  const span = (i: number) => layout.spans[2 * i + 1]! - layout.spans[2 * i]!
+  const { radii } = placed.circles
   const ids: number[] = []
-  for (let i = 1; i < layout.directories; i++) {
-    // Zoomed in, there is room for the names of smaller Directories.
-    if (layout.parents[i] === 0 && i !== id && span(i) * gestures.view.k > MIN_SPAN) ids.push(i)
-  }
-  // The larger ones get their places first, but after the selected one.
-  ids.sort((a, b) => span(b) - span(a))
-  if (id > 0 && id < layout.directories) ids.unshift(id)
-  if (!whole) {
-    const button = stage.querySelector<HTMLElement>('.whole')
-    if (button) whole = { width: width - button.offsetLeft + GAP, height: button.offsetTop + button.offsetHeight + GAP }
-    // The button comes only after this draw.
-    else dirty = true
-  }
+  // The Directories in the Root are the first after it.
+  for (let i = 1; i < layout.directories && layout.parents[i] === 0; i++) if (2 * radii[i]! * scale >= MIN_NAMED) ids.push(i)
+  ids.sort((a, b) => radii[b]! - radii[a]!)
   const taken: Box[] = [{ x0: key.x, y0: key.y, x1: Infinity, y1: Infinity }]
-  if (whole) taken.push({ x0: width - whole.width, y0: 0, x1: width, y1: whole.height })
-  // The panel of a selection stays, but one for the Node under the mouse must not push names about.
-  const inView = { x0: 0, y0: 0, x1: width, y1: sel ? Math.min(height, panelTop) : height }
-  /** The rows clear of the button and the key, for a name that has no room beside them. */
-  const between = { ...inView, y0: whole?.height ?? 0, y1: Math.min(inView.y1, key.y) }
-  let used = 0
-  let named = false
-  for (const i of ids) {
-    const path = layout.paths[i]!
-    // The selected Directory's name stands for the one it is in.
-    if (named && sel.startsWith(path + '/')) continue
-    const spots = spotsOf(layout, i, placed, inView)
-    if (!spots.length) continue
-    // Kept even without room for it, as giving a label another text on every frame is slow.
-    const label = labelAt(used++, path, i === id)
-    const [w, h] = [label.width, label.height]
-    const place = (spot: Spot, view: Box) => {
-      const [ox, oy] = [spot.x - placed.root.x, spot.y - placed.root.y]
-      const far = Math.hypot(ox, oy) || 1
-      const [dx, dy] = [ox / far, oy / far]
-      const gap = GAP + (spot.node ? NODE_RADIUS * placed.scale : 0)
-      const reach = Math.min((gap + w / 2) / Math.abs(dx), (gap + h / 2) / Math.abs(dy))
-      const x = Math.max(4, Math.min(width - w - 4, spot.x + reach * dx - w / 2))
-      const y = Math.max(view.y0 + 2, Math.min(view.y1 - h - 2, spot.y + reach * dy - h / 2))
-      const box = { x0: x, y0: y, x1: x + w, y1: y + h }
-      if (taken.some((t) => overlap(t, box))) return false
-      taken.push(box)
-      label.position.set(x, y)
-      return true
+  if (view.moved) {
+    if (!whole) {
+      const button = stage.querySelector<HTMLElement>('.whole')
+      if (button) whole = { width: width - button.offsetLeft + GAP, height: button.offsetTop + button.offsetHeight + GAP }
+      // The button comes only after this draw.
+      else dirty = true
     }
-    label.visible = spots.some((spot) => place(spot, inView)) || spotsOf(layout, i, placed, between).some((spot) => place(spot, between))
-    named ||= i === id && label.visible
+    if (whole) taken.push({ x0: width - whole.width, y0: 0, x1: width, y1: whole.height })
+  }
+  // The panel of a selection stays, but one for the Node under the mouse must not push names about.
+  const bottom = view.path ? Math.min(height, panelTop) : height
+  let used = 0
+  for (const i of ids) {
+    const at = scene.root.toGlobal(scene.nodes[i]!)
+    const top = at.y - radii[i]! * scale
+    // Kept even without room for it, as giving a label another text on every frame is slow.
+    const label = labelAt(used++, layout.paths[i]!, layout.paths[i] === view.path)
+    const [w, h] = [label.width, label.height]
+    const x = Math.max(GAP, Math.min(width - w - GAP, at.x - w / 2))
+    const box = { x0: x, y0: top, x1: x + w, y1: top + h }
+    // Without a name while the top of its circle is out of view.
+    label.visible = at.x > 0 && at.x < width && top >= 0 && top + h <= bottom && !taken.some((t) => overlap(t, box))
+    if (!label.visible) continue
+    taken.push(box)
+    label.position.set(x, top)
   }
   for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
 }
@@ -510,10 +415,15 @@ function toDrawing(at: Point): Point {
   return { x: (p.x - cx) / fit + cx, y: (p.y - cy) / fit + cy }
 }
 
-/** The id of the Node nearest to a point of the canvas, if one is within reach. */
+/** Whether a Node was large enough to be drawn, by id. */
+const wasDrawn = (id: number) => id === 0 || isDrawn(shows(placed.circles.radii[id]!, scaleNow()))
+
+/** The id of the drawn Node nearest to a point of the canvas, if one is within reach. */
 function pick(at: Point): number | undefined {
-  grid ??= new Grid(placed.points)
-  const id = grid.nearest(toDrawing(at), PICK_RADIUS / (gestures.view.k * fit))
+  // Every draw starts a new grid, so it is for the zoom shown.
+  const reach = PICK_RADIUS / scaleNow()
+  grid ??= new Grid(placed.points, reach, wasDrawn)
+  const id = grid.nearest(toDrawing(at), reach)
   return id < 0 ? undefined : id
 }
 
@@ -528,10 +438,8 @@ function tapAt(at: Point) {
 /** Stops a pan or zoom from leaving the canvas empty. */
 function keepInView() {
   const [width, height] = [app.screen.width, app.screen.height]
-  const [cx, cy] = [width / 2, height / 2]
-  // Where the Nodes are without pan and zoom: the opposite of `toDrawing`.
-  const points = placed.points.map((p) => ({ x: cx + (p.x - cx) * fit, y: cy + (p.y - cy) * fit }))
-  gestures.keep(points, width, height)
+  // Without pan and zoom, the drawing is scaled about the middle of the canvas.
+  gestures.keep(placed.points, width, height, { x: (width / 2) * (1 - fit), y: (height / 2) * (1 - fit), k: fit })
 }
 
 const canvas = app.canvas
@@ -583,10 +491,11 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  hovered = built = wedge = info = topOf = lastTap = undefined
-  motion = new Motion(buildLayouts(history.paths()))
+  hovered = built = info = topOf = lastTap = undefined
+  motion = new Motion()
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
+  dirHeatOf = buildDirHeat(history, contributions)
   shown.colors = authorColors(contributions.colorOrder)
   view.author = undefined
   view.path = ''
@@ -694,7 +603,7 @@ if (probe) {
       const cx = app.screen.width / 2
       const cy = app.screen.height / 2
       // A Directory, but not the Root, which stands for everything.
-      const near = placed.points.slice(1, built?.directories).reduce((a, b) => (Math.hypot(b.x - cx, b.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? b : a))
+      const near = placed.points.filter((_, id) => id > 0 && id < (built?.directories ?? 0) && wasDrawn(id)).reduce((a, b) => (Math.hypot(b.x - cx, b.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? b : a))
       const at = scene.root.toGlobal(near)
       const box = canvas.getBoundingClientRect()
       return { x: box.left + at.x, y: box.top + at.y }

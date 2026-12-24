@@ -1,5 +1,6 @@
 import type { ChangeKind, HistoryChange } from '../history'
-import type { Position } from '../layout'
+import { parentOf } from '../layout'
+import type { Circle } from '../layout/motion.ts'
 
 /** How long each kind of Change's effect runs, in ms (ADR 0004). */
 export const DURATION: Record<ChangeKind, number> = { added: 225, deleted: 325, modified: 350, moved: 500 }
@@ -12,7 +13,7 @@ export interface Effect {
   directory: boolean
   start: number
   /** Where a deleted Node died, or where a moved File came from. */
-  at?: Position
+  at?: Circle
 }
 
 /** How far through its effect is, from 0 to 1. */
@@ -24,9 +25,11 @@ export const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 *
 /** What the layout's move to the Commit did, as `Motion` tells it. */
 export interface Places {
   /** Where the Node at `path` started, if it is there after the Commit. */
-  origin(path: string): Position | undefined
+  origin(path: string): Circle | undefined
+  /** Where the Node at `path` ends up, if it is there after the Commit. */
+  end(path: string): Circle | undefined
   /** Where the Node at `path` was shown just before, if it was there. */
-  last(path: string): Position | undefined
+  last(path: string): Circle | undefined
   /** The Directories the Commit made, and those it emptied. */
   appeared(): string[]
   vanished(): string[]
@@ -38,22 +41,39 @@ export interface Places {
  */
 export class Effects {
   list: Effect[] = []
+  /** The Paths of all that the Commit changed, also of what is too small to have an effect of its own. */
+  changed: string[] = []
 
-  /** Starts the effects of `changes`, once the layout has moved to their Commit. */
-  start(changes: readonly HistoryChange[], places: Places, now: number) {
+  /**
+   * Starts the effects of `changes`, once the layout has moved to their Commit. A Change to a File that
+   * is not `drawn`, as it is too small at this zoom, rings the smallest drawn Directory it is in instead,
+   * once per Directory. The Root is not ringed: that would say nothing about where the Change is.
+   */
+  start(changes: readonly HistoryChange[], places: Places, now: number, drawn: (circle: Circle) => boolean) {
     const list: Effect[] = []
-    for (const { kind, path } of changes) {
-      if (kind === 'deleted') {
-        const at = places.last(path)
-        if (at) list.push({ kind, path, directory: false, start: now, at })
-      } else list.push({ kind, path, directory: false, start: now, at: kind === 'moved' ? places.origin(path) : undefined })
+    const [appeared, vanished] = [places.appeared(), places.vanished()]
+    /** The Directories that have an effect already. */
+    const shown = new Set(appeared)
+    const ringAround = (path: string) => {
+      let dir = parentOf(path)
+      for (let circle = places.end(dir); dir && !(circle && drawn(circle)); circle = places.end(dir)) dir = parentOf(dir)
+      if (!dir || shown.has(dir)) return
+      shown.add(dir)
+      list.push({ kind: 'modified', path: dir, directory: true, start: now })
     }
-    for (const path of places.appeared()) list.push({ kind: 'added', path, directory: true, start: now })
-    for (const path of places.vanished()) {
+    for (const { kind, path } of changes) {
+      const circle = kind === 'deleted' ? places.last(path) : places.end(path)
+      if (!circle) continue
+      if (!drawn(circle)) ringAround(path)
+      else list.push({ kind, path, directory: false, start: now, at: kind === 'deleted' ? circle : kind === 'moved' ? places.origin(path) : undefined })
+    }
+    for (const path of appeared) if (drawn(places.end(path)!)) list.push({ kind: 'added', path, directory: true, start: now })
+    for (const path of vanished) {
       const at = places.last(path)
-      if (at) list.push({ kind: 'deleted', path, directory: true, start: now, at })
+      if (at && drawn(at)) list.push({ kind: 'deleted', path, directory: true, start: now, at })
     }
     this.list = list
+    this.changed = [...changes.map((c) => c.path), ...appeared, ...vanished]
   }
 
   clear() {

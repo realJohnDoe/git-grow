@@ -74,6 +74,18 @@ A row of Where flashes faintly in the ring's colour, fading in 350 ms, when the 
 
 Rejected: listing only Files in Where, so that a flash points at exactly one Node. In django, express and flask, release notes, CI config and manifests lead such a list.
 
+## Amendment: closed Directories show Heat (issue #125)
+
+The tree is now circles in circles ([ADR 0006](0006-nested-circles-to-zoom-into.md)), and Files too small to see are not drawn. This **replaces the neutral colour of Directories**, and the size of some Change effects:
+
+- **A closed Directory**, whose largest child is too small to show, is filled with the colour of its Heat, by the same rule as its row in Where. The one hue no longer hides who works where inside it, as that could not be seen anyway. The fill is 60% opaque and has the outline of an open one, so that it does not pass for a File.
+- **An open Directory** is an outline in a neutral `#8fa9c2`, with next to no fill. The colour of its Heat fades as what is in it appears.
+- **Outside the selected Path**, closed Directories are grey like the Files there. One that the selected Path is in shows the Heat of the selection.
+- **There are no edges.**
+- **Change effects have the same size on screen at every zoom.** A Change to a File too small to see sends out its ring from the smallest visible Directory it is in, whatever kind of Change it is, once per Directory and Commit. If that is only the Root there is no ring, as it would not say where the Change is.
+- **With Reduce Motion there are no effects**, also when the Timeline is dragged.
+- **Rows of Where flash** for every Change under them, also for one too small to see in the tree.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

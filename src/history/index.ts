@@ -62,8 +62,6 @@ export interface History {
    * shared between calls with the same `index`, and the entries between all calls: do not modify them.
    */
   filesAt(index: number): HistoryFileEntry[]
-  /** Every Path a File ever had. */
-  paths(): Set<string>
 }
 
 /** A copy of the living Files is kept before every this many Commits. */
@@ -117,7 +115,6 @@ export function loadHistory(json: unknown): History {
   return {
     commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date), email: c.email, name: c.name })),
     contributions: contributionsOf(raw.commits),
-    paths: () => new Set(raw.commits.flatMap((c) => c.changes.map((ch) => ch.path))),
     changesAt: (index) => raw.commits[index]?.changes ?? [],
     filesAt(index) {
       if (last?.index === index) return last.files

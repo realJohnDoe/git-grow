@@ -63,11 +63,6 @@ describe('filesAt', () => {
     for (let i = 699; i >= 0; i -= 11) expect(sorted(history.filesAt(i))).toEqual(replay(commits, i))
   })
 
-  it('knows every Path a File ever had', () => {
-    const seen = new Set(commits.flatMap((_, i) => history.filesAt(i).map((f) => f.path)))
-    expect([...seen].filter((path) => !history.paths().has(path))).toEqual([])
-  })
-
   it('returns the same array for the same Commit', () => {
     expect(history.filesAt(42)).toBe(history.filesAt(42))
   })

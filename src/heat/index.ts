@@ -12,14 +12,13 @@ export const NONE_COLOR = 0x27303b
 const GROUND = 0x0c0f13
 const WHITE = 0xffffff
 
-function mix(a: number, b: number, f: number) {
-  let out = 0
-  for (const shift of [16, 8, 0]) {
-    const ca = (a >> shift) & 255
-    const cb = (b >> shift) & 255
-    out |= Math.round(ca + (cb - ca) * f) << shift
+/** The colour `f` of the way from `a` to `b`. It allocates nothing, as it is called for every Node on every frame. */
+export function mix(a: number, b: number, f: number) {
+  const channel = (shift: number) => {
+    const from = (a >> shift) & 255
+    return Math.round(from + (((b >> shift) & 255) - from) * f) << shift
   }
-  return out
+  return channel(16) | channel(8) | channel(0)
 }
 
 /** The shades of a person's colour, older to recent, evenly spaced along log(1 + Heat). */

@@ -24,7 +24,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 - **People, places and time are on screen together, and selecting one filters the others.** A colour means the same person in the tree, the lists and the Timeline.
 - **Credit goes to whoever did the work.** Merged work counts for its Authors on its own dates, not for whoever pressed merge ([ADR 0005](docs/adr/0005-contributions-of-merged-commits.md)).
-- **The tree is the repository exactly as it was at each Commit.** A Commit always looks the same, however you got there ([ADR 0001](docs/adr/0001-first-parent-history.md), [ADR 0003](docs/adr/0003-radial-tree-over-current-tree.md)).
+- **The tree is the repository exactly as it was at each Commit.** A Commit always looks the same, however you got there ([ADR 0001](docs/adr/0001-first-parent-history.md), [ADR 0006](docs/adr/0006-nested-circles-to-zoom-into.md)). Files too small to see are not drawn; their Directory stands for them until you zoom in.
 - **Your repository stays with you.** The History File is made locally, read in the browser and never uploaded ([ADR 0002](docs/adr/0002-cli-and-static-site.md)).
 
 ## Operating Context
