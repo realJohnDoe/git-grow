@@ -1,5 +1,5 @@
 import { mount } from 'svelte'
-import { Application, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
+import { Application, CanvasTextMetrics, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
 import { authorColors } from './colors'
 import { isDrawn, shows } from './detail'
 import { Effects } from './effects'
@@ -9,6 +9,7 @@ import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type Fi
 import { loadHistory, type History } from './history'
 import type { Box, Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
+import { placeNames, type NameSize } from './names'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
@@ -50,18 +51,38 @@ const scene = new Scene(app.renderer)
 const ring = new Graphics()
 scene.root.addChild(ring)
 app.stage.addChild(scene.root)
-/** The names of the top-level Directories, in screen space. */
+/** The names of places, in screen space. */
 const names = new Container()
 app.stage.addChild(names)
-const NAME_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#a9b7c6', stroke: { color: '#0c0f13', width: 4 } })
-const PICKED_STYLE = new TextStyle({ fontSize: 13, fontWeight: '600', fill: '#f2f6fa', stroke: { color: '#0c0f13', width: 4 } })
+/**
+ * A soft shadow in the background's colour, stacked so that a name reads on the brightest circle: one
+ * copy leaves 1.4:1 next to the letters on white, `HALOS` of them more than 4.5:1.
+ */
+const HALOS = 4
+function nameStyles(fontSize: number, fontWeight: '500' | '600' | '700', fill: string) {
+  const font = { fontSize, fontWeight, fontFamily: ['system-ui', 'sans-serif'] }
+  return {
+    ink: new TextStyle({ ...font, fill }),
+    halo: new TextStyle({ ...font, fill: '#0c0f13', padding: 6, dropShadow: { color: '#0c0f13', alpha: 1, blur: 3, distance: 0 } }),
+  }
+}
+const NAME_STYLES: Record<NameSize, ReturnType<typeof nameStyles>> = {
+  large: nameStyles(17, '700', '#ffffff'),
+  medium: nameStyles(14, '600', '#e3eaf0'),
+  small: nameStyles(12, '600', '#e3eaf0'),
+  file: nameStyles(12, '500', '#e3eaf0'),
+}
+/** The label of each name drawn lately, by size and Path: giving one another text is slow. */
+const labels = new Map<string, Container>()
+/** How many labels are kept before the hidden ones are dropped. */
+const MAX_LABELS = 500
+/** The width of each name in each size, as measuring a text is slow. */
+const widths = new Map<string, number>()
 /** Kept free around the tree, in CSS px. */
 const MARGIN = 10
-/** Between a name and what it is beside, in CSS px. */
+/** Between a name and a button, in CSS px. */
 const GAP = 4
 const MAX_FIT = 1.5
-/** The diameter on screen from which on a Directory has its name, in CSS px. */
-const MIN_NAMED = 24
 /** The closest a zoom by hand comes, in CSS px per unit: a File's circle is then 80 px wide. */
 const MAX_SCALE = 8
 
@@ -292,7 +313,7 @@ function drawNow() {
   placed = { paths: built!.paths, points: scene.nodes, circles: at }
   grid = undefined
   drawSelection(scale)
-  drawNames(width, height, scale)
+  drawNames(width, height, { x: scene.root.x + root.x * scale, y: scene.root.y + root.y * scale }, scale)
   showPanel()
 }
 
@@ -306,24 +327,30 @@ function drawSelection(scale: number) {
   ring.circle(x, y, (id < built.directories ? Math.max(r, 5) : Math.min(r, 16) + 4) / scale).stroke({ width: 2 / scale, color: '#f2f6fa' })
 }
 
-/** The label for the `i`th name drawn, saying `path`. */
-function labelAt(i: number, path: string, picked: boolean) {
-  const label = (names.children[i] as Text | undefined) ?? names.addChild(new Text({ text: '' }))
-  label.text = path
-  label.style = picked ? PICKED_STYLE : NAME_STYLE
-  return label
+function measureName(text: string, size: NameSize) {
+  const key = `${size} ${text}`
+  let width = widths.get(key)
+  if (width === undefined) widths.set(key, (width = CanvasTextMetrics.measureText(text, NAME_STYLES[size].ink).width))
+  return width
 }
 
-const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+function newLabel(text: string, size: NameSize) {
+  const { halo, ink } = NAME_STYLES[size]
+  const label = new Container()
+  for (const style of [...Array<TextStyle>(HALOS).fill(halo), ink]) label.addChild(new Text({ text, style, anchor: 0.5 }))
+  return names.addChild(label)
+}
 
-/** Writes the names of the top-level Directories at the top of their circles, the larger ones first, where there is room. */
-function drawNames(width: number, height: number, scale: number) {
-  const layout = built!
-  const { radii } = placed.circles
-  const ids: number[] = []
-  // The Directories in the Root are the first after it.
-  for (let i = 1; i < layout.directories && layout.parents[i] === 0; i++) if (2 * radii[i]! * scale >= MIN_NAMED) ids.push(i)
-  ids.sort((a, b) => radii[b]! - radii[a]!)
+function dropLabels(all: boolean) {
+  for (const [key, label] of labels) {
+    if (!all && label.visible) continue
+    label.destroy({ children: true })
+    labels.delete(key)
+  }
+}
+
+/** Writes the names of the places large enough on screen, keeping off what lies over the canvas. */
+function drawNames(width: number, height: number, origin: Point, scale: number) {
   const taken: Box[] = [{ x0: key.x, y0: key.y, x1: Infinity, y1: Infinity }]
   if (view.moved) {
     if (!whole) {
@@ -336,22 +363,15 @@ function drawNames(width: number, height: number, scale: number) {
   }
   // The panel of a selection stays, but one for the Node under the mouse must not push names about.
   const bottom = view.path ? Math.min(height, panelTop) : height
-  let used = 0
-  for (const i of ids) {
-    const at = scene.root.toGlobal(scene.nodes[i]!)
-    const top = at.y - radii[i]! * scale
-    // Kept even without room for it, as giving a label another text on every frame is slow.
-    const label = labelAt(used++, layout.paths[i]!, layout.paths[i] === view.path)
-    const [w, h] = [label.width, label.height]
-    const x = Math.max(GAP, Math.min(width - w - GAP, at.x - w / 2))
-    const box = { x0: x, y0: top, x1: x + w, y1: top + h }
-    // Without a name while the top of its circle is out of view.
-    label.visible = at.x > 0 && at.x < width && top >= 0 && top + h <= bottom && !taken.some((t) => overlap(t, box))
-    if (!label.visible) continue
-    taken.push(box)
-    label.position.set(x, top)
+  for (const label of labels.values()) label.visible = false
+  for (const { path, text, size, box } of placeNames(built!, placed.circles, origin, scale, { width, height, bottom, taken }, measureName)) {
+    const id = `${size} ${path}`
+    let label = labels.get(id)
+    if (!label) labels.set(id, (label = newLabel(text, size)))
+    label.visible = true
+    label.position.set((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
   }
-  for (let i = used; i < names.children.length; i++) names.children[i]!.visible = false
+  if (labels.size > MAX_LABELS) dropLabels(false)
 }
 
 /** The last answer of `topAuthor`, kept while only the Commit shown changes, as playing does often. */
@@ -493,6 +513,7 @@ function show(json: unknown) {
   history = loadHistory(json)
   hovered = built = info = topOf = lastTap = undefined
   motion = new Motion()
+  dropLabels(true)
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
   dirHeatOf = buildDirHeat(history, contributions)
