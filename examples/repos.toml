@@ -14,7 +14,7 @@
 name = "excalidraw"
 url = "https://github.com/excalidraw/excalidraw"
 license = "MIT"
-release = "master (2026-12-22)"
+release = "master"
 commit = "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c"
 
 [[repo]]
