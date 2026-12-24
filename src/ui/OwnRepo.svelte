@@ -1,10 +1,19 @@
 <script lang="ts">
   import { actions } from './state.svelte.ts'
 
-  /** On a phone the button shares its row with two other controls. */
-  let { short }: { short: boolean } = $props()
+  /** On a phone the row has no room for the button, which moves into a "⋯" menu, and the slogan moves into the dialog. */
+  let { phone }: { phone: boolean } = $props()
 
   let dialog = $state<HTMLDialogElement>()
+  let more = $state<HTMLButtonElement>()
+  let menu = $state<HTMLDivElement>()
+
+  function openFromMenu() {
+    menu!.hidePopover()
+    // The dialog gives the focus back to what has it now; the menu item is hidden by then.
+    more!.focus()
+    dialog!.showModal()
+  }
 
   function choose() {
     dialog!.close()
@@ -12,10 +21,18 @@
   }
 </script>
 
-<button type="button" class="own" aria-haspopup="dialog" onclick={() => dialog!.showModal()}>{short ? 'Open your repo' : 'Open your own repo'}</button>
+{#if phone}
+  <button bind:this={more} type="button" class="more" aria-label="More" popovertarget="more">⋯</button>
+  <div bind:this={menu} id="more" popover>
+    <button type="button" aria-haspopup="dialog" onclick={openFromMenu}>Open your repo</button>
+  </div>
+{:else}
+  <button type="button" class="own" aria-haspopup="dialog" onclick={() => dialog!.showModal()}>Open your own repo</button>
+{/if}
 
 <!-- A file dropped on the open panel is read like one dropped on the page. -->
 <dialog bind:this={dialog} aria-labelledby="own-title" ondrop={() => dialog!.close()}>
+  {#if phone}<p class="slogan">Watch a repo grow: who, where, when.</p>{/if}
   <h2 id="own-title">Open your own repo</h2>
   <p>
     git-grow draws a History File: the commits of your repository, with their authors and changed paths, but not the files'
@@ -52,10 +69,24 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
     flex: none;
     white-space: nowrap;
   }
-  @media (max-width: 767px) {
-    .own {
-      padding: 0 10px;
-    }
+  .more {
+    flex: none;
+    width: 44px;
+    padding: 0;
+    font-size: 20px;
+  }
+  /* Under the "⋯" button, at the right of the top row. */
+  [popover] {
+    inset: 52px 16px auto auto;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid #2f3b48;
+    border-radius: 8px;
+    background: #161d25;
+  }
+  [popover] button {
+    border: 0;
+    font-family: system-ui, sans-serif;
   }
   .choose {
     border-color: #f2f6fa;
@@ -77,6 +108,10 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
   }
   dialog::backdrop {
     background: #0c0f13cc;
+  }
+  .slogan {
+    margin: 0 0 8px;
+    font-size: 13px;
   }
   h2 {
     margin: 0;

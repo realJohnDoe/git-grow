@@ -229,6 +229,12 @@
   </span>
 {/snippet}
 
+{#snippet reset(label: string)}
+  {#if filtered}
+    <button type="button" class="plain" onclick={actions.reset}>{label}</button>
+  {/if}
+{/snippet}
+
 {#snippet shadeKey()}
   <div class="shades">
     Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
@@ -237,12 +243,15 @@
 
 <div id="app" class={{ wide: wide.current }} aria-busy={coming !== undefined}>
   <div class="head-row">
-    <p class="intro">
-      <strong>git-grow</strong>
-      {wide.current ? 'Watch a repository grow, and see who worked where and when.' : 'Watch a repo grow: who, where, when.'}
-    </p>
+    {#if wide.current}
+      <p class="intro">
+        <strong>git-grow</strong>
+        Watch a repository grow, and see who worked where and when.
+      </p>
+    {/if}
 
     <div class="top">
+      {#if !wide.current}<strong class="name">git-grow</strong>{/if}
       <select id="repo" aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
@@ -251,10 +260,10 @@
           <option value="">{view.timeline ? view.repoName : 'Choose a repository'}</option>
         {/if}
       </select>
-      <OwnRepo short={!wide.current} />
-      {#if filtered}
-        <button type="button" class="plain" onclick={actions.reset}>{wide.current ? 'Show everything' : 'Show all'}</button>
-      {/if}
+      <!-- "Show all" comes before the "⋯" button on a phone, and after "Open your own repo" otherwise. -->
+      {#if !wide.current}{@render reset('Show all')}{/if}
+      <OwnRepo phone={!wide.current} />
+      {#if wide.current}{@render reset('Show everything')}{/if}
     </div>
 
     <div class="words">
@@ -406,13 +415,19 @@
   input {
     font: inherit;
   }
-  /* Three controls share a row on a phone. */
+  /* The name and three controls share a row on a phone, and the menu takes what is left. */
   #app:not(.wide) .plain {
     padding: 0 10px;
   }
+  #app:not(.wide) select {
+    flex: 1;
+  }
+  .name {
+    flex: none;
+    font-size: 13px;
+  }
   .intro {
     flex: none;
-    padding: 8px 16px 0;
     font-size: 13px;
     line-height: 18px;
     color: #a9b7c6;
@@ -775,7 +790,6 @@
     order: -1;
     flex-basis: 100%;
     margin-bottom: -4px;
-    padding: 0;
   }
   .wide .words {
     order: 1;
