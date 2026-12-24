@@ -46,6 +46,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 ## Brand Commitments
 
 - **Name:** git-grow, in lower case.
+- **Logo:** a tree growing outwards, green `#70e97a` on the page's background: `public/logo.svg`, and with fewer, thicker branches at small sizes `public/favicon.svg`. Drawn after the maintainer's own design.
 - **Description:** "Watch a repository grow, and see who worked where and when."
 - **Voice:** short, plain sentences that say what happened and what to do next, with the glossary's terms.
 - A shared look with structra and meridian is not a commitment.
@@ -55,7 +56,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 - **Real data:** History Files of structra, meridian, flask, express and django in `examples/`, pinned in `examples/repos.toml`, with sources and licenses in `examples/NOTICE.md`.
 - **Performance:** measurement runs in `docs/measurements/`.
 - **Design reviews:** critiques of 2026-12-22 in [#71](https://github.com/realJohnDoe/git-grow/issues/71) and [#91](https://github.com/realJohnDoe/git-grow/issues/91), including the findings not filed as issues.
-- **Absent, and not to be invented:** testimonials, usage numbers, user research, a logo or icon file.
+- **Absent, and not to be invented:** testimonials, usage numbers, user research.
 
 ## Product Principles
 
