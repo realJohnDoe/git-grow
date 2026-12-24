@@ -14,8 +14,8 @@
 name = "excalidraw"
 url = "https://github.com/excalidraw/excalidraw"
 license = "MIT"
-release = "v0.18.1"
-commit = "a2ec2889babf7d2295469c6d90ebe77fae57df84"
+release = "master (2026-12-22)"
+commit = "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c"
 
 [[repo]]
 name = "git-grow"
