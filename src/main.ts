@@ -46,6 +46,9 @@ new ResizeObserver(() => {
   panelTop = panel.offsetHeight ? panel.offsetTop : Infinity
   dirty = true
 }).observe(panel)
+/** How much of the bottom of the canvas the sheet covers, and how much of it the camera keeps off. */
+let cover = 0
+let framed = 0
 const scene = new Scene(app.renderer)
 const ring = new Graphics()
 scene.root.addChild(ring)
@@ -178,7 +181,15 @@ function flyFromHere() {
     gestures.reset()
   }
   aimed = undefined
+  framed = cover
   dirty = true
+}
+
+/** Moves what the camera shows into what the sheet leaves of the canvas. A tree moved by hand stays where it is. */
+function uncover() {
+  cover = view.covered
+  if (view.moved) dirty = true
+  else flyFromHere()
 }
 
 function choose(author: Author | undefined, path: string) {
@@ -293,7 +304,7 @@ function colorAt(node: number | string) {
   return color
 }
 
-const wholeTree = (now: number, width: number, height: number) => frame({ x: 0, y: 0, r: motion.box(now).x1 }, width, height, 0, MAX_FIT)
+const wholeTree = (now: number, width: number, height: number) => frame({ x: 0, y: 0, r: motion.box(now).x1 }, width, height, framed, MAX_FIT)
 
 /** The Camera that shows the selected Directory, or the one of the selected File; else, also while it does not exist, the whole tree. */
 function look({ xy, radii }: Circles, now: number, width: number, height: number) {
@@ -304,7 +315,7 @@ function look({ xy, radii }: Circles, now: number, width: number, height: number
   inside = id > 0 ? layout.paths[id]! : ''
   if (inside !== aimed && !reducedMotion.matches) flight.go(now)
   aimed = inside
-  if (id > 0) return flight.at(frame({ x: xy[2 * id]!, y: xy[2 * id + 1]!, r: radii[id]! }, width, height, height - Math.min(height, panelTop), MAX_NEAR_FIT), now)
+  if (id > 0) return flight.at(frame({ x: xy[2 * id]!, y: xy[2 * id + 1]!, r: radii[id]! }, width, height, framed + height - Math.min(height, panelTop), MAX_NEAR_FIT), now)
   return flight.at(wholeTree(now, width, height), now)
 }
 
@@ -388,11 +399,11 @@ function dropLabels(all: boolean) {
 
 /** Writes the names of the places large enough on screen, keeping off what lies over the canvas. */
 function drawNames(width: number, height: number, origin: Point, scale: number) {
-  const taken: Box[] = [{ x0: key.x, y0: key.y, x1: Infinity, y1: Infinity }]
+  const taken: Box[] = [{ x0: key.x, y0: key.y - cover, x1: Infinity, y1: Infinity }]
   for (const b of stage.querySelectorAll<HTMLElement>('.whole'))
     taken.push({ x0: b.offsetLeft - GAP, y0: 0, x1: b.offsetLeft + b.offsetWidth + GAP, y1: b.offsetTop + b.offsetHeight + GAP })
   // The panel of a selection stays, but one for the Node under the mouse must not push names about.
-  const bottom = view.path ? Math.min(height, panelTop) : height
+  const bottom = (view.path ? Math.min(height, panelTop) : height) - cover
   for (const label of labels.values()) label.visible = false
   labelled = placeNames(built!, placed.circles, origin, scale, { width, height, bottom, taken }, measureName)
   for (const { path, text, size, box } of labelled) {
@@ -502,7 +513,7 @@ function tapAt(at: Point) {
   // After a zoom by hand, the levels count from where that led.
   if (view.moved) {
     const [width, height] = [app.screen.width, app.screen.height]
-    const full = Math.min(width, Math.min(height, panelTop)) - 2 * MARGIN - 1
+    const full = Math.min(width, Math.min(height, panelTop) - framed) - 2 * MARGIN - 1
     here = filling(layout, { origin: originNow(), scale: scaleNow(), width, height, full }, inside, gestures.view.k < 1)
   }
   if (path === undefined && !here) return
@@ -516,7 +527,7 @@ function tapAt(at: Point) {
 function keepInView() {
   const [width, height] = [app.screen.width, app.screen.height]
   // Without pan and zoom, the drawing is scaled about the middle of the canvas.
-  gestures.keep(placed.points, width, height, { x: (width / 2) * (1 - fit), y: (height / 2) * (1 - fit), k: fit })
+  gestures.keep(placed.points, width, height - cover, { x: (width / 2) * (1 - fit), y: (height / 2) * (1 - fit), k: fit })
 }
 
 const canvas = app.canvas
@@ -567,6 +578,7 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
+  framed = cover
   hovered = built = info = topOf = aimed = undefined
   flight = new Flight()
   filePaths = history.paths()
@@ -600,6 +612,7 @@ app.ticker.add((ticker) => {
     follow()
     caughtUp = performance.now()
   }
+  if (view.covered !== cover) uncover()
   const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0 || flight.flying
   if (dirty || moving) {
     draw()
