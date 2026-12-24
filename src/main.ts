@@ -7,7 +7,7 @@ import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
 import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type FileHeat, type HeatAt, weigher } from './heat'
 import { loadHistory, type History } from './history'
-import type { Box, Layout } from './layout'
+import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
@@ -70,7 +70,7 @@ let history: History | undefined
 let fileHeat: HeatAt | undefined
 /** The Heat of each Directory, likewise. */
 let dirHeat: DirHeatAt | undefined
-let motion = new Motion()
+let motion = new Motion(buildLayouts([]))
 const gestures = new Gestures()
 const effects = new Effects()
 /** The Paths of the Nodes as last drawn, and where in the drawing and in the layout; a Node's id is its index. */
@@ -492,7 +492,7 @@ canvas.addEventListener(
 function show(json: unknown) {
   history = loadHistory(json)
   hovered = built = info = topOf = lastTap = undefined
-  motion = new Motion()
+  motion = new Motion(buildLayouts(history.paths()))
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
   dirHeatOf = buildDirHeat(history, contributions)

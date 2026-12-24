@@ -40,90 +40,154 @@ export interface Layout {
 
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
-interface Item {
-  path: string
-  /** The File id, or -1. */
-  file: number
-  children: Item[]
-  count: number
+/** The circles of the children of a Directory, seen from the middle of its own. */
+interface Packing {
+  /** Padded, to keep circles apart. */
+  circles: { r: number; x: number; y: number }[]
+  /** The radius of the Directory. */
   r: number
-  /** Seen from the middle of the parent's circle until the parent is placed, then absolute. */
-  x: number
-  y: number
-  /** The index of its Directory. */
-  parent: number
 }
 
-/** Directories first, then by Path. Never by size: Directories would swap places during Play. */
-const inOrder = (a: Item, b: Item) => Number(a.file >= 0) - Number(b.file >= 0) || (a.path < b.path ? -1 : 1)
-
-/** Sets the radius and File count of a Directory, and where its children are inside it. */
-function pack(item: Item) {
-  item.children.sort(inOrder)
-  const circles = item.children.map((child) => {
-    if (child.file < 0) pack(child)
-    item.count += child.count
-    // Padded, to keep circles apart.
-    return { r: child.file < 0 ? child.r * 1.04 + 1.5 : child.r + 1, x: 0, y: 0 }
-  })
-  // Only the Root of an empty tree has no children, and keeps the radius it has.
-  if (!circles.length) return
+function pack(radii: number[]): Packing {
+  // Only the Root of an empty tree has no children.
+  if (!radii.length) return { circles: [], r: FILE_RADIUS + 2 }
+  const circles = radii.map((r) => ({ r, x: 0, y: 0 }))
   const around = packEnclose(packSiblings(circles))
-  item.children.forEach((child, i) => {
-    child.x = circles[i]!.x - around.x
-    child.y = circles[i]!.y - around.y
-  })
-  item.r = around.r + 2
+  for (const circle of circles) {
+    circle.x -= around.x
+    circle.y -= around.y
+  }
+  return { circles, r: around.r + 2 }
 }
+
+const byPath = (a: string, b: string) => (a < b ? -1 : 1)
 
 /**
- * Lays out the tree of `files` as nested circles, the Root's at (0, 0). A pure function of the
- * Paths, so a Commit looks the same however you got to it.
+ * Lays out the trees whose Files are at any of `allPaths`. A layout is made for every Commit shown, so
+ * what is the same for many is worked out once: the order of the Paths, and how a Directory's children
+ * are packed, which depends on their radii alone.
  */
-export function layoutAt(files: readonly HistoryFileEntry[]): Layout {
-  const items = new Map<string, Item>()
-  const add = (path: string, file: number): Item => {
-    let item = items.get(path)
-    if (item) return item
-    item = { path, file, children: [], count: file < 0 ? 0 : 1, r: file < 0 ? FILE_RADIUS + 2 : FILE_RADIUS, x: 0, y: 0, parent: 0 }
-    items.set(path, item)
-    if (path) add(parentOf(path), -1).children.push(item)
-    return item
+export function buildLayouts(allPaths: Iterable<string>): (files: readonly HistoryFileEntry[]) => Layout {
+  // By rank: every Directory breadth first, so a parent comes before its children, then every File,
+  // by its Directory. Siblings are by Path, never by size, or Directories would swap places during Play.
+  // A Path that is a File at one Commit and a Directory at another has a rank as each.
+  const directoriesIn = new Map<string, string[]>([['', []]])
+  const filesIn = new Map<string, string[]>()
+  const addDirectory = (path: string) => {
+    if (directoriesIn.has(path)) return
+    directoriesIn.set(path, [])
+    addDirectory(parentOf(path))
+    directoriesIn.get(parentOf(path))!.push(path)
   }
-  const root = add('', -1)
-  for (const { id, path } of files) add(path, id)
-  pack(root)
+  for (const path of new Set(allPaths)) {
+    const parent = parentOf(path)
+    addDirectory(parent)
+    const siblings = filesIn.get(parent)
+    if (siblings) siblings.push(path)
+    else filesIn.set(parent, [path])
+  }
+  const order = ['']
+  const parentRank = [0]
+  /** The first of a Directory's Directories, which are together. */
+  const firstIn: number[] = []
+  for (let d = 0; d < order.length; d++) {
+    firstIn[d] = order.length
+    for (const path of directoriesIn.get(order[d]!)!.sort(byPath)) parentRank[order.push(path) - 1] = d
+  }
+  /** How many ranks are Directories. */
+  const split = order.length
+  firstIn.push(split)
+  for (let d = 0; d < split; d++) for (const path of filesIn.get(order[d]!)?.sort(byPath) ?? []) parentRank[order.push(path) - 1] = d
+  const total = order.length
+  const directoryRank = new Map(order.slice(0, split).map((path, d) => [path, d]))
+  const fileRank = new Map(order.slice(split).map((path, f) => [path, split + f]))
 
-  // Breadth first, so a Directory is placed before its children.
-  const directories = [root]
-  const leaves: Item[] = []
-  const largest: number[] = []
-  for (let i = 0; i < directories.length; i++) {
-    const { x, y, children } = directories[i]!
-    largest[i] = 0
-    for (const child of children) {
-      child.x += x
-      child.y += y
-      child.parent = i
-      largest[i] = Math.max(largest[i]!, child.r)
-      ;(child.file < 0 ? directories : leaves).push(child)
+  /** The last Packing of each Directory. */
+  const packings = new Array<Packing | undefined>(split)
+  /** The Packing for children with these radii, in this order: the last one if it still is, as it would come out the same. */
+  const packingOf = (d: number, radii: number[]) => {
+    const last = packings[d]
+    if (last?.circles.length === radii.length && radii.every((r, i) => r === last.circles[i]!.r)) return last
+    return (packings[d] = pack(radii))
+  }
+  let last: { files: readonly HistoryFileEntry[]; layout: Layout } | undefined
+
+  /**
+   * Lays out the tree of `files` as nested circles, the Root's at (0, 0): in each Directory, Directories
+   * first, then Files. A pure function of the Paths, so a Commit looks the same however you got to it.
+   */
+  return function layoutAt(files) {
+    // Most Commits only modify Files. A step back makes the entries anew, so they are compared by what is in them.
+    const before = last?.files
+    if (last && before?.length === files.length && files.every(({ id, path }, i) => id === before[i]!.id && path === before[i]!.path)) return last.layout
+
+    /** The File id, by rank. */
+    const fileOf = new Int32Array(total).fill(-1)
+    /** How many Files are in each Directory itself, and how many under it, by rank. */
+    const own = new Int32Array(split)
+    const under = new Int32Array(split)
+    for (const { id, path } of files) {
+      const f = fileRank.get(path)!
+      fileOf[f] = id
+      own[parentRank[f]!]!++
     }
-  }
+    let directories = 0
+    for (let d = split - 1; d >= 0; d--) {
+      under[d]! += own[d]!
+      if (d && !under[d]) continue
+      directories++
+      if (d) under[parentRank[d]!]! += under[d]!
+      const radii: number[] = []
+      for (let c = firstIn[d]!; c < firstIn[d + 1]!; c++) if (under[c]) radii.push(packings[c]!.r * 1.04 + 1.5)
+      for (let n = own[d]!; n > 0; n--) radii.push(FILE_RADIUS + 1)
+      packingOf(d, radii)
+    }
 
-  const nodes = [...directories, ...leaves]
-  const index = new Map(nodes.map((node, i) => [node.path, i]))
-  const xy = new Float32Array(2 * nodes.length)
-  nodes.forEach((node, i) => xy.set([node.x, node.y], 2 * i))
-  return {
-    paths: nodes.map((node) => node.path),
-    directories: directories.length,
-    parents: Int32Array.from(nodes, (node) => node.parent),
-    files: Int32Array.from(nodes, (node) => node.file),
-    xy,
-    radii: Float32Array.from(nodes, (node) => node.r),
-    counts: Int32Array.from(directories, (node) => node.count),
-    largest: Float32Array.from(largest),
-    box: { x0: -root.r, y0: -root.r, x1: root.r, y1: root.r },
-    find: (path) => index.get(path) ?? -1,
+    const nodes = directories + files.length
+    const paths = new Array<string>(nodes).fill('')
+    const parents = new Int32Array(nodes)
+    const ids = new Int32Array(nodes).fill(-1)
+    const xy = new Float32Array(2 * nodes)
+    const radii = new Float32Array(nodes)
+    const counts = new Int32Array(directories)
+    const largest = new Float32Array(directories)
+    /** The index of each living Node, by rank. */
+    const index = new Int32Array(total).fill(-1)
+    /** The middle of each Directory, more exact than in `xy`, and how many of its children are placed, by rank. */
+    const xs = new Float64Array(split)
+    const ys = new Float64Array(split)
+    const placed = new Int32Array(split)
+    let i = 0
+    for (let rank = 0; rank < total; rank++) {
+      const isFile = rank >= split
+      if (isFile ? fileOf[rank] === -1 : rank && !under[rank]) continue
+      const p = parentRank[rank]!
+      const circle = rank ? packings[p]!.circles[placed[p]!++]! : { x: 0, y: 0 }
+      const x = xs[p]! + circle.x
+      const y = ys[p]! + circle.y
+      const r = isFile ? FILE_RADIUS : packings[rank]!.r
+      index[rank] = i
+      paths[i] = order[rank]!
+      parents[i] = index[p]!
+      ids[i] = fileOf[rank]!
+      xy[2 * i] = x
+      xy[2 * i + 1] = y
+      radii[i] = r
+      if (!isFile) {
+        xs[rank] = x
+        ys[rank] = y
+        counts[i] = under[rank]!
+      }
+      if (rank) largest[index[p]!] = Math.max(largest[index[p]!]!, r)
+      i++
+    }
+    const { r } = packings[0]!
+    const find = (path: string) => {
+      const d = index[directoryRank.get(path) ?? -1] ?? -1
+      return d < 0 ? (index[fileRank.get(path) ?? -1] ?? -1) : d
+    }
+    const layout = { paths, directories, parents, files: ids, xy, radii, counts, largest, box: { x0: -r, y0: -r, x1: r, y1: r }, find }
+    last = { files, layout }
+    return layout
   }
 }
