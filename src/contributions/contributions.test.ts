@@ -60,36 +60,21 @@ describe('everything', () => {
     for (const author of [undefined, 'ann@x.org']) for (const period of [undefined, { from: Date.UTC(2010, 0, 5), to: Date.UTC(2012, 3, 15) }]) {
       const readme = q.query({ author, period }).places.find((p) => p.path === 'README')!
       const inTree = heatOf({ author, period })(2, period ? period.to - 1 : Date.UTC(2012, 4, 1))!
-      expect(readme.heat).toBeCloseTo(inTree.heat, 6)
+      expect(readme.heat).toBeCloseTo(inTree, 6)
     }
   })
 
-  it('splits every month of a young repository by the top three Authors and everyone else', () => {
-    expect(all.top.map((a) => a.name)).toEqual(['dan', 'ann', 'cat'])
+  it('counts the Contributions of every month of a young repository', () => {
     expect(all.bars).toHaveLength(29)
-    expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), counts: [0, 0, 0, 1], total: 1 })
-    expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), counts: [1, 0, 0, 0] })
-  })
-
-  it('takes the top three from the top of the list, for the period and Directory, whichever Author is selected', () => {
-    const top = (...args: Parameters<typeof q.query>) => q.query(...args).top.map((a) => a.name)
-    expect(top({ path: 'src/flask', author: 'eve@x.org' })).toEqual(['ann', 'cat', 'bob'])
-    expect(top({ period: year(2012) })).toEqual(['dan', 'ann'])
-    expect(top({ period: year(1999) })).toEqual([])
-  })
-
-  it('orders the Authors for their colours by the top three of all time, then who is ever in it, then by Contributions', () => {
-    // Of equal counts, the latest is hottest. Zoe is in it for the first Commits only, and Dan has more Contributions than her but never makes it.
-    const days = ['zoe', 'ann', 'bob', 'cat', 'ann', 'bob', 'cat', 'ann', 'bob', 'cat', 'dan', 'dan']
-    const history = loadHistory({ commits: days.map((who, i) => commit(`2010-01-${10 + i}`, who, [[i, 'added', `f${i}`]])) })
-    expect(buildContributions(history).colorOrder).toEqual(['cat@x.org', 'bob@x.org', 'ann@x.org', 'zoe@x.org', 'dan@x.org'])
+    expect(all.bars[4]).toEqual({ from: Date.UTC(2010, 4, 1), to: Date.UTC(2010, 5, 1), count: 1 })
+    expect(all.bars[28]).toMatchObject({ from: Date.UTC(2012, 4, 1), count: 1 })
   })
 
   it('splits by quarter from three years on', () => {
     const old = loadHistory({ commits: [commit('2010-02-05', 'ann', [[0, 'added', 'a']]), commit('2013-06-01', 'ann', [[0, 'modified', 'a']])] })
     const { bars } = buildContributions(old).query({})
     expect(bars).toHaveLength(14)
-    expect(bars[13]).toMatchObject({ from: Date.UTC(2013, 3, 1), to: Date.UTC(2013, 6, 1), total: 1 })
+    expect(bars[13]).toMatchObject({ from: Date.UTC(2013, 3, 1), to: Date.UTC(2013, 6, 1), count: 1 })
   })
 
   it('counts the headline', () => {
@@ -118,7 +103,7 @@ describe('combined selections', () => {
     // src/flask did not exist yet at the end of 2010, so nothing is directly under it.
     expect(got.places).toEqual([])
     expect(places({ author: 'ann@x.org', period: year(2010) })[0]).toEqual(['README', 1, 1, 'ann'])
-    expect(got.bars.map((b) => b.total).reduce((a, b) => a + b)).toBe(4)
+    expect(got.bars.map((b) => b.count).reduce((a, b) => a + b)).toBe(2)
   })
 })
 
@@ -127,7 +112,7 @@ describe('a selection with no Contributions', () => {
     const got = q.query({ author: 'dan@x.org', path: 'docs' })
     expect(got.headline).toEqual({ contributions: 0, people: 0, top: [], place: undefined, busiestYear: undefined })
     expect(got.places).toEqual([])
-    expect(got.bars.flatMap((b) => b.counts).every((n) => n === 0)).toBe(true)
+    expect(got.bars.every((b) => b.count === 0)).toBe(true)
     expect(q.query({ period: year(1999) }).people).toEqual([])
   })
 

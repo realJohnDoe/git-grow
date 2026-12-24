@@ -1,21 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { headlineText, matching, parentOf, periodText, personColor, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
+import { headlineText, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
-
-describe('personColor', () => {
-  const colors = new Map([['a@x', '#aaaa00'], ['b@x', '#bbbb00'], ['c@x', '#cccc00'], ['d@x', '#dddd00']])
-  it('gives the top three their own colours, whatever their order and whoever is selected', () => {
-    expect(top.map((a) => personColor(a.email, top, colors))).toEqual(['#aaaa00', '#bbbb00', '#cccc00'])
-    expect(personColor('a@x', [author('d'), author('a')], colors)).toBe('#aaaa00')
-    expect(personColor('a@x', top, colors, 'a@x')).toBe('#aaaa00')
-  })
-  it('gives everyone else grey, and white once selected', () => {
-    expect(personColor('d@x', top, colors)).toBe('#8a99ab')
-    expect(personColor('d@x', top, colors, 'd@x')).toBe('#f2f6fa')
-  })
-})
 
 describe('namePieces', () => {
   it('keeps the domain of a shared name apart, and leaves other names whole', () => {

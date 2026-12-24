@@ -6,7 +6,7 @@
   import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { OTHERS_COLOR, count, headlineText, nameAndEmail, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
+  import { colorFor, count, headlineText, nameAndEmail, namePieces, parentOf, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -27,10 +27,9 @@
   /** How many months a bar covers. */
   const months = $derived(view.timeline ? barMonths(view.timeline) : 3)
   const answer = $derived(shown.answer)
-  const top = $derived(answer?.top ?? [])
-  const color = (email: string) => personColor(email, top, shown.colors, view.author?.email)
-  // The key shows the shades of the selected person's colour, else of grey.
-  const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
+  const anySelected = $derived(view.author !== undefined || view.path !== '')
+  // The key shows the shades of what the tree is in.
+  const keyShades = $derived(shades(rgb(colorFor(anySelected))).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
   // Another repository loading over the one shown says so only once it is slow, so that a small one doesn't make the page flash.
@@ -83,7 +82,7 @@
         sub: email ?? years(first === last ? [first] : [first, last]) + at,
         n: p.contributions.toLocaleString('en-US'),
         bar: scale(p.heat),
-        color: color(p.author.email),
+        color: colorFor(view.author?.email === p.author.email),
         selected: view.author?.email === p.author.email,
         pick: () => actions.pickAuthor(p.author),
       }
@@ -107,7 +106,7 @@
       by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.heat),
-      color: view.author ? color(view.author.email) : color(p.top.email),
+      color: colorFor(anySelected),
       selected: false,
       pick: () => actions.pickPath(p.path),
     }))
@@ -128,7 +127,7 @@
     { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
   ])
 
-  // The Timeline: a stack of bars per quarter, or per month in a young repository, one colour per Author of the top three and one for the rest.
+  // The Timeline: a bar per quarter, or per month in a young repository.
   $effect(() => {
     const tl = view.timeline
     const ctx = canvas?.getContext('2d')
@@ -140,24 +139,15 @@
     const bars = answer?.bars ?? []
     const span = tl.end - tl.start
     const x = (ms: number) => Math.min(1, Math.max(0, span > 0 ? (ms - tl.start) / span : 0)) * width
-    // With an Author selected, the bars hold only their work, spread over all slots: scale to the highest of those sums.
-    const height = (b: (typeof bars)[number]) => (view.author ? b.counts.reduce((a, n) => a + n, 0) : b.total)
-    const max = Math.max(1, ...bars.map(height))
-    // With an Author selected, the rest is them or nobody.
-    const colors = [...top.map((a) => color(a.email)), view.author ? color(view.author.email) : OTHERS_COLOR]
+    const max = Math.max(1, ...bars.map((b) => b.count))
     const scale = (HEIGHT - 4) / max
+    ctx.fillStyle = colorFor(anySelected)
     for (const b of bars) {
+      if (!b.count) continue
       const from = x(b.from)
-      const to = x(b.to)
-      const w = Math.max(1, to - from - 1)
-      let y = HEIGHT - 2
-      b.counts.forEach((n, i) => {
-        if (!n) return
-        ctx.fillStyle = colors[i]!
-        const h = Math.max(1, n * scale)
-        ctx.fillRect(from, y - h, w, h)
-        y -= h
-      })
+      const w = Math.max(1, x(b.to) - from - 1)
+      const h = Math.max(1, b.count * scale)
+      ctx.fillRect(from, HEIGHT - 2 - h, w, h)
     }
   })
 
@@ -206,7 +196,7 @@
   function hover(x: number) {
     const time = timeAt(x)
     const b = answer?.bars.find((b) => b.from <= time && time < b.to)
-    tip = b ? `${barName(b.from)}: ${count(b.counts.reduce((a, n) => a + n, 0), 'contribution')}` : ''
+    tip = b ? `${barName(b.from)}: ${count(b.count, 'contribution')}` : ''
   }
 
   function onMove(e: PointerEvent) {
@@ -243,18 +233,6 @@
   <div class="shades">
     Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
   </div>
-{/snippet}
-
-{#snippet peopleKey()}
-  {#if !view.author && answer}
-    <div class="key">
-      <!-- Always three places, so that nothing moves when there are fewer Authors. -->
-      {#each [top[0], top[1], top[2]] as a, i (i)}
-        <span>{#if a}<i style:background={color(a.email)}></i><Name text={a.name} />{/if}</span>
-      {/each}
-      <span><i style:background={OTHERS_COLOR}></i>Others</span>
-    </div>
-  {/if}
 {/snippet}
 
 <div id="app" class={{ wide: wide.current }} aria-busy={coming !== undefined}>
@@ -327,10 +305,7 @@
         <h2>When</h2>
         <span class="tip">{tip}</span>
         {@render shadeKey()}
-        {@render peopleKey()}
       </div>
-    {:else}
-      {@render peopleKey()}
     {/if}
 
     <div class="time">
@@ -397,7 +372,7 @@
 
   <div class="lists">
     <!-- Another repository has other rows. -->
-    {#key shown.colors}
+    {#key shown.opened}
       {#if wide.current}
         {#each segments as s (s.id)}
           <section>
@@ -602,24 +577,6 @@
   #panel:not([hidden]) ~ .shades {
     display: none;
   }
-  /* Always two lines, or one when wide, so that nothing moves when other names come in while the period does. */
-  .key {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    gap: 4px 12px;
-    padding: 0 16px 8px;
-    font-size: 13px;
-    color: #a9b7c6;
-  }
-  .key > span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-  }
-  .key i,
   .shades i {
     flex: none;
     width: 9px;
@@ -891,25 +848,11 @@
   .when-head .shades {
     position: static;
   }
-  .when-head .key,
   .wide .time,
   .wide .date {
     padding: 0;
   }
-  .when-head .key {
-    display: flex;
-    flex-basis: 100%;
-  }
-  .when-head .key > span:empty {
-    display: none;
-  }
-  .when-head .key > span {
-    max-width: 17em;
-  }
   @media (min-width: 1280px) {
-    .when-head .key {
-      flex-basis: auto;
-    }
     .wide {
       grid-template-columns: minmax(0, 1fr) 352px 352px;
       grid-template-areas: 'head head head' 'tree where who' 'when when when';

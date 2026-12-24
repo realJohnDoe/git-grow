@@ -22,7 +22,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 ## Positioning
 
-- **People, places and time are on screen together, and selecting one filters the others.** A colour means the same person in the tree, the lists and the Timeline.
+- **People, places and time are on screen together, and selecting one filters the others.** One highlight colour marks what is selected in the tree, the lists and the Timeline.
 - **Credit goes to whoever did the work.** Merged work counts for its Authors on its own dates, not for whoever pressed merge ([ADR 0005](docs/adr/0005-contributions-of-merged-commits.md)).
 - **The tree is the repository exactly as it was at each Commit.** A Commit always looks the same, however you got there ([ADR 0001](docs/adr/0001-first-parent-history.md), [ADR 0006](docs/adr/0006-nested-circles-to-zoom-into.md)). Files too small to see are not drawn; their Directory stands for them until you zoom in.
 - **Your repository stays with you.** The History File is made locally, read in the browser and never uploaded ([ADR 0002](docs/adr/0002-cli-and-static-site.md)).
@@ -40,9 +40,8 @@ It succeeds when someone on a team can open their own repository and get a clear
 - **No server, accounts or cloning by URL.** The browser downloads or reads a whole History File, so its size matters on a phone.
 - A History File works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.
 - Only first-parent Commits are replayed. A squash merge counts as one Contribution by its Author, because git no longer knows who else worked on it.
-- Repositories range from a handful of Authors to thousands: django has 3,427. Names, lists and colours must cope with both.
-- At most three Authors are coloured at once, the first three in the Who list for the period and Directory in view; the others are grey. A selected Author outside the top three is white.
-- Each Author has one fixed colour within a repository, never given to anyone else ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).
+- Repositories range from a handful of Authors to thousands: django has 3,427. Names and lists must cope with both.
+- Authors have no colours of their own. One colour shows Heat, another what is selected ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).
 
 ## Brand Commitments
 
@@ -72,4 +71,4 @@ Standing requirements for all future work, not a claim that the app already pass
 
 - **WCAG 2.2 AA**, including text contrast of at least 4.5:1, full keyboard use, visible focus and support for Reduce Motion.
 - **Touch targets of at least 44 × 44 px.**
-- **Colours of Authors shown together stay distinguishable with colour blindness**, even where that limits how many are coloured. Known exception: inside some Directories, two of the three can have similar colours ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).
+- **What is selected stays distinguishable with colour blindness** from what is not.

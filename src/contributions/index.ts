@@ -49,10 +49,8 @@ export interface Bar {
   /** Its first moment, in ms, and that of the next bar. */
   from: number
   to: number
-  /** Contributions by each Author of `Answer.top`, then by everyone else. */
-  counts: number[]
-  /** Contributions by everyone, whichever Author is selected. */
-  total: number
+  /** Contributions by the selected Author, or by everyone. */
+  count: number
 }
 
 export interface Headline {
@@ -67,8 +65,6 @@ export interface Headline {
 }
 
 export interface Answer {
-  /** The first of `people`, three at most: the Authors with the highest Heat, whichever Author is selected. */
-  top: Author[]
   headline: Headline
   /** Highest Heat first, whichever Author is selected. */
   people: Person[]
@@ -81,12 +77,6 @@ export interface Answer {
 export interface Contributions {
   /** The Author with this email, who must have a Contribution. */
   author(email: string): Author
-  /**
-   * The emails of all Authors, in the order they get their colours: first the `top` of all time,
-   * then whoever is in the `top` of the whole repository for any period from the first Commit, then
-   * everyone else, both most Contributions first.
-   */
-  colorOrder: readonly string[]
   query(selection: Selection): Answer
   /**
    * Says of a File whether all its work counts for the Path, because it is there at the end of the
@@ -104,8 +94,6 @@ export interface Contributions {
    * its Files was in it then, is at the end of the period or is at the last Commit, as in `places`.
    */
   workDirs(selection: Selection, visit: (contribution: Contribution, dir: string) => void): void
-  /** Of two Authors with equal shares of a place in `places`, whether `a` is its `top` rather than `b`. */
-  outranks(a: string, b: string): boolean
 }
 
 /** True if `path` is `dir` or under it, by whole segments. */
@@ -156,9 +144,6 @@ function childrenOf(paths: Iterable<string>, dir: string): Map<string, Child> {
   }
   return children
 }
-
-/** How many Authors are coloured at the same time. */
-const TOP = 3
 
 export function buildContributions(history: History): Contributions {
   const all = history.contributions
@@ -219,32 +204,6 @@ export function buildContributions(history: History): Contributions {
   const ranked = [...byAuthor].sort(([a, m], [b, n]) => n.length - m.length || (a < b ? -1 : 1)).map(([email]) => email)
   const rank = new Map(ranked.map((email, i) => [email, i]))
   const byName = (a: string, b: string) => (a < b ? -1 : 1)
-
-  /**
-   * The ranks of everyone ever in the top of the whole repository, for a period from the first Commit:
-   * first the top of all time, which is what a repository opens with, then the others by rank.
-   */
-  function everTop(): Set<number> {
-    // Heat halves for everyone alike, so the order of these sums is that of the Heat at any time.
-    const sums = new Float64Array(ranked.length)
-    const hottest = (some: number[]) => some.sort((a, b) => sums[b]! - sums[a]! || a - b).slice(0, TOP)
-    const ever = new Set<number>()
-    let top: number[] = []
-    all.forEach((_, i) => {
-      if (times[i]! < timeline.start || times[i]! > timeline.end) return
-      const r = ranks[i]!
-      sums[r]! += weights[i]!
-      // Sums only grow, so only this Author can have come in.
-      top = hottest([...top.filter((o) => o !== r), r])
-      // A period ends after everything of the same time.
-      if (times[i + 1] !== times[i]) for (const o of top) ever.add(o)
-    })
-    // All time also counts work from before the first Commit, so it can have a top of its own.
-    all.forEach((_, i) => {
-      if (times[i]! < timeline.start) sums[ranks[i]!]! += weights[i]!
-    })
-    return new Set([...hottest([...ranked.keys()]), ...[...ever].sort((a, b) => a - b)])
-  }
 
   const months = barMonths(timeline)
   const times = all.map((c) => c.date.getTime())
@@ -389,12 +348,8 @@ export function buildContributions(history: History): Contributions {
     })
   }
 
-  const ever = everTop()
-
   return {
-    colorOrder: [...[...ever].map((r) => ranked[r]!), ...ranked.filter((_, r) => !ever.has(r))],
     author: (email) => authors.get(email)!,
-    outranks: (a, b) => rank.get(a)! < rank.get(b)!,
     holds(path, period) {
       const { isUnder } = inside(path)
       const atEnd = period ? pathsAt(endOf(period)) : final
@@ -422,21 +377,15 @@ export function buildContributions(history: History): Contributions {
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
-      const top = people.slice(0, TOP).map((p) => p.author)
-      /** Which of the `counts` of a bar each Author is in, by rank. */
-      const slotOf = new Uint8Array(ranked.length).fill(top.length)
-      top.forEach((a, slot) => (slotOf[rank.get(a.email)!] = slot))
       const bars: Bar[] = []
       for (let q = firstBar; q <= lastBar; q++) {
-        bars.push({ from: barStart(q, months), to: barStart(q + 1, months), counts: new Array<number>(top.length + 1).fill(0), total: 0 })
+        bars.push({ from: barStart(q, months), to: barStart(q + 1, months), count: 0 })
       }
       const years = new Map<number, number>()
       for (let i = 0; i < matches.length; i++) {
         if (!matches[i]) continue
-        const bar = bars[barAt[i]! - firstBar]!
-        bar.total++
         if (only !== undefined && ranks[i] !== only) continue
-        bar.counts[slotOf[ranks[i]!]!]!++
+        bars[barAt[i]! - firstBar]!.count++
         bump(years, yearAt[i]!)
       }
 
@@ -461,7 +410,6 @@ export function buildContributions(history: History): Contributions {
       const leaders = author === undefined ? byCount : chosen.map((w) => w.person)
 
       return {
-        top,
         headline: {
           contributions: chosen.reduce((sum, w) => sum + w.person.contributions, 0),
           people: chosen.length,
