@@ -312,8 +312,11 @@
 
   <div id="stage">
     <div id="panel" hidden></div>
-    {#if view.moved}
-      <button type="button" class="whole" onclick={actions.showTree}>Show whole tree</button>
+    {#if view.up}
+      <button type="button" class="whole up" onclick={() => actions.pickPath(view.up)}>↑ {view.up.split('/').pop()}</button>
+    {/if}
+    {#if view.moved || view.path}
+      <button type="button" class="whole" onclick={actions.showTree}>Whole tree</button>
     {/if}
     {#if !wide.current}{@render shadeKey()}{/if}
   </div>
@@ -481,6 +484,14 @@
     font-size: 14px;
     font-weight: 400;
     cursor: pointer;
+  }
+  .up {
+    right: auto;
+    left: 8px;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .words {
     flex: none;

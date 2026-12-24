@@ -1,64 +1,83 @@
-/** Picking a Node by pointer: a spatial grid for hit testing and pointer gestures. */
+/** Picking by pointer: what a tap hits, and pointer gestures. */
 
 export interface Point {
   x: number
   y: number
 }
 
-/** The touch-sized pick radius, in CSS px. */
+/** How far from a Node's disc a tap still hits it, in CSS px. */
 export const PICK_RADIUS = 24
 /** A pointer that moves more than this many CSS px between down and up is not a tap. */
 export const TAP_SLOP = 8
-const MIN_ZOOM = 0.2
+export const MIN_ZOOM = 0.2
+/** The touch-sized tap area of a name, in CSS px. */
+const MIN_TAP = 44
 /** How far inside the canvas at least one point stays, in CSS px, when panning and zooming. */
 const KEEP = 24
 
-const all = () => true
-
-/** Points bucketed in square cells, so the nearest to a spot is found without scanning them all. */
-export class Grid {
-  private readonly cells = new Map<string, number[]>()
-
-  /**
-   * `points[i]` is the Node with id `i`; only those that are `drawn` can be found. `cell` is the
-   * cell size, which is also the largest radius.
-   */
-  constructor(
-    private readonly points: readonly Point[],
-    private readonly cell = PICK_RADIUS,
-    drawn: (id: number) => boolean = all,
-  ) {
-    points.forEach((p, id) => {
-      if (!drawn(id)) return
-      const key = `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)}`
-      const bucket = this.cells.get(key)
-      if (bucket) bucket.push(id)
-      else this.cells.set(key, [id])
-    })
-  }
-
-  /** The id of the Point nearest to `at` within `radius` (at most the cell size), or -1. */
-  nearest(at: Point, radius = this.cell): number {
-    const r = Math.min(radius, this.cell)
-    const cx = Math.floor(at.x / this.cell)
-    const cy = Math.floor(at.y / this.cell)
-    let best = -1
-    let bestD = r * r
-    for (let i = cx - 1; i <= cx + 1; i++) {
-      for (let j = cy - 1; j <= cy + 1; j++) {
-        for (const id of this.cells.get(`${i},${j}`) ?? []) {
-          const p = this.points[id]!
-          const d = (p.x - at.x) ** 2 + (p.y - at.y) ** 2
-          if (d <= bestD) {
-            bestD = d
-            best = id
-          }
-        }
-      }
-    }
-    return best
-  }
+/** A Node on the canvas, in CSS px. */
+export interface Spot {
+  path: string
+  x: number
+  y: number
+  /** The radius of its disc, if it has one to tap: an open Directory has none. */
+  disc?: number
+  /** The radius of the circle around what is in it, if it is a Directory. */
+  circle?: number
 }
+
+/** A name on the canvas. */
+export interface Label {
+  path: string
+  box: { x0: number; y0: number; x1: number; y1: number }
+}
+
+/** The Node whose disc is nearest to `at`, if one is within reach. */
+export function nodeAt(at: Point, spots: readonly Spot[], reach = PICK_RADIUS): string | undefined {
+  let best: string | undefined
+  let near = reach
+  for (const { path, x, y, disc } of spots) {
+    if (disc === undefined) continue
+    const d = Math.max(0, Math.hypot(x - at.x, y - at.y) - disc)
+    if (d > near) continue
+    near = d
+    best = path
+  }
+  return best
+}
+
+/** The name at `at`, with each name's box made at least `min` wide and high; the nearest in height if several. */
+function nameAt(at: Point, names: readonly Label[], min: number): string | undefined {
+  let best: string | undefined
+  let near = Infinity
+  for (const { path, box } of names) {
+    const [mx, my] = [Math.max(0, (min - (box.x1 - box.x0)) / 2), Math.max(0, (min - (box.y1 - box.y0)) / 2)]
+    if (at.x < box.x0 - mx || at.x > box.x1 + mx || at.y < box.y0 - my || at.y > box.y1 + my) continue
+    const d = Math.abs(at.y - (box.y0 + box.y1) / 2)
+    if (d >= near) continue
+    near = d
+    best = path
+  }
+  return best
+}
+
+/** The Directory with the smallest circle around `at`. */
+function circleAt(at: Point, spots: readonly Spot[]): string | undefined {
+  let best: Spot | undefined
+  for (const spot of spots) {
+    const { x, y, circle } = spot
+    if (circle === undefined || Math.hypot(x - at.x, y - at.y) > circle) continue
+    if (!best || circle < best.circle!) best = spot
+  }
+  return best?.path
+}
+
+/**
+ * The Path a tap hits: a name right on it, a Node within reach, a name's tap area, else the smallest
+ * circle around the point. A name comes first, as small circles lie under it.
+ */
+export const targetAt = (at: Point, names: readonly Label[], spots: readonly Spot[]): string | undefined =>
+  nameAt(at, names, 0) ?? nodeAt(at, spots) ?? nameAt(at, names, MIN_TAP) ?? circleAt(at, spots)
 
 /** How the drawing is panned and zoomed: a screen point is `world * k + (x, y)`. */
 export interface View {
@@ -68,8 +87,8 @@ export interface View {
 }
 
 /** Zooms `view` by `factor`, up to `max`, keeping the world point under `at` fixed. */
-function zoomAt(view: View, at: Point, factor: number, max: number) {
-  const k = Math.min(max, Math.max(MIN_ZOOM, view.k * factor))
+function zoomAt(view: View, at: Point, factor: number, min: number, max: number) {
+  const k = Math.min(max, Math.max(min, view.k * factor))
   const f = k / view.k
   view.x = at.x - (at.x - view.x) * f
   view.y = at.y - (at.y - view.y) * f
@@ -85,6 +104,8 @@ export class Gestures {
   readonly view: View = { x: 0, y: 0, k: 1 }
   /** The largest zoom. How far a File is away depends on the size of the tree. */
   maxZoom = 20
+  /** The smallest zoom, which a flight far in lowers. */
+  minZoom = MIN_ZOOM
   private readonly pointers = new Map<number, Point>()
   private candidate: { id: number; at: Point } | undefined
 
@@ -110,7 +131,7 @@ export class Gestures {
       const d1 = Math.hypot(at.x - other.x, at.y - other.y)
       const m0 = { x: (was.x + other.x) / 2, y: (was.y + other.y) / 2 }
       const m1 = { x: (at.x + other.x) / 2, y: (at.y + other.y) / 2 }
-      if (d0 > 0) zoomAt(this.view, m0, d1 / d0, this.maxZoom)
+      if (d0 > 0) zoomAt(this.view, m0, d1 / d0, this.minZoom, this.maxZoom)
       this.view.x += m1.x - m0.x
       this.view.y += m1.y - m0.y
       changed = true
@@ -133,7 +154,7 @@ export class Gestures {
 
   /** Mouse wheel zoom; `deltaY` is the wheel's. */
   wheel(at: Point, deltaY: number) {
-    zoomAt(this.view, at, Math.exp(-deltaY / 300), this.maxZoom)
+    zoomAt(this.view, at, Math.exp(-deltaY / 300), this.minZoom, this.maxZoom)
   }
 
   /** Back to no pan and no zoom. */

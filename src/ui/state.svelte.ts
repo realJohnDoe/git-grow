@@ -17,8 +17,10 @@ export const view = $state<{
   total: number
   files: number
   playing: boolean
-  /** The tree is zoomed or panned. */
+  /** The tree is zoomed or panned by hand. */
   moved: boolean
+  /** The Directory above the one flown to, `''` for none below the Root. */
+  up: string
   /** The Example Repos for the menu, and the menu's value. */
   repos: { name: string; label: string }[]
   repo: string
@@ -33,7 +35,7 @@ export const view = $state<{
   /** The selected Path; `''` is everywhere. */
   path: string
   tab: Tab
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where' })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where' })
 
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
@@ -57,7 +59,7 @@ export const actions: {
   clearAuthor(): void
   clearPath(): void
   reset(): void
-  /** Undoes the zoom and pan. */
+  /** Back to the whole tree: undoes the zoom and pan and clears the selected Path. */
   showTree(): void
   openRepo(name: string): void
   chooseFile(): void

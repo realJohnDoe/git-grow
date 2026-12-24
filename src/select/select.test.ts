@@ -1,27 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { Gestures, Grid } from './index.ts'
+import { Gestures, nodeAt, targetAt } from './index.ts'
 
-describe('Grid', () => {
-  const grid = new Grid([
-    { x: 0, y: 0 },
-    { x: 30, y: 0 },
-    { x: -100, y: 200 },
-  ])
+describe('targetAt', () => {
+  const spots = [
+    { path: 'src', x: 100, y: 100, circle: 90 },
+    { path: 'src/flask', x: 100, y: 100, circle: 60 },
+    { path: 'src/flask/a.py', x: 100, y: 100, disc: 5 },
+  ]
+  const names = [{ path: 'src', box: { x0: 90, y0: 20, x1: 110, y1: 37 } }]
 
-  it('picks the nearest Node within the radius', () => {
-    expect(grid.nearest({ x: 20, y: 0 })).toBe(1)
-    expect(grid.nearest({ x: 10, y: 0 })).toBe(0)
-    expect(grid.nearest({ x: -95, y: 195 })).toBe(2)
+  it('takes a name, a Node within reach, a name’s tap area, then the smallest circle, in that order', () => {
+    expect(targetAt({ x: 100, y: 100 }, [{ path: 'docs', box: names[0]!.box }, { path: 'src', box: { x0: 80, y0: 90, x1: 120, y1: 110 } }], spots)).toBe('src')
+    expect(targetAt({ x: 120, y: 100 }, names, spots)).toBe('src/flask/a.py')
+    expect(targetAt({ x: 80, y: 45 }, names, spots)).toBe('src')
+    expect(targetAt({ x: 140, y: 100 }, names, spots)).toBe('src/flask')
+    expect(targetAt({ x: 300, y: 300 }, names, spots)).toBeUndefined()
   })
 
-  it('picks nothing on empty space, and never beyond the radius', () => {
-    expect(grid.nearest({ x: 500, y: 500 })).toBe(-1)
-    expect(grid.nearest({ x: 0, y: 25 })).toBe(-1)
-  })
-
-  it('skips what is not drawn', () => {
-    const points = [{ x: 0, y: 0 }, { x: 5, y: 0 }]
-    expect(new Grid(points, 24, (id) => id === 1).nearest({ x: 0, y: 0 })).toBe(1)
+  it('has no Node to hit beyond the reach of its disc', () => {
+    expect(nodeAt({ x: 128, y: 100 }, spots)).toBe('src/flask/a.py')
+    expect(nodeAt({ x: 130, y: 100 }, spots)).toBeUndefined()
   })
 })
 
