@@ -1,7 +1,7 @@
 /**
  * Measures the built app on Example Repos and prints a Markdown table.
  *
- *   pnpm run build && pnpm run measure [repo ...]      (default: structra)
+ *   pnpm run build && pnpm run measure [repo ...]      (default: excalidraw)
  *
  * Headless Chromium with 4x CPU throttling stands in for weak hardware. Per repo:
  * Commits and Files, History File size, load time (fetch, parse, first frame),
@@ -172,7 +172,7 @@ async function drag(page: Page): Promise<Drag> {
 }
 
 const names = process.argv.slice(2)
-if (names.length === 0) names.push('structra')
+if (names.length === 0) names.push('excalidraw')
 
 const server = await preview({ preview: { port: 0, open: false }, logLevel: 'error' })
 const url = server.resolvedUrls?.local[0]
