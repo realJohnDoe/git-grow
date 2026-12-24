@@ -29,7 +29,8 @@
   .proto {
     position: fixed;
     z-index: 5;
-    top: 0;
+    /* Beside the headline, below the menu. */
+    top: 58px;
     right: 0;
     display: flex;
     flex-direction: column;
@@ -46,8 +47,8 @@
     height: 28px;
     padding: 0 12px;
     border: 1px dashed #7fd1ae;
-    border-width: 0 0 1px 1px;
-    border-radius: 0 0 0 8px;
+    border-right: 0;
+    border-radius: 8px 0 0 8px;
     background: #14261f;
     color: #bff0db;
     font: inherit;

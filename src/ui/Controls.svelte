@@ -122,12 +122,12 @@
   const seenNow = () => (panel ? sheet.screen - panel.getBoundingClientRect().top : 0)
 
   // The bar with the tabs drags the sheet, but a tap on it is still a tap.
-  let held: { id: number; x: number; y: number; moved: boolean } | undefined
+  let held: { id: number; t: number; y: number; moved: boolean } | undefined
   let slid = false
   function onBarDown(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return
     slid = false
-    held = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    held = { id: e.pointerId, t: e.timeStamp, y: e.clientY, moved: false }
   }
   function onBarMove(e: PointerEvent & { currentTarget: HTMLElement }) {
     if (held?.id !== e.pointerId) return
@@ -136,12 +136,13 @@
       held.moved = slid = true
       e.currentTarget.setPointerCapture(e.pointerId)
       settle()
-      sheet.grab(e.clientY, seenNow())
-    } else sheet.drag(e.clientY)
+      sheet.grab(held, seenNow())
+    }
+    sheet.drag(e.clientY, e.timeStamp)
   }
   function onBarUp(e: PointerEvent) {
     if (held?.id !== e.pointerId) return
-    if (held.moved) sheet.drop()
+    if (held.moved) sheet.drop(e.timeStamp)
     held = undefined
   }
 
@@ -149,13 +150,13 @@
   $effect(() => {
     const el = listing
     if (!el || wide.current) return
-    let start: { x: number; y: number; loose: boolean } | undefined
+    let start: { x: number; y: number; t: number; loose: boolean } | undefined
     let dragging = false
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0]!
       dragging = false
       const list = (e.target as Element).closest('.list')
-      start = e.touches.length === 1 && (!list || sheet.level === 'down' || list.scrollTop <= 0) ? { x: t.clientX, y: t.clientY, loose: !list || sheet.level === 'down' } : undefined
+      start = e.touches.length === 1 && (!list || sheet.level === 'down' || list.scrollTop <= 0) ? { x: t.clientX, y: t.clientY, t: e.timeStamp, loose: !list || sheet.level === 'down' } : undefined
     }
     const onSwipe = (e: TouchEvent) => {
       const t = e.touches[0]!
@@ -170,12 +171,13 @@
         }
         dragging = true
         settle()
-        sheet.grab(t.clientY, seenNow())
-      } else sheet.drag(t.clientY)
+        sheet.grab(start, seenNow())
+      }
+      sheet.drag(t.clientY, e.timeStamp)
       e.preventDefault()
     }
-    const onEnd = () => {
-      if (dragging) sheet.drop()
+    const onEnd = (e: TouchEvent) => {
+      if (dragging) sheet.drop(e.timeStamp)
       start = undefined
       dragging = false
     }

@@ -61,7 +61,7 @@ class Sheet {
   private readonly half = $derived(this.low + Math.max(0, this.stage - Math.max(120, 0.42 * this.stage)))
   /** Up to the headline. A screen too low for that, such as a phone on its side, gives up the headline. */
   private readonly full = $derived(
-    Math.max(this.low + this.stage + (variant.time === 'cover' ? this.when : 0), Math.min(this.screen - 8, this.bar + 240)),
+    Math.min(this.screen - 8, Math.max(this.low + this.stage + (variant.time === 'cover' ? this.when : 0), this.bar + 240)),
   )
   readonly at = $derived(this[this.level === 'down' ? 'low' : this.level])
   readonly seen = $derived(this.dragged ?? this.at)
@@ -91,26 +91,24 @@ class Sheet {
   private from = { y: 0, seen: 0 }
   private trail: { y: number; t: number }[] = []
 
-  /** Takes hold of the sheet at `y`, with `seen` px of it in view. */
-  grab(y: number, seen: number) {
+  /** Takes hold of the sheet, `seen` px of it in view, where the finger went down: a quick flick can be a single move. */
+  grab({ y, t }: { y: number; t: number }, seen: number) {
     clearTimeout(this.timer)
     this.gliding = false
     this.from = { y, seen }
-    this.trail = []
-    this.drag(y)
+    this.trail = [{ y, t }]
   }
 
-  drag(y: number) {
-    const t = performance.now()
+  /** Times are those of the events, as a slow frame hands them over late. */
+  drag(y: number, t: number) {
     this.trail = [...this.trail.filter((p) => t - p.t < 100), { y, t }]
     this.dragged = Math.min(this.full, Math.max(this.low, this.from.seen + this.from.y - y))
   }
 
   /** Lets go: on to the next height after a flick, else to the nearest. */
-  drop() {
+  drop(now: number) {
     const seen = this.dragged
     if (seen === undefined) return
-    const now = performance.now()
     const recent = this.trail.filter((p) => now - p.t < 100)
     const [a, b] = [recent[0], recent.at(-1)]
     const speed = a && b && b.t > a.t ? (a.y - b.y) / (b.t - a.t) : 0
