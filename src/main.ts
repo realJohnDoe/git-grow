@@ -1,5 +1,6 @@
-import { mount } from 'svelte'
+import { flushSync, mount } from 'svelte'
 import { Application, CanvasTextMetrics, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
+import { Flight, frame, MARGIN } from './camera'
 import { authorColors } from './colors'
 import { isDrawn, shows } from './detail'
 import { Effects } from './effects'
@@ -9,13 +10,14 @@ import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type Fi
 import { loadHistory, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
-import { placeNames, type NameSize } from './names'
-import { Gestures, Grid, PICK_RADIUS, type Point } from './select'
+import { placeNames, type Name, type NameSize } from './names'
+import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { personColor, rgb, tapSelect } from './ui/words.ts'
+import { parentOf, personColor, rgb } from './ui/words.ts'
+import { filling, out, step } from './zoom'
 
 // Before the first paint, as Pixi takes a while to start.
 view.loading = __EXAMPLES__[0]?.name
@@ -45,8 +47,6 @@ new ResizeObserver(() => {
   panelTop = panel.offsetHeight ? panel.offsetTop : Infinity
   dirty = true
 }).observe(panel)
-/** The size of the "Show whole tree" button with the room around it, in the canvas's top right corner. */
-let whole: { width: number; height: number } | undefined
 const scene = new Scene(app.renderer)
 const ring = new Graphics()
 scene.root.addChild(ring)
@@ -78,15 +78,17 @@ const labels = new Map<string, Container>()
 const MAX_LABELS = 500
 /** The width of each name in each size, as measuring a text is slow. */
 const widths = new Map<string, number>()
-/** Kept free around the tree, in CSS px. */
-const MARGIN = 10
 /** Between a name and a button, in CSS px. */
 const GAP = 4
+/** The closest the whole tree and a selected Directory are shown, in CSS px per unit. */
 const MAX_FIT = 1.5
+const MAX_NEAR_FIT = 3
 /** The closest a zoom by hand comes, in CSS px per unit: a File's circle is then 80 px wide. */
 const MAX_SCALE = 8
 
 let history: History | undefined
+/** The Path of every File of the whole history. */
+let filePaths = new Set<string>()
 /** The Heat of each File, counting what is selected. */
 let fileHeat: HeatAt | undefined
 /** The Heat of each Directory, likewise. */
@@ -102,12 +104,19 @@ let built: Layout | undefined
 let tinted: number | undefined
 /** The colour of each File coloured since then, by File id, and of each Directory, by Path. */
 const colors = new Map<number | string, number>()
-let grid: Grid | undefined
+/** The Nodes as they can be tapped, worked out when first needed after a draw. */
+let spots: Spot[] | undefined
+/** The names as last drawn. */
+let labelled: Name[] = []
 let contributions: Contributions | undefined
 let heatOf: ReturnType<typeof buildHeat> | undefined
 let dirHeatOf: ReturnType<typeof buildDirHeat> | undefined
-/** The drawing is scaled about the middle of the canvas, where the middle of the tree is, to fit it; `fit` is that scale. */
+/** The drawing is scaled about the middle of the canvas by `fit`, which puts what the camera shows on it. */
 let fit = 1
+let flight = new Flight()
+/** The Directory the camera shows, `''` for the whole tree; `aimed` is the same, but unset to fly there anew. */
+let inside = ''
+let aimed: string | undefined
 /** CSS px per unit of the layout. */
 const scaleNow = () => gestures.view.k * fit
 /** Whether a circle is large enough on screen to be drawn. */
@@ -160,11 +169,21 @@ function ask() {
   dirty = true
 }
 
-/** The Path of the Node last tapped, forgotten when the selection changes any other way. */
-let lastTap: string | undefined
+/** Makes the zoom by hand part of the camera and flies from there to what is selected. */
+function flyFromHere() {
+  const camera = flight.camera
+  if (camera) {
+    const [x, y] = [app.screen.width / 2, app.screen.height / 2]
+    const at = toDrawing({ x, y })
+    flight.camera = { x: camera.x + at.x - x, y: camera.y + at.y - y, u: camera.u / gestures.view.k }
+    gestures.reset()
+  }
+  aimed = undefined
+  dirty = true
+}
 
 function choose(author: Author | undefined, path: string) {
-  lastTap = undefined
+  if (path !== view.path) flyFromHere()
   view.author = author
   view.path = path
   info = undefined
@@ -203,12 +222,11 @@ actions.moveEnd = (time) => {
   dirty = true
 }
 actions.showTree = () => {
-  gestures.reset()
-  draw()
+  if (view.path) choose(view.author, '')
+  else flyFromHere()
 }
 actions.reset = () => {
-  gestures.reset()
-  dirty = true
+  actions.showTree()
   if (view.timeline) actions.moveEnd(view.timeline.end)
   choose(undefined, '')
 }
@@ -276,6 +294,21 @@ function colorAt(node: number | string) {
   return color
 }
 
+const wholeTree = (now: number, width: number, height: number) => frame({ x: 0, y: 0, r: motion.box(now).x1 }, width, height, 0, MAX_FIT)
+
+/** The Camera that shows the selected Directory, or the one of the selected File; else, also while it does not exist, the whole tree. */
+function look({ xy, radii }: Circles, now: number, width: number, height: number) {
+  const layout = built!
+  const found = view.path ? layout.find(view.path) : -1
+  const isFile = found < 0 ? filePaths.has(view.path) : found >= layout.directories
+  const id = view.path ? layout.find(isFile ? parentOf(view.path) : view.path) : -1
+  inside = id > 0 ? layout.paths[id]! : ''
+  if (inside !== aimed && !reducedMotion.matches) flight.go(now)
+  aimed = inside
+  if (id > 0) return flight.at(frame({ x: xy[2 * id]!, y: xy[2 * id + 1]!, r: radii[id]! }, width, height, height - Math.min(height, panelTop), MAX_NEAR_FIT), now)
+  return flight.at(wholeTree(now, width, height), now)
+}
+
 function draw() {
   timed('draw', drawNow)
 }
@@ -296,25 +329,30 @@ function drawNow() {
   const [cx, cy] = [width / 2, height / 2]
   const now = performance.now()
   const at = motion.at(now)
-  // Fit the tree to the canvas.
-  const box = motion.box(now)
-  fit = Math.min(MAX_FIT, Math.max(1, Math.min(width, height) - 2 * MARGIN) / (box.x1 - box.x0))
+  // The panel is over the bottom of the canvas, so it must be up to date for the camera to keep off it.
+  showPanel()
+  const camera = look(at, now, width, height)
+  fit = 1 / camera.u
   gestures.maxZoom = MAX_SCALE / fit
-  // Where the Root goes for the middle of the tree to be in the middle of the canvas.
-  const root = { x: cx - (box.x0 + box.x1) / 2, y: cy - (box.y0 + box.y1) / 2 }
+  // However far in the camera is, a zoom by hand gets back out to the whole tree and beyond.
+  gestures.minZoom = MIN_ZOOM * Math.min(1, 1 / (fit * wholeTree(now, width, height).u))
+  // Where the Root goes for what the camera shows to be in the middle of the canvas.
+  const root = { x: cx - camera.x, y: cy - camera.y }
   const k = gestures.view.k
   scene.root.position.set(gestures.view.x + k * (1 - fit) * cx, gestures.view.y + k * (1 - fit) * cy)
   const scale = scaleNow()
   scene.root.scale.set(scale)
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
-  app.canvas.style.touchAction = k > 1 ? 'none' : 'pan-y'
+  app.canvas.style.touchAction = k > 1 || inside ? 'none' : 'pan-y'
   view.moved = k !== 1 || gestures.view.x !== 0 || gestures.view.y !== 0
+  view.up = inside && out(built!, inside)
+  // So that the buttons are there for the names to keep off.
+  flushSync()
   scene.place(at, root.x, root.y, scale, effects.live(now), now)
   placed = { paths: built!.paths, points: scene.nodes, circles: at }
-  grid = undefined
+  spots = undefined
   drawSelection(scale)
-  drawNames(width, height, { x: scene.root.x + root.x * scale, y: scene.root.y + root.y * scale }, scale)
-  showPanel()
+  drawNames(width, height, originNow(), scale)
 }
 
 /** Outlines the circle of the selected Directory, or rings the selected File, also while it is too small to be drawn. */
@@ -352,19 +390,13 @@ function dropLabels(all: boolean) {
 /** Writes the names of the places large enough on screen, keeping off what lies over the canvas. */
 function drawNames(width: number, height: number, origin: Point, scale: number) {
   const taken: Box[] = [{ x0: key.x, y0: key.y, x1: Infinity, y1: Infinity }]
-  if (view.moved) {
-    if (!whole) {
-      const button = stage.querySelector<HTMLElement>('.whole')
-      if (button) whole = { width: width - button.offsetLeft + GAP, height: button.offsetTop + button.offsetHeight + GAP }
-      // The button comes only after this draw.
-      else dirty = true
-    }
-    if (whole) taken.push({ x0: width - whole.width, y0: 0, x1: width, y1: whole.height })
-  }
+  for (const b of stage.querySelectorAll<HTMLElement>('.whole'))
+    taken.push({ x0: b.offsetLeft - GAP, y0: 0, x1: b.offsetLeft + b.offsetWidth + GAP, y1: b.offsetTop + b.offsetHeight + GAP })
   // The panel of a selection stays, but one for the Node under the mouse must not push names about.
   const bottom = view.path ? Math.min(height, panelTop) : height
   for (const label of labels.values()) label.visible = false
-  for (const { path, text, size, box } of placeNames(built!, placed.circles, origin, scale, { width, height, bottom, taken }, measureName)) {
+  labelled = placeNames(built!, placed.circles, origin, scale, { width, height, bottom, taken }, measureName)
+  for (const { path, text, size, box } of labelled) {
     const id = `${size} ${path}`
     let label = labels.get(id)
     if (!label) labels.set(id, (label = newLabel(text, size)))
@@ -438,21 +470,47 @@ function toDrawing(at: Point): Point {
 /** Whether a Node was large enough to be drawn, by id. */
 const wasDrawn = (id: number) => id === 0 || isDrawn(shows(placed.circles.radii[id]!, scaleNow()))
 
-/** The id of the drawn Node nearest to a point of the canvas, if one is within reach. */
-function pick(at: Point): number | undefined {
-  // Every draw starts a new grid, so it is for the zoom shown.
-  const reach = PICK_RADIUS / scaleNow()
-  grid ??= new Grid(placed.points, reach, wasDrawn)
-  const id = grid.nearest(toDrawing(at), reach)
-  return id < 0 ? undefined : id
+/** Where the Root is on the canvas. */
+function originNow(): Point {
+  const k = gestures.view.k
+  const [cx, cy] = [app.screen.width / 2, app.screen.height / 2]
+  const camera = flight.camera!
+  return { x: gestures.view.x + k * (cx - camera.x * fit), y: gestures.view.y + k * (cy - camera.y * fit) }
+}
+
+/** The drawn Nodes, but for the Root, as they can be tapped. */
+function spotsNow(): Spot[] {
+  if (spots) return spots
+  const { directories, largest } = built!
+  const scale = scaleNow()
+  const { x: ox, y: oy } = scene.root.position
+  spots = []
+  for (let i = 1; i < placed.paths.length; i++) {
+    if (!wasDrawn(i)) continue
+    const node = scene.nodes[i]!
+    const r = placed.circles.radii[i]! * scale
+    const at = { path: placed.paths[i]!, x: ox + node.x * scale, y: oy + node.y * scale }
+    if (i >= directories) spots.push({ ...at, disc: (node.scaleX / 2) * scale })
+    else spots.push({ ...at, circle: r, disc: isDrawn(shows(largest[i]!, scale)) ? undefined : r })
+  }
+  return spots
 }
 
 function tapAt(at: Point) {
-  const id = pick(at)
-  const node = id === undefined ? undefined : { path: placed.paths[id]!, file: id >= (built?.directories ?? 0) }
-  const tap = tapSelect(node, lastTap)
-  if (tap.path !== view.path) choose(view.author, tap.path)
-  lastTap = tap.last
+  const layout = built!
+  const path = targetAt(at, labelled, spotsNow())
+  let here = inside
+  // After a zoom by hand, the levels count from where that led.
+  if (view.moved) {
+    const [width, height] = [app.screen.width, app.screen.height]
+    const full = Math.min(width, Math.min(height, panelTop)) - 2 * MARGIN - 1
+    here = filling(layout, { origin: originNow(), scale: scaleNow(), width, height, full }, inside, gestures.view.k < 1)
+  }
+  if (path === undefined && !here) return
+  const to = step(layout, here, path)
+  // Back to what is selected, after moving away by hand.
+  if (to === view.path) flyFromHere()
+  else choose(view.author, to)
 }
 
 /** Stops a pan or zoom from leaving the canvas empty. */
@@ -476,8 +534,7 @@ canvas.addEventListener('pointermove', (e) => {
     keepInView()
     draw()
   } else if (e.pointerType === 'mouse' && e.buttons === 0) {
-    const id = pick(where(e))
-    const over = id === undefined ? undefined : placed.paths[id]
+    const over = nodeAt(where(e), spotsNow())
     if (over !== hovered) {
       hovered = over
       draw()
@@ -511,8 +568,10 @@ canvas.addEventListener(
 
 function show(json: unknown) {
   history = loadHistory(json)
-  hovered = built = info = topOf = lastTap = undefined
-  motion = new Motion(buildLayouts(history.paths()))
+  hovered = built = info = topOf = aimed = undefined
+  flight = new Flight()
+  filePaths = history.paths()
+  motion = new Motion(buildLayouts(filePaths))
   dropLabels(true)
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
@@ -542,7 +601,7 @@ app.ticker.add((ticker) => {
     follow()
     caughtUp = performance.now()
   }
-  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0
+  const moving = motion.moving(performance.now()) || effects.live(performance.now()).length > 0 || flight.flying
   if (dirty || moving) {
     draw()
     // Stay due while moving, so the first tick after the tween draws its end state.
@@ -618,7 +677,7 @@ if (probe) {
     goTo: (index: number) => view.timeline && seek(view.timeline.start + view.timeline.fractionOf(index) * (view.timeline.end - view.timeline.start)),
     total: () => view.total,
     index: () => view.index,
-    moving: () => motion.moving(performance.now()),
+    moving: () => motion.moving(performance.now()) || flight.flying,
     // The screen point of the Directory nearest the middle of the canvas, to tap in scripts/measure.ts.
     centreNode: () => {
       const cx = app.screen.width / 2

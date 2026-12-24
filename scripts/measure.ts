@@ -49,7 +49,7 @@ const median = (xs: number[]) => percentile(xs, 0.5)
 
 /**
  * Taps the middle of the canvas with a touch (so nothing hovers first) and times from the
- * pointer-up to the panel showing the Node, then taps empty space to deselect. Median of TAPS.
+ * pointer-up to the panel showing the Node, then taps empty space to go back out. Median of TAPS.
  */
 async function selectMs(page: Page): Promise<number> {
   // Records the pointer-up time, then the first time the panel is shown after it.
@@ -72,6 +72,7 @@ async function selectMs(page: Page): Promise<number> {
     )
   const times: number[] = []
   for (let i = 0; i < TAPS; i++) {
+    await page.waitForFunction(() => !(window as unknown as { __gitGrow: { moving(): boolean } }).__gitGrow.moving())
     const middle = await page.evaluate(() => (window as unknown as { __gitGrow: { centreNode(): { x: number; y: number } } }).__gitGrow.centreNode())
     await page.evaluate(() => ((window as unknown as { __tap: object }).__tap = {}))
     await page.touchscreen.tap(middle.x, middle.y)
@@ -83,9 +84,10 @@ async function selectMs(page: Page): Promise<number> {
         return performance.now() - t.up
       }),
     )
-    // Deselect: a tap in a corner, which is empty space at this zoom.
+    // Back out: a tap in a corner, which is empty space at this zoom.
     const corner = await point(0.05, 0.95)
     await page.touchscreen.tap(corner.x, corner.y)
+    await page.waitForFunction(() => !(window as unknown as { __gitGrow: { moving(): boolean } }).__gitGrow.moving())
   }
   return median(times)
 }

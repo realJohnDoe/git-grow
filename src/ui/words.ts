@@ -19,17 +19,6 @@ export function personColor(email: string, top: readonly Author[], colors: Reado
   return own ?? (email === selected ? PICKED_COLOR : OTHERS_COLOR)
 }
 
-/** The Directory a tap on a Node of the tree selects: a File stands for the Directory it is in. */
-export const directoryOf = (path: string, file: boolean) => (file ? path.slice(0, Math.max(0, path.lastIndexOf('/'))) : path)
-
-/**
- * What a tap on the tree selects, and the Path of the Node to remember as `last` for the next tap.
- * A second tap on the same Node clears the selection, and so does a tap on no Node.
- */
-export function tapSelect(node: { path: string; file: boolean } | undefined, last: string | undefined): { path: string; last?: string } {
-  return node && node.path !== last ? { path: directoryOf(node.path, node.file), last: node.path } : { path: '' }
-}
-
 /** The Directory above a Path, `''` at the Root. */
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 

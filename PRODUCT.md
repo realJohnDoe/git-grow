@@ -36,7 +36,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 ## Capabilities and Constraints
 
-- Playback, a Timeline to drag or tap, a date field, selection of an Author, Directory or File from the lists or a Directory from the tree, and pan and zoom. The Period always starts at the first Commit.
+- Playback, a Timeline to drag or tap, a date field, selection of an Author, Directory or File from the lists, or a Directory or File from the tree with a tap that goes one level in or out, and pan and zoom. The Period always starts at the first Commit.
 - **No server, accounts or cloning by URL.** The browser downloads or reads a whole History File, so its size matters on a phone.
 - A History File works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.
 - Only first-parent Commits are replayed. A squash merge counts as one Contribution by its Author, because git no longer knows who else worked on it.
