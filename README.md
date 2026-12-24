@@ -17,7 +17,7 @@ pnpm install
 pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json
 ```
 
-Then choose the file under "Open your own repo" ("Open your repo" on a phone) on the site, or drop it anywhere on the page. It is read in your browser and never uploaded.
+Then choose the file under "Open your own repo" ("Open your repo" in the "⋯" menu on a phone) on the site, or drop it anywhere on the page. It is read in your browser and never uploaded.
 
 If one person shows up as several Authors, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to your repository that merges their addresses, and make the History File again. Where Authors share a name, their email addresses are shown to tell them apart.
 
