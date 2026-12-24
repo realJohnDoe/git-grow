@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { loadHistory, type HistoryFileEntry } from '../history/index.ts'
-import { FILE_RADIUS, layoutAt, type Layout } from './index.ts'
+import { buildLayouts, FILE_RADIUS, type Layout } from './index.ts'
 
 const at = (...paths: string[]): HistoryFileEntry[] => paths.map((path, id) => ({ id, path }))
 const many = (directory: string, n: number) => Array.from({ length: n }, (_, i) => `${directory}/f${i}`)
+
+/** The layout of `files` made from nothing. */
+const layoutAt = (files: HistoryFileEntry[]) => buildLayouts(files.map((f) => f.path))(files)
+/** A layout without its lookup, to compare. */
+const plain = ({ find, ...rest }: Layout) => ({ ...rest, found: rest.paths.map(find) })
 
 const node = (l: Layout, i: number) => ({ x: l.xy[2 * i]!, y: l.xy[2 * i + 1]!, r: l.radii[i]! })
 const nodeAt = (l: Layout, path: string) => node(l, l.find(path))
@@ -18,9 +23,11 @@ const trees = {
   'hundreds of siblings': at(...many('src', 300), ...Array.from({ length: 200 }, (_, i) => `d${i}/x`), 'README.md'),
 }
 
+const historyOf = (name: string) => loadHistory(JSON.parse(readFileSync(`examples/${name}.history.json`, 'utf8')))
+
 /** The last Commit of an Example Repo. */
 const example = (name: string) => {
-  const history = loadHistory(JSON.parse(readFileSync(`examples/${name}.history.json`, 'utf8')))
+  const history = historyOf(name)
   return history.filesAt(history.commits.length - 1)
 }
 
@@ -41,7 +48,6 @@ describe('layoutAt', () => {
   })
 
   it.each(Object.entries(trees))('gives the same result for %s in any order', (_, files) => {
-    const plain = ({ find, ...rest }: Layout) => ({ ...rest, found: rest.paths.map(find) })
     expect(plain(layoutAt([...files].reverse()))).toEqual(plain(layoutAt(files)))
   })
 
@@ -82,5 +88,34 @@ describe('layoutAt', () => {
     }
     const l = layoutAt(at('a', 'z/x'))
     expect(nodeAt(l, 'z').x).toBeLessThan(nodeAt(l, 'a').x)
+  })
+
+  it('equals a layout made from nothing after a Directory grew, shrank, or swapped a Directory for Files', () => {
+    const steps = [
+      at('a/x', 'b/x', 'c'),
+      at('a/x', 'b/x', 'b/y', 'c'),
+      at('a/x', 'c'),
+      // As many children in the Root as before, but not the same ones.
+      at('a/x', 'b/x', 'c'),
+      at('a', 'b/x', 'c'),
+      at('a', 'b', 'c'),
+      [],
+      [{ id: 7, path: 'a/x' }],
+      // The same Path as another File.
+      [{ id: 8, path: 'a/x' }],
+    ]
+    const layouts = buildLayouts(steps.flat().map((f) => f.path))
+    for (const files of [...steps, ...steps.toReversed()]) expect(plain(layouts(files))).toEqual(plain(layoutAt(files)))
+  })
+
+  it.each(['structra', 'django'])('equals a layout made from nothing on Commits of %s, stepping and jumping', (name) => {
+    const history = historyOf(name)
+    const layouts = buildLayouts(history.paths())
+    const last = history.commits.length - 1
+    for (const from of [1, 0, 0.5, 0.2, 0.9, 0.35, 0.7].map((f) => Math.floor(f * last)))
+      for (const i of [from, from - 1, from - 2, from + 1, from + 2]) {
+        const files = history.filesAt(i)
+        expect(plain(layouts(files)), `Commit ${i}`).toEqual(plain(layoutAt(files)))
+      }
   })
 })

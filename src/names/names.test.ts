@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutAt } from '../layout'
+import { buildLayouts } from '../layout'
 import { placeNames, type Canvas, type Name } from './index.ts'
 
 /** A layout of the given circles, as `[path, x, y, r, largest child]`, the Directories first. */
@@ -20,7 +20,7 @@ const overlap = (a: Name, b: Name) => a.box.x0 < b.box.x1 && b.box.x0 < a.box.x1
 describe('placeNames', () => {
   it('lets no two names overlap', () => {
     const files = Array.from({ length: 600 }, (_, id) => ({ id, path: `dir${id % 7}/sub${id % 3}/file-with-a-name-${id}.ts` }))
-    const layout = layoutAt(files)
+    const layout = buildLayouts(files.map((f) => f.path))(files)
     let placed = 0
     for (const scale of [0.5, 1, 3, 8]) {
       const names = placeNames(layout, layout, { x: 200, y: 200 }, scale, canvas, measure)

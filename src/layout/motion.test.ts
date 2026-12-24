@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryFileEntry } from '../history/index.ts'
-import { layoutAt, type Layout } from './index.ts'
+import { buildLayouts, type Layout } from './index.ts'
 import { Motion } from './motion.ts'
 
 const at = (...paths: string[]): HistoryFileEntry[] => paths.map((path, id) => ({ id, path }))
 const A = at('src/a.ts', 'src/b.ts', 'docs/x.md', 'README.md')
+
+/** The layout of `files` made from nothing. */
+const layoutAt = (files: HistoryFileEntry[]) => buildLayouts(files.map((f) => f.path))(files)
 
 /** A layout without its lookup, to compare. */
 const plain = ({ find, ...rest }: Layout) => ({ ...rest, found: rest.paths.map(find) })
@@ -18,7 +21,9 @@ const pos = (layout: Pick<Layout, 'paths' | 'xy'>, path: string, xy = layout.xy)
 const place = (layout: Layout, path: string) => ({ ...pos(layout, path), r: layout.radii[layout.find(path)] })
 
 describe('Motion', () => {
-  const motion = () => new Motion()
+  /** Every Path in these tests. */
+  const PATHS = ['src/new.ts', 'src/x.md', 'lib/deep/z.ts', 'src/util/u.ts', 'lib/a.ts', 'x/y', ...Array.from({ length: 40 }, (_, i) => `src/util/${i}`), ...A.map((f) => f.path)]
+  const motion = () => new Motion(buildLayouts(PATHS))
   const B = [...A, { id: 9, path: 'src/new.ts' }]
   /** Where every Node rests once the tween is over. */
   const settled = (m: Motion) => ({ ...plain(m.layout), xy: m.at(1e9).xy.slice(), radii: m.at(1e9).radii.slice() })

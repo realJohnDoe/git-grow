@@ -4,7 +4,7 @@ The tree is drawn as circles in circles: a File is a small circle, and a Directo
 
 The maintainer chose it after three rounds of prototypes (issue #118, code on the `claude/amazing-cray-alte55` branch). In the rings of ADR 0003, a Directory was out of view by the time its Files were large enough to see, and django was a ring of specks. With circles you can always see what is inside what.
 
-- **The layout** is packed from the living Files alone, with no simulation. In each Directory, Directories come first, then Files, both by Path and never by size, so that a growing Directory does not swap places with its neighbour. It is a pure function of the Paths at a Commit, so a Commit still looks the same however you got there.
+- **The layout** is packed from the living Files alone, with no simulation. In each Directory, Directories come first, then Files, both by Path and never by size, so that a growing Directory does not swap places with its neighbour. It is a pure function of the Paths at a Commit, so a Commit still looks the same however you got there. How a Directory's children are packed depends on their radii alone, so it is kept while they stay the same (issue #128).
 - **Between Commits**, circles tween from where they are to their new place and size, as the Nodes did.
 - **A Node fades in** while its circle grows from 2.8 to 4.5 px of diameter on screen. A child's circle is never larger than its Directory's, so nothing shows before the Directory it is in.
 - **A Directory is closed** while its largest child is too small to show, and then stands for what is in it with the colour of its Heat ([ADR 0004](0004-heat-and-change-styling.md)). Once open it is an outline.
