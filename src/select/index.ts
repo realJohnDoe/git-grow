@@ -10,20 +10,26 @@ export const PICK_RADIUS = 24
 /** A pointer that moves more than this many CSS px between down and up is not a tap. */
 export const TAP_SLOP = 8
 const MIN_ZOOM = 0.2
-const MAX_ZOOM = 20
 /** How far inside the canvas at least one point stays, in CSS px, when panning and zooming. */
 const KEEP = 24
+
+const all = () => true
 
 /** Points bucketed in square cells, so the nearest to a spot is found without scanning them all. */
 export class Grid {
   private readonly cells = new Map<string, number[]>()
 
-  /** `points[i]` is the Node with id `i`; `cell` is the cell size, which is also the largest radius. */
+  /**
+   * `points[i]` is the Node with id `i`; only those that are `drawn` can be found. `cell` is the
+   * cell size, which is also the largest radius.
+   */
   constructor(
     private readonly points: readonly Point[],
     private readonly cell = PICK_RADIUS,
+    drawn: (id: number) => boolean = all,
   ) {
     points.forEach((p, id) => {
+      if (!drawn(id)) return
       const key = `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)}`
       const bucket = this.cells.get(key)
       if (bucket) bucket.push(id)
@@ -61,9 +67,9 @@ export interface View {
   k: number
 }
 
-/** Zooms `view` by `factor`, keeping the world point under `at` fixed. */
-function zoomAt(view: View, at: Point, factor: number) {
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.k * factor))
+/** Zooms `view` by `factor`, up to `max`, keeping the world point under `at` fixed. */
+function zoomAt(view: View, at: Point, factor: number, max: number) {
+  const k = Math.min(max, Math.max(MIN_ZOOM, view.k * factor))
   const f = k / view.k
   view.x = at.x - (at.x - view.x) * f
   view.y = at.y - (at.y - view.y) * f
@@ -77,6 +83,8 @@ function zoomAt(view: View, at: Point, factor: number) {
  */
 export class Gestures {
   readonly view: View = { x: 0, y: 0, k: 1 }
+  /** The largest zoom. How far a File is away depends on the size of the tree. */
+  maxZoom = 20
   private readonly pointers = new Map<number, Point>()
   private candidate: { id: number; at: Point } | undefined
 
@@ -102,7 +110,7 @@ export class Gestures {
       const d1 = Math.hypot(at.x - other.x, at.y - other.y)
       const m0 = { x: (was.x + other.x) / 2, y: (was.y + other.y) / 2 }
       const m1 = { x: (at.x + other.x) / 2, y: (at.y + other.y) / 2 }
-      if (d0 > 0) zoomAt(this.view, m0, d1 / d0)
+      if (d0 > 0) zoomAt(this.view, m0, d1 / d0, this.maxZoom)
       this.view.x += m1.x - m0.x
       this.view.y += m1.y - m0.y
       changed = true
@@ -125,7 +133,7 @@ export class Gestures {
 
   /** Mouse wheel zoom; `deltaY` is the wheel's. */
   wheel(at: Point, deltaY: number) {
-    zoomAt(this.view, at, Math.exp(-deltaY / 300))
+    zoomAt(this.view, at, Math.exp(-deltaY / 300), this.maxZoom)
   }
 
   /** Back to no pan and no zoom. */
@@ -134,27 +142,29 @@ export class Gestures {
   }
 
   /**
-   * Pans as little as it takes for one of `points`, given as they are without pan and zoom,
-   * to be inside a `width` × `height` canvas.
+   * Pans as little as it takes for one of `points` to be inside a `width` × `height` canvas.
+   * `rest` is where the points are without pan and zoom.
    */
-  keep(points: readonly Point[], width: number, height: number) {
-    const { x, y, k } = this.view
+  keep(points: readonly Point[], width: number, height: number, rest: View = { x: 0, y: 0, k: 1 }) {
+    const k = this.view.k * rest.k
+    const [x, y] = [this.view.x + this.view.k * rest.x, this.view.y + this.view.k * rest.y]
     const [mx, my] = [Math.min(KEEP, width / 2), Math.min(KEEP, height / 2)]
-    let best: Point | undefined
+    let [bestX, bestY] = [0, 0]
     let bestD = Infinity
     for (const p of points) {
-      const [sx, sy] = [p.x * k + x, p.y * k + y]
+      const sx = p.x * k + x
+      const sy = p.y * k + y
       const dx = Math.max(mx - sx, 0) + Math.min(width - mx - sx, 0)
       const dy = Math.max(my - sy, 0) + Math.min(height - my - sy, 0)
       const d = dx * dx + dy * dy
       if (d >= bestD) continue
       if (d === 0) return
       bestD = d
-      best = { x: dx, y: dy }
+      bestX = dx
+      bestY = dy
     }
-    if (!best) return
-    this.view.x += best.x
-    this.view.y += best.y
+    this.view.x += bestX
+    this.view.y += bestY
   }
 
   /** The point of the drawing under a screen point. */

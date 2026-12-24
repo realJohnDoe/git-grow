@@ -18,6 +18,11 @@ describe('Grid', () => {
     expect(grid.nearest({ x: 500, y: 500 })).toBe(-1)
     expect(grid.nearest({ x: 0, y: 25 })).toBe(-1)
   })
+
+  it('skips what is not drawn', () => {
+    const points = [{ x: 0, y: 0 }, { x: 5, y: 0 }]
+    expect(new Grid(points, 24, (id) => id === 1).nearest({ x: 0, y: 0 })).toBe(1)
+  })
 })
 
 describe('Gestures', () => {
@@ -65,6 +70,13 @@ describe('Gestures', () => {
     expect(w.y).toBeCloseTo(50)
   })
 
+  it('zooms no further than the largest zoom', () => {
+    const g = new Gestures()
+    g.maxZoom = 90
+    g.wheel({ x: 50, y: 50 }, -3000)
+    expect(g.view.k).toBe(90)
+  })
+
   it('goes back to no pan and no zoom on reset', () => {
     const g = new Gestures()
     g.wheel({ x: 50, y: 50 }, -300)
@@ -91,6 +103,14 @@ describe('Gestures', () => {
     // Dragged up and right, the point nearest the bottom left stays, just inside the top right corner.
     expect(g.view.x + 100).toBe(376)
     expect(g.view.y + 100).toBe(24)
+  })
+
+  it('takes into account where the points are at rest', () => {
+    const g = new Gestures()
+    g.down(1, { x: 0, y: 0 })
+    g.move(1, { x: 5000, y: 0 })
+    g.keep([{ x: 0, y: 0 }], 400, 300, { x: 200, y: 150, k: 0.1 })
+    expect(g.view).toEqual({ x: 176, y: 0, k: 1 })
   })
 
   it('keeps a point in the canvas when zooming into empty space', () => {

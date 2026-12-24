@@ -1,83 +1,88 @@
 import type { HistoryFileEntry } from '../history'
-import type { Box, Layout, Position } from './index.ts'
+import { layoutAt, type Box, type Layout } from './index.ts'
 
 /** The tween between two Commits' layouts, at most this long. */
 export const TWEEN_MS = 350
 
+/** The circle of one Node. */
+export interface Circle {
+  x: number
+  y: number
+  r: number
+}
+
+/** Where the circles of all Nodes of a layout are, indexed as it is. */
+export type Circles = Pick<Layout, 'xy' | 'radii'>
+
 const ease = (t: number) => t * (2 - t)
-const positionIn = (xy: Float32Array, i: number): Position | undefined => (i < 0 ? undefined : { x: xy[2 * i]!, y: xy[2 * i + 1]! })
+const circleIn = ({ xy, radii }: Circles, i: number): Circle | undefined => (i < 0 ? undefined : { x: xy[2 * i]!, y: xy[2 * i + 1]!, r: radii[i]! })
 /** The Directories of `a` that are not Directories in `b`. */
 const directoriesOnlyIn = (a: Layout, b: Layout) =>
   a.paths.slice(0, a.directories).filter((path) => {
     const i = b.find(path)
     return i < 0 || i >= b.directories
   })
+const tween = (out: Float32Array, from: Float32Array, to: Float32Array, k: number) => {
+  for (let i = 0; i < to.length; i++) out[i] = from[i]! + (to[i]! - from[i]!) * k
+}
 
 /**
- * What is drawn between Commits: every Node tweens from where it is shown now to
+ * What is drawn between Commits: the circle of every Node tweens from where it is shown now to
  * its place in the new layout. A Move starts at the File's old place and a new
  * Node at its parent's start. The end state depends only on the last Commit shown.
  */
 export class Motion {
   /** Where the tween ends: the layout of the last Commit shown, whose indices `at` uses. */
-  layout: Layout
+  layout = layoutAt([])
   /** The layout before that, and where its Nodes were shown when the tween started. */
-  private before: { layout: Layout; xy: Float32Array }
-  private from: Float32Array
-  private fromBox: Box
-  private shown = new Float32Array()
+  private before: { layout: Layout; circles: Circles } = { layout: this.layout, circles: this.layout }
+  private from: Circles = this.layout
+  private fromBox: Box = this.layout.box
+  private shown: Circles = this.layout
   private start = 0
   private duration = 1
 
-  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[]) => Layout) {
-    this.layout = layoutAt([])
-    this.from = this.layout.xy
-    this.fromBox = this.layout.box
-    this.before = { layout: this.layout, xy: this.from }
-  }
-
   /** Starts the tween to the tree of `files`, `duration` ms from `now`. */
   go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS) {
-    const before = (this.before = { layout: this.layout, xy: this.at(now) })
+    const before = (this.before = { layout: this.layout, circles: this.at(now) })
     this.fromBox = this.box(now)
-    const to = this.layoutAt(files)
+    const to = layoutAt(files)
     /** The index each File had before, by File id. */
     const was = new Int32Array(1 + Math.max(maxOf(before.layout.files), maxOf(to.files))).fill(-1)
     for (let i = before.layout.directories; i < before.layout.files.length; i++) was[before.layout.files[i]!] = i
-    const from = new Float32Array(to.xy.length)
+    const xy = new Float32Array(to.xy.length)
+    // A new Node has its full size from the start; its effect is what makes it grow.
+    const radii = to.radii.slice()
     // A parent comes before its children, so a new Node finds its parent's start.
     for (let i = 0; i < to.paths.length; i++) {
       let j = i < to.directories ? -1 : was[to.files[i]!]!
       if (j < 0) j = before.layout.find(to.paths[i]!)
-      const xy = j < 0 ? from : before.xy
-      if (j < 0) j = to.parents[i]!
-      from[2 * i] = xy[2 * j]!
-      from[2 * i + 1] = xy[2 * j + 1]!
+      const start = j < 0 ? xy : before.circles.xy
+      if (j >= 0) radii[i] = before.circles.radii[j]!
+      else j = to.parents[i]!
+      xy[2 * i] = start[2 * j]!
+      xy[2 * i + 1] = start[2 * j + 1]!
     }
     this.layout = to
-    this.from = from
-    this.shown = new Float32Array(from.length)
+    this.from = { xy, radii }
+    this.shown = { xy: new Float32Array(xy.length), radii: new Float32Array(radii.length) }
     this.start = now
     this.duration = Math.max(1, Math.min(duration, TWEEN_MS))
   }
 
   /**
-   * The Position of every living Node at time `now`, by its index in `layout`, as the
-   * layout gives them. The array is reused: it is valid until the next call.
+   * The circle of every living Node at time `now`, by its index in `layout`, as the
+   * layout gives them. The arrays are reused: they are valid until the next call.
    */
-  at(now: number): Float32Array {
+  at(now: number): Circles {
     const k = this.eased(now)
-    const { from, shown } = this
-    const to = this.layout.xy
-    if (k === 1) return to
-    for (let i = 0; i < to.length; i++) shown[i] = from[i]! + (to[i]! - from[i]!) * k
-    return shown
+    if (k === 1) return { xy: this.layout.xy, radii: this.layout.radii }
+    tween(this.shown.xy, this.from.xy, this.layout.xy, k)
+    tween(this.shown.radii, this.from.radii, this.layout.radii, k)
+    return this.shown
   }
 
-  /**
-   * A Box around every living Node at time `now`, which tweens as the Nodes do. The smallest Box
-   * around them would jump whenever the outermost Node is deleted.
-   */
+  /** The Box around the Root's circle at time `now`, which tweens as the circle does. */
   box(now: number): Box {
     const k = this.eased(now)
     const { fromBox: from } = this
@@ -92,14 +97,19 @@ export class Motion {
     return ease(Math.min(1, Math.max(0, (now - this.start) / this.duration)))
   }
 
-  /** Where `path` started the current tween, if it is a Node of it. */
-  origin(path: string): Position | undefined {
-    return positionIn(this.from, this.layout.find(path))
+  /** The circle `path` started the current tween with, if it is a Node of it. */
+  origin(path: string): Circle | undefined {
+    return circleIn(this.from, this.layout.find(path))
   }
 
-  /** Where `path` was shown just before the current tween, if it was a Node then. */
-  last(path: string): Position | undefined {
-    return positionIn(this.before.xy, this.before.layout.find(path))
+  /** The circle `path` ends the current tween with, if it is a Node of it. */
+  end(path: string): Circle | undefined {
+    return circleIn(this.layout, this.layout.find(path))
+  }
+
+  /** The circle `path` was shown with just before the current tween, if it was a Node then. */
+  last(path: string): Circle | undefined {
+    return circleIn(this.before.circles, this.before.layout.find(path))
   }
 
   /** The Directories that are new in the current tween's layout. */

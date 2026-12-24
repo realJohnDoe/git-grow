@@ -23,7 +23,7 @@ A folder that exists exactly while at least one living File is under it. It neve
 _Avoid_: folder, tree (for a single directory)
 
 **Root**:
-The repository's top-level Directory. It always exists, and the rings of the tree are drawn around it. It need not be in the middle of the drawing.
+The repository's top-level Directory. It always exists, and in the tree its circle is around everything else.
 
 **Move**:
 A change that gives a File a new Path while it stays the same File, as detected by git's rename detection.
@@ -56,7 +56,7 @@ The stretch of the Timeline from the first Commit to a selected end. Its start c
 _Avoid_: range, window, time filter
 
 **Heat**:
-How active a File has been recently. Every Contribution to a File adds the same bump to the File's Heat, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A File's Heat can be one person's: with an Author selected only their Contributions count, and a selected Directory or period limits what counts in the same way. In the tree only Files show Heat. The lists are sorted by it: there, an Author or a Directory has the Heat of the Contributions made by or to it, each counted once however many Files it touched. Files that are not hot are cold.
+How active a File has been recently. Every Contribution to a File adds the same bump to the File's Heat, and Heat halves over a fixed half-life of real time, measured at the current point on the Timeline. A File's Heat can be one person's: with an Author selected only their Contributions count, and a selected Directory or period limits what counts in the same way. In the tree, Files show Heat, and so do Directories while what is in them is too small to see. The lists are sorted by it. An Author or a Directory has the Heat of the Contributions made by or to it, each counted once however many Files it touched. Files that are not hot are cold.
 _Avoid_: hotness, temperature, age, activity
 
 **Author**:

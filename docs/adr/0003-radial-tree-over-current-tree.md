@@ -1,5 +1,7 @@
 # A deterministic radial tree over the current tree
 
+**Replaced by [ADR 0006](0006-nested-circles-to-zoom-into.md).** The tree is now drawn as nested circles.
+
 Nodes are laid out as a radial tree computed from the tree at the Commit shown, with no simulation. The Root sits at the center of the rings, a Node's ring is its depth, and each Directory gets an angle wedge sized by its share of the living Files under it, its children ordered by Path. The layout is recomputed only when the Commit changes, and Nodes tween from their old positions to the new ones. We chose this after playing structra, flask and express on the Pixel 7a in the layout prototype (issue #5, code on the `prototype/layout-5` branch).
 
 ## Amendment: the Root may leave the middle of the drawing (issue #93)
