@@ -1,12 +1,11 @@
 import { flushSync, mount } from 'svelte'
 import { Application, CanvasTextMetrics, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
 import { Flight, frame, MARGIN } from './camera'
-import { authorColors } from './colors'
 import { isDrawn, shows } from './detail'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, type Author, type Contributions } from './contributions'
-import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type FileHeat, type HeatAt, weigher } from './heat'
+import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type HeatAt, weigher } from './heat'
 import { loadHistory, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
@@ -16,7 +15,7 @@ import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { parentOf, personColor, rgb } from './ui/words.ts'
+import { colorFor, parentOf, rgb } from './ui/words.ts'
 import { filling, out, step } from './zoom'
 
 // Before the first paint, as Pixi takes a while to start.
@@ -277,8 +276,8 @@ function play(ms: number) {
   if (done) view.playing = false
 }
 
-const colorOf = (hit: FileHeat | undefined) =>
-  hit ? heatColor(rgb(personColor(hit.email, shown.answer!.top, shown.colors, view.author?.email)), hit.heat) : NONE_COLOR
+// Only what is selected is counted, so with a selection every lit Node is part of it.
+const colorOf = (heat: number | undefined) => (heat === undefined ? NONE_COLOR : heatColor(rgb(colorFor(view.author !== undefined || view.path !== '')), heat))
 
 /** Whether a Directory is the selected Path, in it or around it. What has moved out of the Path is not. */
 const isSelected = (path: string) => !view.path || path === view.path || path.startsWith(view.path + '/') || view.path.startsWith(path + '/')
@@ -576,7 +575,7 @@ function show(json: unknown) {
   contributions = buildContributions(history)
   heatOf = buildHeat(history, contributions)
   dirHeatOf = buildDirHeat(history, contributions)
-  shown.colors = authorColors(contributions.colorOrder)
+  shown.opened++
   view.author = undefined
   view.path = ''
   view.period = undefined

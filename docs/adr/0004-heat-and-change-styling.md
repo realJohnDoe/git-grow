@@ -86,6 +86,17 @@ The tree is now circles in circles ([ADR 0006](0006-nested-circles-to-zoom-into.
 - **With Reduce Motion there are no effects**, also when the Timeline is dragged.
 - **Rows of Where flash** for every Change under them, also for one too small to see in the tree.
 
+## Amendment: one highlight colour (after issue #127)
+
+At most three Authors could be told apart, and in a large repository most Files belonged to none of them (at the end of express 95% were grey). The maintainer compared a prototype with a single highlight colour (PR #138) on the Pixel 7a and picked it. This **replaces every colour per person** above: the amendments about the top three, and hue as "who".
+
+- **While nothing is selected**, everything counted is blue `#4c8fd6`: the tree, the dots and bars of Who and Where, and the Timeline's bars.
+- **With an Author, a Directory or a File selected**, what is counted is what is selected, so the tree, Where and the Timeline are amber `#ffb13d`. In Who only the selected Author is. A Period alone is not a selection.
+- **Brightness is still Heat**, in four shades of the colour in use.
+- **Who works where** is said in words: in Where, the tree's panel and the headline. There is no key of people.
+
+Blue and amber stay apart with every common kind of colour blindness. The price: without selecting someone, the tree no longer shows that one person works here and another there, and two people's areas cannot be seen side by side.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

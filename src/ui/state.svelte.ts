@@ -40,8 +40,8 @@ export const view = $state<{
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
-  /** The colour of each Author by email, the same for as long as the repository is open. */
-  colors: ReadonlyMap<string, string> = $state.raw(new Map())
+  /** How many repositories have been opened, so that the lists start afresh with each. */
+  opened = $state(0)
   /** The Paths the tree's effects last started on, and when, for the rows to flash with them. */
   landed: { paths: readonly string[]; at: number } = $state.raw({ paths: [], at: -Infinity })
 }

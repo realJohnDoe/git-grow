@@ -3,21 +3,17 @@
 import type { Author, Headline } from '../contributions'
 import type { Period } from '../timeline'
 
-/** Every Author outside the top three. */
-export const OTHERS_COLOR = '#8a99ab'
-/** An Author outside the top three, once selected. */
-export const PICKED_COLOR = '#f2f6fa'
+/** The colour of the tree, the lists and the Timeline while nothing is selected (ADR 0004). */
+export const CALM_COLOR = '#4c8fd6'
+/** The colour of what is selected. */
+export const HIGHLIGHT_COLOR = '#ffb13d'
+/** The colour of something that is part of the selection, or not. */
+export const colorFor = (selected: boolean) => (selected ? HIGHLIGHT_COLOR : CALM_COLOR)
 
 /** A `#rrggbb` colour as a number, for the canvas. */
 export const rgb = (color: string) => parseInt(color.slice(1), 16)
 
 export type Tab = 'where' | 'who'
-
-/** The colour of an Author: their own of `colors` if in the top three, else grey, or white while selected. */
-export function personColor(email: string, top: readonly Author[], colors: ReadonlyMap<string, string>, selected?: string): string {
-  const own = top.some((a) => a.email === email) ? colors.get(email) : undefined
-  return own ?? (email === selected ? PICKED_COLOR : OTHERS_COLOR)
-}
 
 /** The Directory above a Path, `''` at the Root. */
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
