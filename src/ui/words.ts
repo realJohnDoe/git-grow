@@ -8,11 +8,6 @@ export const OTHERS_COLOR = '#8a99ab'
 /** An Author outside the top three, once selected. */
 export const PICKED_COLOR = '#f2f6fa'
 
-/** PROTOTYPE, one highlight colour: the colour of everything while nothing is selected. */
-export const CALM_COLOR = '#4c8fd6'
-/** PROTOTYPE: the colour of what is selected. */
-export const HIGHLIGHT_COLOR = '#ffb13d'
-
 /** A `#rrggbb` colour as a number, for the canvas. */
 export const rgb = (color: string) => parseInt(color.slice(1), 16)
 
@@ -22,17 +17,6 @@ export type Tab = 'where' | 'who'
 export function personColor(email: string, top: readonly Author[], colors: ReadonlyMap<string, string>, selected?: string): string {
   const own = top.some((a) => a.email === email) ? colors.get(email) : undefined
   return own ?? (email === selected ? PICKED_COLOR : OTHERS_COLOR)
-}
-
-/** The Directory a tap on a Node of the tree selects: a File stands for the Directory it is in. */
-export const directoryOf = (path: string, file: boolean) => (file ? path.slice(0, Math.max(0, path.lastIndexOf('/'))) : path)
-
-/**
- * What a tap on the tree selects, and the Path of the Node to remember as `last` for the next tap.
- * A second tap on the same Node clears the selection, and so does a tap on no Node.
- */
-export function tapSelect(node: { path: string; file: boolean } | undefined, last: string | undefined): { path: string; last?: string } {
-  return node && node.path !== last ? { path: directoryOf(node.path, node.file), last: node.path } : { path: '' }
 }
 
 /** The Directory above a Path, `''` at the Root. */

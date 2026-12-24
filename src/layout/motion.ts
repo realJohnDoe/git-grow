@@ -1,5 +1,5 @@
 import type { HistoryFileEntry } from '../history'
-import { layoutAt, type Box, type Layout } from './index.ts'
+import type { Box, Layout } from './index.ts'
 
 /** The tween between two Commits' layouts, at most this long. */
 export const TWEEN_MS = 350
@@ -33,20 +33,26 @@ const tween = (out: Float32Array, from: Float32Array, to: Float32Array, k: numbe
  */
 export class Motion {
   /** Where the tween ends: the layout of the last Commit shown, whose indices `at` uses. */
-  layout = layoutAt([])
+  layout: Layout
   /** The layout before that, and where its Nodes were shown when the tween started. */
-  private before: { layout: Layout; circles: Circles } = { layout: this.layout, circles: this.layout }
-  private from: Circles = this.layout
-  private fromBox: Box = this.layout.box
-  private shown: Circles = this.layout
+  private before: { layout: Layout; circles: Circles }
+  private from: Circles
+  private fromBox: Box
+  private shown: Circles
   private start = 0
   private duration = 1
+
+  constructor(private readonly layoutAt: (files: readonly HistoryFileEntry[]) => Layout) {
+    this.layout = this.from = this.shown = layoutAt([])
+    this.fromBox = this.layout.box
+    this.before = { layout: this.layout, circles: this.layout }
+  }
 
   /** Starts the tween to the tree of `files`, `duration` ms from `now`. */
   go(files: readonly HistoryFileEntry[], now: number, duration = TWEEN_MS) {
     const before = (this.before = { layout: this.layout, circles: this.at(now) })
     this.fromBox = this.box(now)
-    const to = layoutAt(files)
+    const to = this.layoutAt(files)
     /** The index each File had before, by File id. */
     const was = new Int32Array(1 + Math.max(maxOf(before.layout.files), maxOf(to.files))).fill(-1)
     for (let i = before.layout.directories; i < before.layout.files.length; i++) was[before.layout.files[i]!] = i

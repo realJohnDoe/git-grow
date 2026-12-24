@@ -6,7 +6,7 @@
   import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
   import { actions, shown, view } from './state.svelte.ts'
-  import { CALM_COLOR, HIGHLIGHT_COLOR, OTHERS_COLOR, count, headlineText, nameAndEmail, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
+  import { OTHERS_COLOR, count, headlineText, nameAndEmail, namePieces, parentOf, personColor, rgb, shortPath, slotLines, subText } from './words.ts'
 
   /** From this width, Who and Where show side by side; below it, one of them at a time. */
   const wide = new MediaQuery('min-width: 768px')
@@ -29,11 +29,8 @@
   const answer = $derived(shown.answer)
   const top = $derived(answer?.top ?? [])
   const color = (email: string) => personColor(email, top, shown.colors, view.author?.email)
-  // PROTOTYPE, one highlight colour: of a row or bar that is part of the selection, or not.
-  const one = (selected: boolean) => (selected ? HIGHLIGHT_COLOR : CALM_COLOR)
-  const anySelected = $derived(view.author !== undefined || view.path !== '')
   // The key shows the shades of the selected person's colour, else of grey.
-  const keyShades = $derived(shades(rgb(view.single ? one(anySelected) : view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
+  const keyShades = $derived(shades(rgb(view.author ? color(view.author.email) : OTHERS_COLOR)).map((c) => `#${c.toString(16).padStart(6, '0')}`))
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
 
   // Another repository loading over the one shown says so only once it is slow, so that a small one doesn't make the page flash.
@@ -86,7 +83,7 @@
         sub: email ?? years(first === last ? [first] : [first, last]) + at,
         n: p.contributions.toLocaleString('en-US'),
         bar: scale(p.heat),
-        color: view.single ? one(view.author?.email === p.author.email) : color(p.author.email),
+        color: color(p.author.email),
         selected: view.author?.email === p.author.email,
         pick: () => actions.pickAuthor(p.author),
       }
@@ -110,7 +107,7 @@
       by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.heat),
-      color: view.single ? one(anySelected) : view.author ? color(view.author.email) : color(p.top.email),
+      color: view.author ? color(view.author.email) : color(p.top.email),
       selected: false,
       pick: () => actions.pickPath(p.path),
     }))
@@ -148,7 +145,6 @@
     const max = Math.max(1, ...bars.map(height))
     // With an Author selected, the rest is them or nobody.
     const colors = [...top.map((a) => color(a.email)), view.author ? color(view.author.email) : OTHERS_COLOR]
-    const hue = view.single ? one(anySelected) : undefined
     const scale = (HEIGHT - 4) / max
     for (const b of bars) {
       const from = x(b.from)
@@ -157,7 +153,7 @@
       let y = HEIGHT - 2
       b.counts.forEach((n, i) => {
         if (!n) return
-        ctx.fillStyle = hue ?? colors[i]!
+        ctx.fillStyle = colors[i]!
         const h = Math.max(1, n * scale)
         ctx.fillRect(from, y - h, w, h)
         y -= h
@@ -250,7 +246,7 @@
 {/snippet}
 
 {#snippet peopleKey()}
-  {#if !view.author && answer && !view.single}
+  {#if !view.author && answer}
     <div class="key">
       <!-- Always three places, so that nothing moves when there are fewer Authors. -->
       {#each [top[0], top[1], top[2]] as a, i (i)}
@@ -316,11 +312,12 @@
 
   <div id="stage">
     <div id="panel" hidden></div>
-    {#if view.moved}
-      <button type="button" class="whole" onclick={actions.showTree}>Show whole tree</button>
+    {#if view.up}
+      <button type="button" class="whole up" onclick={() => actions.pickPath(view.up)}>↑ {view.up.split('/').pop()}</button>
     {/if}
-    <!-- PROTOTYPE -->
-    <button type="button" class="prototype" onclick={actions.toggleColors}>Colours: {view.single ? 'one highlight' : 'top three'}</button>
+    {#if view.moved || view.path}
+      <button type="button" class="whole" onclick={actions.showTree}>Whole tree</button>
+    {/if}
     {#if !wide.current}{@render shadeKey()}{/if}
   </div>
 
@@ -478,20 +475,6 @@
     font-weight: 400;
     cursor: pointer;
   }
-  .prototype {
-    position: absolute;
-    z-index: 2;
-    top: 8px;
-    left: 8px;
-    height: 44px;
-    padding: 0 12px;
-    border: 1px dashed #7a8a9b;
-    border-radius: 6px;
-    background: #161d25;
-    color: #f2f6fa;
-    font-size: 13px;
-    cursor: pointer;
-  }
   .whole {
     position: absolute;
     z-index: 1;
@@ -501,6 +484,14 @@
     font-size: 14px;
     font-weight: 400;
     cursor: pointer;
+  }
+  .up {
+    right: auto;
+    left: 8px;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .words {
     flex: none;
