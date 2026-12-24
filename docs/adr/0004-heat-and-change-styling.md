@@ -18,7 +18,7 @@ The tree now shows who works where and how recently, so colour has to say who. T
 - **Hue** is the person with the largest share of the File's Heat, in the person colours of the lists (the top three Authors, grey for the others, white for a selected Author outside the top three).
 - **Brightness** is the File's Heat, with the same half-life, scale and saturation. Along the scale there are four evenly spaced shades, mixed in sRGB: 55% of the colour on the ground `#0c0f13`, 78%, the colour itself, and 60% towards white.
 - **What counts:** one bump per Contribution and File (it was per Change, so merged work now counts commit by commit), limited to the selected Author, Directory and period.
-- **Floor:** a File with any counted Contribution is never darker than the first shade, so someone who stopped contributing years ago does not get a blank tree. A File with none is `#27303b`.
+- **Floor:** a File with any counted Contribution is never darker than the first shade, so someone who stopped contributing years ago does not get a blank tree. A File with none is `#434e5b` (it was `#27303b`, which could not be seen on the ground of nested Directories).
 - **Directories** are a neutral `#5b6d80` and do not glow, as one hue for a whole Directory would hide who works where inside it.
 
 The half-life, the scale and the Change effects stay. Rejected: keeping the icon colours and showing the selected person's Heat in them, because someone whose last Contribution is years old then has a blank tree. The consequences below about saturated Directories and the icon's colours no longer apply.
