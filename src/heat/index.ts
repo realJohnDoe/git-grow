@@ -8,7 +8,7 @@ export const HALF_LIFE_MS = 90 * 86_400_000
 export const SATURATION = 8
 
 /** The colour of a File nothing counted has touched. */
-export const NONE_COLOR = 0x27303b
+export const NONE_COLOR = 0x434e5b
 const GROUND = 0x0c0f13
 const WHITE = 0xffffff
 

@@ -7,7 +7,7 @@ The maintainer chose it after three rounds of prototypes (issue #118, code on th
 - **The layout** is packed from the living Files alone, with no simulation. In each Directory, Directories come first, then Files, both by Path and never by size, so that a growing Directory does not swap places with its neighbour. It is a pure function of the Paths at a Commit, so a Commit still looks the same however you got there. How a Directory's children are packed depends on their radii alone, so it is kept while they stay the same (issue #128).
 - **Between Commits**, circles tween from where they are to their new place and size, as the Nodes did.
 - **A Node fades in** while its circle grows from 2.8 to 4.5 px of diameter on screen. A child's circle is never larger than its Directory's, so nothing shows before the Directory it is in.
-- **A Directory is closed** while its largest child is too small to show, and then stands for what is in it with the colour of its Heat ([ADR 0004](0004-heat-and-change-styling.md)). Once open it is an outline.
+- **A Directory is closed** while its largest child is too small to show, and then stands for what is in it with the colour of its Heat ([ADR 0004](0004-heat-and-change-styling.md)). Once open it is an outline with a faint fill, fainter the deeper it is, so that nesting does not wash out what is in it.
 - **Zooming by hand** goes on until a File's circle is 80 px wide, whatever the size of the repository.
 
 ## The price

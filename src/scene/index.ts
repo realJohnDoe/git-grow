@@ -14,6 +14,16 @@ const LAND_COLOR = 0x8fa9c2
 const CLOSED = 0.6
 const OPEN = 0.09
 const OUTLINE = 0.4
+/**
+ * Open Directories lie one over another, so each adds less than the one around it. Otherwise the ground
+ * deep in the tree gets as light as the Files nothing has touched.
+ */
+const NESTED = 0.5
+/** How opaque an open Directory is at this depth: together with those around it, less than 2 * OPEN. */
+function openAlpha(depth: number) {
+  const ground = (d: number) => (OPEN * (1 - NESTED ** (d + 1))) / (1 - NESTED)
+  return 1 - (1 - ground(depth)) / (1 - ground(depth - 1))
+}
 /** What a deleted Node has while it goes. */
 const DYING = { file: 0x7fd1ae, directory: 0x5b6d80 }
 /** The tint a moved File starts with, fading back to its own colour; and the colour of a modified ring. */
@@ -96,6 +106,8 @@ export class Scene {
   private layout: Layout | undefined
   /** The colour of each Node, by id: of a Directory, the one it has while closed. */
   private colors: number[] = []
+  /** How opaque each Directory is while open, by id. */
+  private opens: number[] = []
   /** What effects draw besides the particles: rings, trails and the dying. */
   private readonly overlay = new Graphics()
   private readonly discs = layer()
@@ -113,6 +125,10 @@ export class Scene {
     this.layout = layout
     resize(this.discs, layout.paths.length)
     resize(this.rims, layout.directories)
+    // A Directory comes after the one it is in.
+    const depths: number[] = []
+    for (let i = 0; i < layout.directories; i++) depths.push(i ? depths[layout.parents[i]!]! + 1 : 0)
+    this.opens = depths.map(openAlpha)
   }
 
   /** Sets the colour of every File, given its id, and of every Directory, given its Path, for while it is closed. */
@@ -138,7 +154,7 @@ export class Scene {
       if (i < directories) {
         const open = shows(largest[i]!, scale)
         radius = show && r
-        node.alpha = show * (CLOSED + (OPEN - CLOSED) * open)
+        node.alpha = show * (CLOSED + (this.opens[i]! - CLOSED) * open)
         node.tint = mix(this.colors[i]!, LAND_COLOR, open)
         const outline = this.outlines[i]!
         outline.x = node.x
