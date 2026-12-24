@@ -14,7 +14,7 @@ import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
 import { actions, shown, view } from './ui/state.svelte.ts'
-import { personColor, rgb, tapSelect } from './ui/words.ts'
+import { CALM_COLOR, HIGHLIGHT_COLOR, personColor, rgb, tapSelect } from './ui/words.ts'
 
 // Before the first paint, as Pixi takes a while to start.
 view.loading = __EXAMPLES__[0]?.name
@@ -181,6 +181,11 @@ actions.moveEnd = (time) => {
   behind = true
   dirty = true
 }
+actions.toggleColors = () => {
+  view.single = !view.single
+  tinted = undefined
+  dirty = true
+}
 actions.showTree = () => {
   gestures.reset()
   draw()
@@ -238,8 +243,12 @@ function play(ms: number) {
   if (done) view.playing = false
 }
 
-const colorOf = (hit: FileHeat | undefined) =>
-  hit ? heatColor(rgb(personColor(hit.email, shown.answer!.top, shown.colors, view.author?.email)), hit.heat) : NONE_COLOR
+const hueOf = (email: string) => {
+  // PROTOTYPE: what is counted is what is selected, so every lit Node is in the highlight colour.
+  if (view.single) return view.author || view.path ? HIGHLIGHT_COLOR : CALM_COLOR
+  return personColor(email, shown.answer!.top, shown.colors, view.author?.email)
+}
+const colorOf = (hit: FileHeat | undefined) => (hit ? heatColor(rgb(hueOf(hit.email)), hit.heat) : NONE_COLOR)
 
 /** Whether a Directory is the selected Path, in it or around it. What has moved out of the Path is not. */
 const isSelected = (path: string) => !view.path || path === view.path || path.startsWith(view.path + '/') || view.path.startsWith(path + '/')

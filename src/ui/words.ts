@@ -8,6 +8,11 @@ export const OTHERS_COLOR = '#8a99ab'
 /** An Author outside the top three, once selected. */
 export const PICKED_COLOR = '#f2f6fa'
 
+/** PROTOTYPE, one highlight colour: the colour of everything while nothing is selected. */
+export const CALM_COLOR = '#4c8fd6'
+/** PROTOTYPE: the colour of what is selected. */
+export const HIGHLIGHT_COLOR = '#ffb13d'
+
 /** A `#rrggbb` colour as a number, for the canvas. */
 export const rgb = (color: string) => parseInt(color.slice(1), 16)
 

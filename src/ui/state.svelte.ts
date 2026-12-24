@@ -33,7 +33,9 @@ export const view = $state<{
   /** The selected Path; `''` is everywhere. */
   path: string
   tab: Tab
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where' })
+  /** PROTOTYPE: one highlight colour for what is selected, instead of the top three's. */
+  single: boolean
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where', single: true })
 
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
@@ -59,6 +61,8 @@ export const actions: {
   reset(): void
   /** Undoes the zoom and pan. */
   showTree(): void
+  /** PROTOTYPE */
+  toggleColors(): void
   openRepo(name: string): void
   chooseFile(): void
 } = {
@@ -70,6 +74,7 @@ export const actions: {
   clearPath() {},
   reset() {},
   showTree() {},
+  toggleColors() {},
   openRepo() {},
   chooseFile() {},
 }
