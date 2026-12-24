@@ -63,6 +63,8 @@ export const actions: {
   showTree(): void
   openRepo(name: string): void
   chooseFile(): void
+  /** PROTOTYPE (#143): the sheet comes to rest over the bottom `px` of the tree. */
+  cover(px: number): void
 } = {
   moveEnd() {},
   toggle() {},
@@ -74,4 +76,5 @@ export const actions: {
   showTree() {},
   openRepo() {},
   chooseFile() {},
+  cover() {},
 }

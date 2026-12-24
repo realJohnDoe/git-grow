@@ -34,7 +34,7 @@ new ResizeObserver(() => {
   const shades = stage.querySelector<HTMLElement>('.shades')
   if (!shades) key = { x: Infinity, y: Infinity }
   // It has no size while the panel hides it.
-  else if (shades.offsetWidth) key = { x: shades.offsetLeft, y: shades.offsetTop }
+  else if (shades.offsetWidth) key = { x: stage.clientWidth - 16 - shades.offsetWidth, y: stage.clientHeight - 2 - shades.offsetHeight }
   app.resize()
 }).observe(stage)
 
@@ -42,6 +42,9 @@ const picker = document.querySelector<HTMLInputElement>('#picker')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 /** The top of the panel, which is over the bottom of the canvas. */
 let panelTop = Infinity
+/** PROTOTYPE (#143): how much of the bottom of the canvas the sheet covers, and how much the camera keeps off. */
+let cover = 0
+let framed = 0
 new ResizeObserver(() => {
   panelTop = panel.offsetHeight ? panel.offsetTop : Infinity
   dirty = true
@@ -178,7 +181,16 @@ function flyFromHere() {
     gestures.reset()
   }
   aimed = undefined
+  framed = cover
   dirty = true
+}
+
+actions.cover = (px) => {
+  if (px === cover) return
+  cover = px
+  // Where the tree was moved to by hand, it stays.
+  if (view.moved) dirty = true
+  else flyFromHere()
 }
 
 function choose(author: Author | undefined, path: string) {
@@ -293,7 +305,7 @@ function colorAt(node: number | string) {
   return color
 }
 
-const wholeTree = (now: number, width: number, height: number) => frame({ x: 0, y: 0, r: motion.box(now).x1 }, width, height, 0, MAX_FIT)
+const wholeTree = (now: number, width: number, height: number) => frame({ x: 0, y: 0, r: motion.box(now).x1 }, width, height, framed, MAX_FIT)
 
 /** The Camera that shows the selected Directory, or the one of the selected File; else, also while it does not exist, the whole tree. */
 function look({ xy, radii }: Circles, now: number, width: number, height: number) {
@@ -304,7 +316,7 @@ function look({ xy, radii }: Circles, now: number, width: number, height: number
   inside = id > 0 ? layout.paths[id]! : ''
   if (inside !== aimed && !reducedMotion.matches) flight.go(now)
   aimed = inside
-  if (id > 0) return flight.at(frame({ x: xy[2 * id]!, y: xy[2 * id + 1]!, r: radii[id]! }, width, height, height - Math.min(height, panelTop), MAX_NEAR_FIT), now)
+  if (id > 0) return flight.at(frame({ x: xy[2 * id]!, y: xy[2 * id + 1]!, r: radii[id]! }, width, height, framed + height - Math.min(height, panelTop), MAX_NEAR_FIT), now)
   return flight.at(wholeTree(now, width, height), now)
 }
 
@@ -388,11 +400,11 @@ function dropLabels(all: boolean) {
 
 /** Writes the names of the places large enough on screen, keeping off what lies over the canvas. */
 function drawNames(width: number, height: number, origin: Point, scale: number) {
-  const taken: Box[] = [{ x0: key.x, y0: key.y, x1: Infinity, y1: Infinity }]
+  const taken: Box[] = [{ x0: key.x, y0: key.y - cover, x1: Infinity, y1: Infinity }]
   for (const b of stage.querySelectorAll<HTMLElement>('.whole'))
     taken.push({ x0: b.offsetLeft - GAP, y0: 0, x1: b.offsetLeft + b.offsetWidth + GAP, y1: b.offsetTop + b.offsetHeight + GAP })
   // The panel of a selection stays, but one for the Node under the mouse must not push names about.
-  const bottom = view.path ? Math.min(height, panelTop) : height
+  const bottom = (view.path ? Math.min(height, panelTop) : height) - cover
   for (const label of labels.values()) label.visible = false
   labelled = placeNames(built!, placed.circles, origin, scale, { width, height, bottom, taken }, measureName)
   for (const { path, text, size, box } of labelled) {
@@ -502,7 +514,7 @@ function tapAt(at: Point) {
   // After a zoom by hand, the levels count from where that led.
   if (view.moved) {
     const [width, height] = [app.screen.width, app.screen.height]
-    const full = Math.min(width, Math.min(height, panelTop)) - 2 * MARGIN - 1
+    const full = Math.min(width, Math.min(height, panelTop) - framed) - 2 * MARGIN - 1
     here = filling(layout, { origin: originNow(), scale: scaleNow(), width, height, full }, inside, gestures.view.k < 1)
   }
   if (path === undefined && !here) return
