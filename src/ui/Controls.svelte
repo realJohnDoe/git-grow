@@ -143,14 +143,10 @@
     /* A phone on its side has no room for everything above the sheet, so the page scrolls. */
     overflow: hidden auto;
     font-family: system-ui, sans-serif;
-    color: #f2f6fa;
+    color: var(--color-text);
   }
   #app > :global(*) {
     min-width: 0;
-  }
-  button,
-  select {
-    font: inherit;
   }
   /* The name and three controls share a row on a phone, and the menu takes what is left. */
   #app:not(.wide) .plain {
@@ -167,11 +163,11 @@
     flex: none;
     font-size: 13px;
     line-height: 18px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
   }
   .intro strong {
     margin-right: 4px;
-    color: #f2f6fa;
+    color: var(--color-text);
   }
   .top {
     flex: none;
@@ -186,10 +182,10 @@
     height: 44px;
     min-width: 0;
     padding: 0 8px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
-    background: #161d25;
-    color: #f2f6fa;
+    background: var(--color-surface);
+    color: var(--color-text);
     font-size: 15px;
     font-weight: 600;
   }
@@ -240,7 +236,7 @@
     margin: 0;
     font-size: 14px;
     line-height: 19px;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
   }
   /* Keeps its height when empty. */
   .slot {
@@ -273,10 +269,10 @@
   .error button {
     height: 44px;
     padding: 0 14px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
     background: transparent;
-    color: #f2f6fa;
+    color: var(--color-text);
     font-size: 14px;
     cursor: pointer;
   }
@@ -383,10 +379,5 @@
       grid-template-areas: 'head head head' 'tree where who' 'when when when';
       grid-template-rows: auto minmax(400px, 1fr) auto;
     }
-  }
-  button:focus-visible,
-  select:focus-visible {
-    outline: 2px solid #f2f6fa;
-    outline-offset: -2px;
   }
 </style>

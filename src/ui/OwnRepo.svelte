@@ -57,11 +57,10 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
   button {
     height: 44px;
     padding: 0 14px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
     background: transparent;
-    color: #f2f6fa;
-    font: inherit;
+    color: var(--color-text);
     font-size: 14px;
     cursor: pointer;
   }
@@ -80,18 +79,18 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
     inset: 52px 16px auto auto;
     margin: 0;
     padding: 4px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 8px;
-    background: #161d25;
+    background: var(--color-surface);
   }
   [popover] button {
     border: 0;
     font-family: system-ui, sans-serif;
   }
   .choose {
-    border-color: #f2f6fa;
-    background: #f2f6fa;
-    color: #0c0f13;
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-background);
     font-weight: 600;
   }
   dialog {
@@ -99,10 +98,10 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
     width: min(560px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
     padding: 20px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 8px;
-    background: #161d25;
-    color: #f2f6fa;
+    background: var(--color-surface);
+    color: var(--color-text);
     font-family: system-ui, sans-serif;
     line-height: 1.45;
   }
@@ -119,13 +118,13 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
   }
   p {
     margin: 12px 0 0;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
   }
   pre {
     margin: 12px 0 0;
     padding: 10px 12px;
     border-radius: 6px;
-    background: #0c0f13;
+    background: var(--color-background);
     font-size: 13px;
     overflow-x: auto;
   }
@@ -139,11 +138,10 @@ pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json</code></
   a {
     margin-left: auto;
     padding: 12px 0;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
   }
   button:focus-visible,
   a:focus-visible {
-    outline: 2px solid #f2f6fa;
     outline-offset: 2px;
   }
 </style>

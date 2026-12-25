@@ -22,7 +22,7 @@
     align-items: center;
     gap: 5px;
     font-size: 13px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
     pointer-events: none;
   }
   .shades i {

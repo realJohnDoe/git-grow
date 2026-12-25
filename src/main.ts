@@ -1,3 +1,4 @@
+import './ui/theme.css'
 import { flushSync, mount } from 'svelte'
 import { Application, CanvasTextMetrics, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
 import { Flight, frame, MARGIN } from './camera'
