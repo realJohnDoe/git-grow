@@ -167,10 +167,16 @@
     if (down) void moveSheet('half')
   }
 
+  function toggleSearch() {
+    sheet.finding = !sheet.finding
+    // The field needs room above the on-screen keyboard.
+    if (sheet.finding) void moveSheet('full')
+  }
+
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || wide.current || down) return
-    // A search is emptied first, and the menus, the dialog and the date field have an Escape of their own.
-    if (e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.value)) return
+    // A search is emptied or closed first, and the menus, the dialog and the date field have an Escape of their own.
+    if (e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && (e.target.value || e.target.closest('.find')))) return
     if (document.querySelector('dialog[open], :popover-open')) return
     void moveSheet('down')
   }
@@ -524,6 +530,11 @@
             </div>
           {/each}
           {#if !down}
+            {#if sheet.searchable}
+              <button type="button" class="level find" id="find" aria-label="Search {view.tab === 'who' ? 'people' : 'files and directories'}" aria-expanded={sheet.finding} aria-controls="lists" onclick={toggleSearch}>
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M11.5 11.5L16 16" stroke="currentColor" stroke-width="1.8" /></svg>
+              </button>
+            {/if}
             <button type="button" class="level" aria-label="Full height" aria-pressed={buried} onclick={() => moveSheet(buried ? 'half' : 'full')}>
               {@render chevrons(buried ? 'M4 2l5 5 5-5M4 16l5-5 5 5' : 'M4 7l5-5 5 5M4 11l5 5 5-5')}
             </button>
@@ -556,7 +567,7 @@
           {/each}
         {:else}
           {#key view.tab}
-            <List {...lists[view.tab]} />
+            <List {...lists[view.tab]} fold />
           {/key}
         {/if}
       {/key}
@@ -913,6 +924,9 @@
     background: transparent;
     color: #c3ceda;
     cursor: pointer;
+  }
+  .level.find {
+    width: 44px;
   }
   .segs {
     display: flex;
