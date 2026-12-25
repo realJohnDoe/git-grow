@@ -22,6 +22,7 @@
   import { tick, untrack } from 'svelte'
   import { DURATION } from '../effects'
   import Name from './Name.svelte'
+  import { sheet } from './sheet.svelte.ts'
   import { matching, touches } from './words.ts'
 
   let {
@@ -33,6 +34,7 @@
     titled = false,
     selection,
     landed,
+    fold = false,
   }: {
     rows: Row[]
     label: string
@@ -47,6 +49,8 @@
     selection?: { value: string; clear(): void }
     /** For rows keyed by Path: what just changed, and when. Those rows flash. */
     landed?: { paths: readonly string[]; at: number }
+    /** On a phone, the field of a long list opens with the button in the sheet's bar, as its room is for rows. */
+    fold?: boolean
   } = $props()
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
@@ -62,6 +66,7 @@
 
   /** The field shows by all the rows, not those found, and stays while it holds a text. */
   const searchable = $derived(rows.length > 20 || query !== '')
+  const fielded = $derived(searchable && (!fold || sheet.finding))
   const found = $derived(matching(rows, query))
   const missed = $derived(query !== '' && found.every((r) => r.up))
 
@@ -84,9 +89,33 @@
     // Untracked, as the list comes and goes with what is found.
     untrack(() => {
       query = ''
+      sheet.finding = false
       rewind()
     })
   })
+
+  $effect(() => {
+    if (!fold) return
+    sheet.searchable = searchable
+    // A list is made anew with the tab, so the search does not carry over.
+    return () => {
+      sheet.searchable = false
+      sheet.finding = false
+    }
+  })
+
+  // Opened by the button, which has the focus until then.
+  $effect(() => {
+    if (fold && sheet.finding) field?.focus({ preventScroll: true })
+  })
+
+  /** Closes the field of a phone and gives the focus back to its button. */
+  async function shut() {
+    search('')
+    sheet.finding = false
+    await tick()
+    document.getElementById('find')?.focus({ preventScroll: true })
+  }
 
   function search(text: string) {
     query = text
@@ -163,7 +192,7 @@
     <span class="n">Total</span>
   {/if}
 </div>
-{#if searchable}
+{#if fielded}
   <!-- On a phone it goes above the column headings, which belong to the rows. -->
   <div class={['find', !titled && 'first']}>
     <input
@@ -178,10 +207,14 @@
       value={query}
       oninput={(e) => search(e.currentTarget.value)}
       onkeydown={(e) => {
-        if (e.key === 'Escape') search('')
+        if (e.key !== 'Escape') return
+        if (fold) void shut()
+        else search('')
       }}
     />
-    {#if query}
+    {#if fold}
+      <button type="button" class="clear" aria-label="Close search" onclick={shut}>{@render cross()}</button>
+    {:else if query}
       <button type="button" class="clear" aria-label="Clear search" onclick={emptyField}>{@render cross()}</button>
     {/if}
   </div>

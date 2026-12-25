@@ -14,6 +14,9 @@ class Sheet {
   stage = $state(0)
   when = $state(0)
   bar = $state(0)
+  /** The list in view has a search, which on a phone is a field that its button opens. */
+  searchable = $state(false)
+  finding = $state(false)
 
   /** On its way to a height by itself. */
   gliding = $state(false)
