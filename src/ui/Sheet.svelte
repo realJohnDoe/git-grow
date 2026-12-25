@@ -1,0 +1,425 @@
+<script lang="ts">
+  import { tick } from 'svelte'
+  import type { Level } from '../sheet'
+  import List, { cross, type Row } from './List.svelte'
+  import Name from './Name.svelte'
+  import { lifted, sheet, wide } from './sheet.svelte.ts'
+  import { actions, anySelected, shown, view } from './state.svelte.ts'
+  import { colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
+
+  /** The page, which is what scrolls on a screen too low for everything. */
+  const { page }: { page: HTMLElement | undefined } = $props()
+  const answer = $derived(shown.answer)
+
+  const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
+  /** The length of a row's bar: its Heat, which the rows are sorted by, next to the highest. */
+  const bars = (rows: { heat: number }[]) => {
+    const max = rows[0]?.heat || 1
+    return (heat: number) => Math.max(2, (100 * heat) / max)
+  }
+
+  const whoRows = $derived.by((): Row[] => {
+    if (!answer) return []
+    const scale = bars(answer.people)
+    return answer.people.map((p) => {
+      const first = p.first.getUTCFullYear()
+      const last = p.last.getUTCFullYear()
+      const at = p.place ? `, mostly ${shortPath(p.place, view.path)}` : ''
+      const { name, email } = nameAndEmail(p.author.name)
+      return {
+        key: p.author.email,
+        name,
+        sub: email ?? years(first === last ? [first] : [first, last]) + at,
+        n: p.contributions.toLocaleString('en-US'),
+        bar: scale(p.heat),
+        color: colorFor(view.author?.email === p.author.email),
+        selected: view.author?.email === p.author.email,
+        pick: () => actions.pickAuthor(p.author),
+      }
+    })
+  })
+
+  const whereRows = $derived.by((): Row[] => {
+    if (!answer) return []
+    const scale = bars(answer.places)
+    // A name with an email is long, so the number of people makes way for it.
+    const recent = (people: number, by: string) =>
+      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
+    const rows: Row[] = answer.places.map((p) => ({
+      key: p.path,
+      name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
+      sub: view.author
+        ? p.kind === 'directory'
+          ? count(p.files, 'file')
+          : 'file'
+        : recent(p.people, p.top.name),
+      by: view.author ? undefined : p.top.name,
+      n: p.contributions.toLocaleString('en-US'),
+      bar: scale(p.heat),
+      color: colorFor(anySelected()),
+      selected: false,
+      pick: () => actions.pickPath(p.path),
+    }))
+    if (view.path) {
+      const up = parentOf(view.path)
+      rows.unshift({ key: '..', name: up ? `Up to ${up}` : 'Up to everything', sub: '', n: '', bar: 0, color: '', selected: false, up: true, pick: () => (up ? actions.pickPath(up) : actions.clearPath()) })
+    }
+    return rows
+  })
+
+  const lists = $derived({
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', base: view.path, landed: shown.landed },
+    who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
+  })
+
+  const segments = $derived([
+    { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
+    { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
+  ])
+
+  // On a phone, the lists are in a sheet pulled up over the tree.
+  let panel = $state<HTMLElement>()
+  let handle = $state<HTMLElement>()
+  let listing = $state<HTMLElement>()
+  let opener = $state<HTMLButtonElement>()
+
+  $effect(() => {
+    const cover = wide.current ? 0 : sheet.cover
+    if (cover !== undefined) view.covered = cover
+  })
+
+  /** On a screen so low that the page scrolls, the sheet lines up with the end of the page. */
+  function toEnd() {
+    if (page) page.scrollTop = page.scrollHeight
+  }
+
+  async function moveSheet(to: Level) {
+    const focused = document.activeElement
+    const [inPanel, inLists] = [panel?.contains(focused), listing?.contains(focused)]
+    toEnd()
+    sheet.go(to)
+    if (to !== 'down') return
+    // The button for the full height goes, and the lists can no longer hold the focus.
+    await tick()
+    if (inLists || (inPanel && document.activeElement === document.body)) opener?.focus({ preventScroll: true })
+  }
+
+  function pickTab(tab: typeof view.tab) {
+    view.tab = tab
+    if (sheet.down) void moveSheet('half')
+  }
+
+  function toggleSearch() {
+    sheet.finding = !sheet.finding
+    // The field needs room above the on-screen keyboard.
+    if (sheet.finding) void moveSheet('full')
+  }
+
+  function onEscape(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || wide.current || sheet.down) return
+    // A search is emptied or closed first, and the menus, the dialog and the date field have an Escape of their own.
+    if (e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && (e.target.value || e.target.closest('.find')))) return
+    if (document.querySelector('dialog[open], :popover-open')) return
+    void moveSheet('down')
+  }
+
+  /** Takes hold of the sheet where it is, which can be on its way to a height. */
+  function grab(at: { y: number; t: number }) {
+    toEnd()
+    sheet.grab(at, sheet.screen - panel!.getBoundingClientRect().top)
+  }
+
+  // The bar with the tabs drags the sheet, but a tap on it is still a tap.
+  let held: { id: number; y: number; t: number; moved: boolean } | undefined
+  let slid = false
+
+  function onBarDown(e: PointerEvent) {
+    if (e.isPrimary && e.button === 0) held = { id: e.pointerId, y: e.clientY, t: e.timeStamp, moved: false }
+  }
+
+  function onBarMove(e: PointerEvent) {
+    if (held?.id !== e.pointerId) return
+    if (!held.moved) {
+      if (Math.abs(e.clientY - held.y) < 6) return
+      held.moved = true
+      handle?.setPointerCapture(e.pointerId)
+      grab(held)
+    }
+    sheet.drag({ y: e.clientY, t: e.timeStamp })
+  }
+
+  function onBarUp(e: PointerEvent) {
+    if (held?.id !== e.pointerId) return
+    if (held.moved) {
+      void moveSheet(sheet.landing(e.timeStamp))
+      // The click that may end a drag comes before the timeout.
+      slid = true
+      setTimeout(() => (slid = false))
+    }
+    held = undefined
+  }
+
+  function onBarClick(e: MouseEvent) {
+    if (slid) e.stopPropagation()
+  }
+
+  // A swipe in a list scrolls it. Only one down from its top moves the sheet.
+  $effect(() => {
+    const el = listing
+    if (!el || wide.current) return
+    let pulling = false
+    const onStart = (e: TouchEvent) => {
+      if (pulling || e.touches.length > 1) return
+      const { identifier, clientX: x, clientY: y } = e.touches[0]!
+      if ((e.target as Element).closest('.list')?.scrollTop) return
+      const start = { y, t: e.timeStamp }
+      const over = new AbortController()
+      const { signal } = over
+      const onSwipe = (e: TouchEvent) => {
+        const touch = [...e.touches].find((t) => t.identifier === identifier)
+        if (!touch) return
+        if (!pulling) {
+          const [dx, dy] = [touch.clientX - x, touch.clientY - y]
+          if (!dx && !dy) return
+          // Decided on the first move, as the browser scrolls from then on.
+          if (dy <= Math.abs(dx) || !e.cancelable) return over.abort()
+          pulling = true
+          grab(start)
+        }
+        e.preventDefault()
+        sheet.drag({ y: touch.clientY, t: e.timeStamp })
+      }
+      const onEnd = (e: TouchEvent) => {
+        if ([...e.touches].some((t) => t.identifier === identifier)) return
+        over.abort()
+        if (pulling) void moveSheet(sheet.landing(e.timeStamp))
+        pulling = false
+      }
+      // On what was touched, which still gets them when the list drops that row meanwhile, as it can while playing.
+      e.target!.addEventListener('touchmove', onSwipe as EventListener, { passive: false, signal })
+      e.target!.addEventListener('touchend', onEnd as EventListener, { signal })
+      e.target!.addEventListener('touchcancel', onEnd as EventListener, { signal })
+    }
+    // Not passive, or the browser would not wait for the first move.
+    el.addEventListener('touchstart', onStart, { passive: false })
+    return () => el.removeEventListener('touchstart', onStart)
+  })
+</script>
+
+{#snippet chevrons(d: string)}
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path {d} /></svg>
+{/snippet}
+
+<svelte:window onkeydowncapture={onEscape} onpointermove={onBarMove} onpointerup={onBarUp} onpointercancel={onBarUp} />
+
+<div class="sheet" bind:this={panel} style:transform={lifted(sheet.seen)}>
+  {#if !wide.current}
+    <!-- What dragging does, the buttons in it do too. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="bar" bind:this={handle} bind:offsetHeight={sheet.bar} onpointerdown={onBarDown} onclickcapture={onBarClick}>
+      <div class="segs">
+        {#each segments as s (s.id)}
+          <div class={["seg", view.tab === s.id && "on"]}>
+            <button type="button" class="open" aria-pressed={view.tab === s.id} onclick={() => pickTab(s.id)}>
+              <span class="label">{s.label}</span>
+              <span class={["value", s.set && "set"]}><Name text={s.value} /></span>
+            </button>
+            {#if s.set}
+              <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
+                {@render cross()}
+              </button>
+            {/if}
+          </div>
+        {/each}
+        {#if !sheet.down}
+          {#if sheet.searchable}
+            <button type="button" class="level find" id="find" aria-label="Search {view.tab === 'who' ? 'people' : 'files and directories'}" aria-expanded={sheet.finding} aria-controls="lists" onclick={toggleSearch}>
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M11.5 11.5L16 16" stroke="currentColor" stroke-width="1.8" /></svg>
+            </button>
+          {/if}
+          <button type="button" class="level" aria-label="Full height" aria-pressed={sheet.buried} onclick={() => moveSheet(sheet.buried ? 'half' : 'full')}>
+            {@render chevrons(sheet.buried ? 'M4 2l5 5 5-5M4 16l5-5 5 5' : 'M4 7l5-5 5 5M4 11l5 5 5-5')}
+          </button>
+        {/if}
+        <button type="button" class="level" bind:this={opener} aria-label="Lists" aria-expanded={!sheet.down} aria-controls="lists" onclick={() => moveSheet(sheet.down ? 'half' : 'down')}>
+          {@render chevrons(sheet.down ? 'M3 12l6-6 6 6' : 'M3 6l6 6 6-6')}
+        </button>
+      </div>
+    </div>
+  {/if}
+
+  <div
+    id="lists"
+    class="lists"
+    bind:this={listing}
+    inert={sheet.down && !sheet.moving}
+    style:height={wide.current ? undefined : `${sheet.room}px`}
+    onfocusin={(e) => {
+      // A search needs room above the on-screen keyboard.
+      if (!wide.current && sheet.level === 'half' && e.target instanceof HTMLInputElement) moveSheet('full')
+    }}
+  >
+    <!-- Another repository has other rows. -->
+    {#key shown.opened}
+      {#if wide.current}
+        {#each segments as s (s.id)}
+          <section>
+            <List {...lists[s.id]} titled selection={s.set ? s : undefined} />
+          </section>
+        {/each}
+      {:else}
+        {#key view.tab}
+          <List {...lists[view.tab]} fold />
+        {/key}
+      {/if}
+    {/key}
+  </div>
+</div>
+
+<style>
+  button {
+    font: inherit;
+  }
+  /* The sheet and what it pushes up move by transforms only, so that nothing is laid out meanwhile, least of all the tree's canvas. */
+  :global(#app:not(.wide)) .sheet {
+    position: fixed;
+    z-index: 3;
+    top: 100dvh;
+    left: 0;
+    right: 0;
+    border-radius: 14px 14px 0 0;
+    background: #0c0f13;
+    box-shadow: 0 -6px 20px #0008;
+  }
+  .bar {
+    border-top: 1px solid #2f3b48;
+    border-radius: inherit;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* The grip. */
+  .bar::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto;
+    border: solid transparent;
+    border-width: 6px 0;
+    border-radius: 8px;
+    background: #6c7c8d content-box;
+  }
+  .level {
+    flex: none;
+    width: 48px;
+    height: 58px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: #c3ceda;
+    cursor: pointer;
+  }
+  .level.find {
+    width: 44px;
+  }
+  .segs {
+    display: flex;
+    border-bottom: 1px solid #2f3b48;
+  }
+  .seg {
+    flex: 1 1 0;
+    display: flex;
+    min-width: 0;
+    box-shadow: inset 0 -3px 0 transparent;
+  }
+  .seg.on {
+    background: #161d25;
+    box-shadow: inset 0 -3px 0 #f2f6fa;
+  }
+  .open {
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    padding: 0 0 0 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .label {
+    font-size: 13px;
+    color: #a9b7c6;
+  }
+  .value {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 600;
+    color: #c3ceda;
+  }
+  .value.set {
+    color: #f2f6fa;
+  }
+  .clear {
+    flex: none;
+    width: 32px;
+    height: 58px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: #c3ceda;
+    cursor: pointer;
+  }
+  .lists {
+    /* The height stays bounded, so the list draws only the rows in view. */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .lists[inert] {
+    visibility: hidden;
+  }
+  /* A pull down from the top of a list must not reload the page. */
+  .lists :global(.list) {
+    overscroll-behavior: contain;
+  }
+  :global(.wide) .sheet,
+  :global(.wide) .lists {
+    display: contents;
+  }
+  section {
+    grid-area: where;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #1d2630;
+    border-radius: 8px;
+  }
+  /* Narrower than on a phone, to leave room for the names. */
+  section :global(.track) {
+    width: 44px;
+  }
+  section + section {
+    grid-area: who;
+  }
+  button:focus-visible {
+    outline: 2px solid #f2f6fa;
+    outline-offset: -2px;
+  }
+</style>

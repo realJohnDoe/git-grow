@@ -39,6 +39,9 @@ export const view = $state<{
   covered: number
 }>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where', covered: 0 })
 
+/** An Author or a Path is selected. */
+export const anySelected = () => view.author !== undefined || view.path !== ''
+
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
