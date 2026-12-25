@@ -4,12 +4,17 @@ import { heightsFor, landing, recent, type Level, type Touch } from '../sheet'
 /** As long as the transition in Controls. */
 const MOVE_MS = 280
 
+/** From this width, Who and Where show side by side; below it, one of them at a time. */
+export const wide = new MediaQuery('min-width: 768px')
+/** Moves up by `px` what the sheet pushes up. */
+export const lifted = (px: number) => (wide.current || !px ? undefined : `translateY(${-px}px)`)
+
 const calm = new MediaQuery('prefers-reduced-motion: reduce')
 
 /** On a phone, the lists are in a sheet pulled up over the tree. All heights are in px. */
 class Sheet {
   level = $state<Level>('down')
-  /** Measured by Controls. */
+  /** Measured by Controls, Timeline and Sheet. */
   screen = $state(0)
   stage = $state(0)
   when = $state(0)
@@ -37,6 +42,14 @@ class Sheet {
   readonly room = $derived((this.moving ? this.heights.full : this.at) - this.bar)
   /** How much of the tree the camera has to keep off, `undefined` while there is no tree to see. */
   readonly cover = $derived(this.level === 'full' ? undefined : this.at - this.bar)
+
+  get down() {
+    return !wide.current && this.level === 'down'
+  }
+  /** Nothing of the tree is in view. */
+  get buried() {
+    return !wide.current && this.level === 'full'
+  }
 
   go(to: Level) {
     clearTimeout(this.timer)
