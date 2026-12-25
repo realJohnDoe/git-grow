@@ -277,9 +277,6 @@
 </div>
 
 <style>
-  button {
-    font: inherit;
-  }
   /* The sheet and what it pushes up move by transforms only, so that nothing is laid out meanwhile, least of all the tree's canvas. */
   :global(#app:not(.wide)) .sheet {
     position: fixed;
@@ -288,11 +285,11 @@
     left: 0;
     right: 0;
     border-radius: 14px 14px 0 0;
-    background: #0c0f13;
+    background: var(--color-background);
     box-shadow: 0 -6px 20px #0008;
   }
   .bar {
-    border-top: 1px solid #2f3b48;
+    border-top: 1px solid var(--color-border);
     border-radius: inherit;
     touch-action: none;
     user-select: none;
@@ -320,7 +317,7 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
     cursor: pointer;
   }
   .level.find {
@@ -328,7 +325,7 @@
   }
   .segs {
     display: flex;
-    border-bottom: 1px solid #2f3b48;
+    border-bottom: 1px solid var(--color-border);
   }
   .seg {
     flex: 1 1 0;
@@ -337,8 +334,8 @@
     box-shadow: inset 0 -3px 0 transparent;
   }
   .seg.on {
-    background: #161d25;
-    box-shadow: inset 0 -3px 0 #f2f6fa;
+    background: var(--color-surface);
+    box-shadow: inset 0 -3px 0 var(--color-text);
   }
   .open {
     flex: 1;
@@ -357,7 +354,7 @@
   }
   .label {
     font-size: 13px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
   }
   .value {
     max-width: 100%;
@@ -366,10 +363,10 @@
     white-space: nowrap;
     font-size: 15px;
     font-weight: 600;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
   }
   .value.set {
-    color: #f2f6fa;
+    color: var(--color-text);
   }
   .clear {
     flex: none;
@@ -381,7 +378,7 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
     cursor: pointer;
   }
   .lists {
@@ -408,7 +405,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid #1d2630;
+    border: 1px solid var(--color-border-subtle);
     border-radius: 8px;
   }
   /* Narrower than on a phone, to leave room for the names. */
@@ -417,9 +414,5 @@
   }
   section + section {
     grid-area: who;
-  }
-  button:focus-visible {
-    outline: 2px solid #f2f6fa;
-    outline-offset: -2px;
   }
 </style>

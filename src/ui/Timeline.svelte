@@ -172,16 +172,12 @@
 </div>
 
 <style>
-  button,
-  input {
-    font: inherit;
-  }
   /* Above the canvas, and under the sheet. */
   :global(#app:not(.wide)) .when {
     position: relative;
     z-index: 2;
     flex: none;
-    background: #0c0f13;
+    background: var(--color-background);
   }
   .time {
     flex: none;
@@ -201,8 +197,8 @@
     justify-content: center;
     border: 0;
     border-radius: 50%;
-    background: #f2f6fa;
-    color: #0c0f13;
+    background: var(--color-text);
+    color: var(--color-background);
     cursor: pointer;
   }
   .play:disabled {
@@ -246,7 +242,7 @@
     height: 20px;
     font-size: 13px;
     line-height: 20px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
   }
   .ticks span {
     position: absolute;
@@ -259,16 +255,16 @@
     gap: 12px;
     padding: 0 16px 6px;
     font-size: 13px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
   }
   .date input {
     height: 44px;
     box-sizing: border-box;
     padding: 0 8px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
-    background: #161d25;
-    color: #f2f6fa;
+    background: var(--color-surface);
+    color: var(--color-text);
     color-scheme: dark;
   }
   #label {
@@ -298,7 +294,7 @@
     flex: 1;
     min-width: 160px;
     font-size: 14px;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
   }
   .when-head > :global(.shades) {
     position: static;
@@ -306,11 +302,5 @@
   :global(.wide) .time,
   :global(.wide) .date {
     padding: 0;
-  }
-  button:focus-visible,
-  input:focus-visible,
-  #timeline:focus-visible {
-    outline: 2px solid #f2f6fa;
-    outline-offset: -2px;
   }
 </style>

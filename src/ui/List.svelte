@@ -286,20 +286,20 @@
     gap: 12px;
     overflow: hidden;
     scrollbar-gutter: stable;
-    border-bottom: 1px solid #1d2630;
+    border-bottom: 1px solid var(--color-border-subtle);
     font-size: 13px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
   }
   .heads.titled {
     height: 46px;
-    border-color: #2f3b48;
+    border-color: var(--color-border);
   }
   h2 {
     flex: 1;
     margin: 0;
     font-size: 16px;
     font-weight: 600;
-    color: #f2f6fa;
+    color: var(--color-text);
   }
   /* The name and its button then take the room before the columns. */
   h2:has(+ .picked) {
@@ -316,7 +316,7 @@
     overflow: hidden;
     font-size: 15px;
     font-weight: 600;
-    color: #f2f6fa;
+    color: var(--color-text);
   }
   .clear {
     flex: none;
@@ -328,12 +328,8 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
     cursor: pointer;
-  }
-  .clear:focus-visible {
-    outline: 2px solid #f2f6fa;
-    outline-offset: -2px;
   }
   .heads .track {
     height: auto;
@@ -355,20 +351,15 @@
     height: 44px;
     box-sizing: border-box;
     padding: 0 8px;
-    border: 1px solid #2f3b48;
+    border: 1px solid var(--color-border);
     border-radius: 6px;
-    background: #161d25;
-    color: #f2f6fa;
-    font: inherit;
+    background: var(--color-surface);
+    color: var(--color-text);
     /* Below 16px, iOS zooms the page in on focus. */
     font-size: 16px;
   }
   input::placeholder {
-    color: #a9b7c6;
-  }
-  input:focus-visible {
-    outline: 2px solid #f2f6fa;
-    outline-offset: -2px;
+    color: var(--color-text-muted);
   }
   .list {
     flex: 1;
@@ -390,16 +381,16 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    border-bottom: 1px solid #1d2630;
+    border-bottom: 1px solid var(--color-border-subtle);
     cursor: pointer;
     outline: none;
   }
   .row.selected {
     background: #1d2733;
-    box-shadow: inset 3px 0 0 #f2f6fa;
+    box-shadow: inset 3px 0 0 var(--color-text);
   }
   .row.active {
-    outline: 2px solid #f2f6fa;
+    outline: 2px solid var(--color-text);
     outline-offset: -2px;
   }
   .dot {
@@ -428,7 +419,7 @@
   }
   .sub {
     font-size: 13px;
-    color: #a9b7c6;
+    color: var(--color-text-muted);
   }
   .track {
     flex: none;
@@ -452,6 +443,6 @@
     padding: 16px;
     font-size: 14px;
     line-height: 20px;
-    color: #c3ceda;
+    color: var(--color-text-secondary);
   }
 </style>

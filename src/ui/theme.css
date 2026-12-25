@@ -1,0 +1,22 @@
+/* The colours and control styles that the whole UI shares. Canvas colours are in TypeScript, as `var()` does not work there. */
+:root {
+  --color-background: #0c0f13;
+  --color-surface: #161d25;
+  --color-border: #2f3b48;
+  --color-border-subtle: #1d2630;
+  --color-text: #f2f6fa;
+  --color-text-secondary: #c3ceda;
+  --color-text-muted: #a9b7c6;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+/* A component whose outline goes outside its controls sets its own `outline-offset`. */
+:is(button, select, input, a, [role='slider']):focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
