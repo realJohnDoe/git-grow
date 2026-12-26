@@ -19,7 +19,7 @@ export const view = $state<{
   playing: boolean
   /** The tree is zoomed or panned by hand. */
   moved: boolean
-  /** The Directory above the one flown to, `''` for none below the Root. */
+  /** Where the button up leads: the Directory above the selected Path, in the wide layout above the one flown to. `''` is the Root. */
   up: string
   /** The Example Repos for the menu, and the menu's value. */
   repos: { name: string; label: string }[]
@@ -34,10 +34,14 @@ export const view = $state<{
   author: Author | undefined
   /** The selected Path; `''` is everywhere. */
   path: string
+  /** The selected Path is that of a File. */
+  file: boolean
   tab: Tab
+  /** The tab is Who because a File was selected, not by hand. */
+  sent: boolean
   /** The px at the bottom of the tree that the sheet with the lists covers where it last came to rest with some of the tree in view. */
   covered: number
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where', covered: 0 })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', file: false, tab: 'where', sent: false, covered: 0 })
 
 /** An Author or a Path is selected. */
 export const anySelected = () => view.author !== undefined || view.path !== ''
@@ -45,6 +49,8 @@ export const anySelected = () => view.author !== undefined || view.path !== ''
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
+  /** The date of the last Change in the selected Path at the end of the period, `undefined` without either. */
+  changed = $state<string>()
   /** What is found for the text in the field of Where, `undefined` while there is none. */
   found = $state.raw<Found[] | undefined>(undefined)
   /** How many repositories have been opened, so that the lists start afresh with each. */
@@ -68,6 +74,8 @@ export const actions: {
   clearAuthor(): void
   clearPath(): void
   reset(): void
+  /** Back to what is selected, or to the whole tree: undoes the zoom and pan and clears nothing. */
+  goBack(): void
   /** Back to the whole tree: undoes the zoom and pan and clears the selected Path. */
   showTree(): void
   openRepo(name: string): void
@@ -81,6 +89,7 @@ export const actions: {
   clearAuthor() {},
   clearPath() {},
   reset() {},
+  goBack() {},
   showTree() {},
   openRepo() {},
   chooseFile() {},

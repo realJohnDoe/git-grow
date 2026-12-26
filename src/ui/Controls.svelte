@@ -7,7 +7,7 @@
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, shown, view } from './state.svelte.ts'
   import Timeline from './Timeline.svelte'
-  import { headlineLines, headlineText, slotLines, subText } from './words.ts'
+  import { headlineLines, headlineText, lastPart, slotLines, subText } from './words.ts'
 
   const answer = $derived(shown.answer)
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
@@ -26,7 +26,7 @@
   const coming = $derived(slow ? view.loading : undefined)
   const loading = $derived(answer ? coming : view.loading)
 
-  const asked = $derived({ author: view.author, path: view.path, repo: view.repoName, period: view.period })
+  const asked = $derived({ author: view.author, path: view.path, repo: view.repoName, period: view.period, changed: shown.changed })
   const headline = $derived(
     loading
       ? `Loading ${loading}…`
@@ -53,7 +53,7 @@
 
 {#snippet line(parts: import('./words.ts').Part[])}
   <span class="slot" aria-hidden="true">
-    {#each parts as p, i (i)}{#if p.name}<Name text={p.text} flat />{:else}<span>{p.text}</span>{/if}{/each}
+    {#each parts as p, i (i)}{#if p.path}<span class="path"><bdi>{p.text}</bdi></span>{:else if p.name}<Name text={p.text} flat />{:else}<span>{p.text}</span>{/if}{/each}
   </span>
 {/snippet}
 
@@ -109,7 +109,7 @@
           {@render line(slots?.[0] ?? [{ text: headline }])}
           <span class="spoken">{headline}</span>
         </h1>
-        <p>{@render line(slots?.[1] ?? [])}<span class="spoken">{sub}</span></p>
+        <p>{@render line(slots?.[1] ?? [])}<span class="spoken">{sub}{!coming && shown.changed ? ` Last changed ${shown.changed}.` : ''}</span></p>
         <p>{@render line(slots?.[2] ?? [])}</p>
       {/if}
       <!-- Always in the page, so that a screen reader announces what appears in it. -->
@@ -131,12 +131,14 @@
   </div>
 
   <div id="stage" bind:clientHeight={sheet.stage} inert={sheet.buried}>
-    <div id="panel" hidden style:transform={lifted(sheet.push)}></div>
-    {#if view.up}
-      <button type="button" class="whole up" onclick={() => actions.pickPath(view.up)}>↑ {view.up.split('/').pop()}</button>
+    <div id="panel" hidden></div>
+    {#if screen.wide ? view.up : view.path}
+      <button type="button" class="whole up" onclick={(e) => { if (!view.up) leave(e.currentTarget); actions.pickPath(view.up) }}>↑ {lastPart(view.up) || view.repoName}</button>
     {/if}
-    {#if view.moved || view.path}
+    {#if screen.wide && (view.moved || view.path)}
       <button type="button" class="whole" onclick={actions.showTree}>Whole tree</button>
+    {:else if view.moved}
+      <button type="button" class="whole" onclick={(e) => { leave(e.currentTarget); actions.goBack() }}>{view.path ? `Back to ${lastPart(view.path)}` : 'Whole tree'}</button>
     {/if}
     {#if !screen.wide}<ShadeKey lift={lifted(sheet.push)} />{/if}
   </div>
@@ -219,14 +221,14 @@
     font-size: 14px;
     font-weight: 400;
     cursor: pointer;
-  }
-  .up {
-    right: auto;
-    left: 8px;
     max-width: 45%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .up {
+    right: auto;
+    left: 8px;
   }
   .words {
     flex: none;
@@ -256,6 +258,13 @@
     height: 1lh;
     overflow: hidden;
     white-space: pre;
+  }
+  .path {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
   }
   .spoken {
     position: absolute;
@@ -319,11 +328,11 @@
   #panel[hidden] {
     display: none;
   }
-  /* On a phone the colour key shares the panel's corner. */
+  /* On a phone on its side the colour key shares the panel's corner. */
   #panel:not([hidden]) ~ :global(.shades) {
     display: none;
   }
-  .phone.gliding :global(:is(.sheet, .when, #panel, .shades)) {
+  .phone.gliding :global(:is(.sheet, .when, .shades)) {
     transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   #app.raised {
@@ -359,6 +368,10 @@
     display: grid;
     grid-template-columns: fit-content(75%) minmax(0, 1fr);
     gap: 0 8px;
+  }
+  /* The date of the last Change fits beside a Path. */
+  .low .words:has(.path) {
+    grid-template-columns: fit-content(55%) minmax(0, 1fr);
   }
   .low h1 {
     font-size: 18px;

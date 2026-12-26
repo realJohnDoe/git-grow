@@ -18,6 +18,9 @@ export type Tab = 'where' | 'who'
 /** The Directory above a Path, `''` at the Root. */
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
+/** The name of a File or Directory, without where it is. */
+export const lastPart = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
 /** A Path as shown inside `base`: without it. */
 export const shortPath = (path: string, base: string) => (base && path.startsWith(base + '/') ? path.slice(base.length + 1) : path)
 
@@ -56,6 +59,8 @@ const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString(
 export interface Part {
   text: string
   name?: boolean
+  /** A Path, cut short at its start instead, as its end says more. */
+  path?: boolean
 }
 
 const name = (text: string): Part => ({ text, name: true })
@@ -69,6 +74,8 @@ export interface Asked {
   path: string
   repo: string
   period?: Period
+  /** The date of the last Change in the Path. */
+  changed?: string
 }
 
 /** How many people there are, and how many bots, if any. */
@@ -136,18 +143,26 @@ export function nameAndEmail(name: string): { name: string; email?: string } {
 
 /**
  * The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the
- * period does: names, place, totals. What is selected is not repeated, as the menu and the tabs say it.
+ * period does: names, place, totals. With a Path selected: names, Path, last Change and total,
+ * as the tabs have only the last part of the Path, and the lists say how many people and which place.
  */
 export function slotLines(a: Answer, o: Asked): [Part[], Part[], Part[]] {
   const { contributions, busiestYear } = a.headline
   const total = count(contributions, 'contribution')
-  if (!contributions) return [o.author ? [name(o.author.name)] : [{ text: 'Nobody' }], [{ text: 'Nothing here. Clear a choice to see more.' }], [{ text: total }]]
+  const path: Part[] = [{ text: o.path, path: true }]
+  if (!contributions) {
+    const who = o.author ? [name(o.author.name)] : [{ text: 'Nobody' }]
+    const nothing = [{ text: 'Nothing here. Clear a choice to see more.' }]
+    return o.path ? [who, path, nothing] : [who, nothing, [{ text: total }]]
+  }
   const when = upTo(o.period)
-  const [place] = a.places
   const people = names(o.author ? [o.author] : persons(a))
+  const who = people.length ? people : [{ text: 'Only bots' }]
+  if (o.path) return [who, path, [{ text: `${o.changed ? `Changed ${o.changed} · ` : ''}${total}` }]]
+  const [first] = a.places
   return [
-    people.length ? people : [{ text: 'Only bots' }],
-    [{ text: `Last active${when && ` ${when}`}` }, ...(place ? [{ text: ' · ' }, name(shortPath(place.path, o.path))] : [])],
+    who,
+    [{ text: `Last active${when && ` ${when}`}` }, ...(first ? [{ text: ' · ' }, name(first.path)] : [])],
     [{ text: o.author ? total + ofThem(a, o) + (busiestYear === undefined ? '' : ` · Busiest ${busiestYear}`) : `${whoCount(a.headline, ' · ')} · ${total}` }],
   ]
 }

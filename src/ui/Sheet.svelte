@@ -7,7 +7,7 @@
   import { screen } from './screen.svelte.ts'
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
-  import { agentText, colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
+  import { agentText, colorFor, count, lastPart, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
 
   /** The page, which is what scrolls on a screen too low for everything. */
   const { page }: { page: HTMLElement | undefined } = $props()
@@ -46,10 +46,10 @@
     })
   })
 
-  /** The row that leads back up, if a Path is selected. */
+  /** The row that leads back up, if a Path is selected. Where the tree is in view, its button does that, but for the wide layout. */
   const upRow = $derived.by((): Row[] => {
-    if (!view.path) return []
-    const up = parentOf(view.path)
+    if (!view.path || !(screen.wide || sheet.buried)) return []
+    const up = screen.wide ? parentOf(view.path) : view.up
     return [{ key: '..', name: up ? `Up to ${up}` : 'Up to everything', sub: '', n: '', bar: 0, color: '', selected: false, up: true, pick: () => (up ? actions.pickPath(up) : actions.clearPath()) }]
   })
 
@@ -100,12 +100,12 @@
   })
 
   const lists = $derived({
-    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', onsearch: actions.find, found: foundRows, base: view.path, landed: shown.landed },
+    where: { rows: whereRows, label: 'Where', empty: !answer ? '' : view.file ? 'Nothing is under a file. Use ↑ on the tree to go to its directory.' : 'Nothing is under here.', find: 'Find a file or directory', onsearch: actions.find, found: foundRows, base: view.path, landed: shown.landed },
     who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
   })
 
   const segments = $derived([
-    { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
+    { id: 'where' as const, label: 'Where', value: (screen.wide ? view.path : lastPart(view.path)) || view.repoName, set: view.path !== '', clear: actions.clearPath },
     { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
   ])
 
@@ -138,8 +138,18 @@
 
   function pickTab(tab: typeof view.tab) {
     view.tab = tab
+    view.sent = false
     if (sheet.down) void moveSheet('half')
   }
+
+  // A choice can open the other tab, whose list is a new one: it takes over the focus, if the keyboard was on the old one.
+  $effect.pre(() => {
+    void view.tab
+    if (!listing?.contains(document.activeElement) || !document.activeElement!.matches('.list')) return
+    void tick().then(() => {
+      if (document.activeElement === document.body) listing?.querySelector<HTMLElement>('.list')?.focus({ preventScroll: true })
+    })
+  })
 
   /** The × goes with the selection, so its tab's button takes over the focus, if the × had it. */
   function clearTab(button: HTMLButtonElement, clear: () => void) {
@@ -369,6 +379,10 @@
     display: flex;
     min-width: 0;
     box-shadow: inset 0 -3px 0 transparent;
+  }
+  /* Room for the ×, as much of it as leaves "Everyone" whole beside it at 320 px. */
+  .seg:has(.clear) {
+    flex-basis: 34px;
   }
   .seg.on {
     background: var(--color-surface);
