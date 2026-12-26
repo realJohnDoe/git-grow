@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headlineText, keepOrder, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
+import { headlineText, keepOrder, matching, parentOf, periodText, namePieces, nameAndEmail, rowLabel, shortPath, slotLines, subText, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -15,6 +15,13 @@ describe('nameAndEmail', () => {
   it('splits a shared name from its email, and leaves other names whole', () => {
     expect(nameAndEmail('Ann (ann@x.org)')).toEqual({ name: 'Ann', email: 'ann@x.org' })
     expect(nameAndEmail('Ann (Smith)')).toEqual({ name: 'Ann (Smith)' })
+  })
+})
+
+describe('rowLabel', () => {
+  it('gives the Contributions with the word, and a Directory without its slash', () => {
+    expect(rowLabel('packages/', 3042, '210 people, lately Ann (ann@x.org)')).toBe('packages, 3,042 contributions, 210 people, lately Ann (ann@x.org)')
+    expect(rowLabel('Ann', 1, 'ann@x.org')).toBe('Ann, 1 contribution, ann@x.org')
   })
 })
 

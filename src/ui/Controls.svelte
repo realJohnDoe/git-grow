@@ -41,6 +41,13 @@
     return slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
   })
 
+  // A screen reader hears the headline once it rests, not at each step of playing or of a drag. A new object each time,
+  // so that it is also said after playing up to the headline it started from.
+  let said = $state.raw({ text: '' })
+  $effect(() => {
+    if (!view.playing && !view.dragging) said = { text: headline }
+  })
+
   let page = $state<HTMLElement>()
 </script>
 
@@ -90,11 +97,11 @@
 
     <div class="words">
       {#if screen.wide}
-        <h1 aria-live="polite">{headline}</h1>
+        <h1>{headline}</h1>
         <p>{sub}</p>
       {:else}
         <!-- One line each, so that the lists stay put. A screen reader gets the sentences. -->
-        <h1 aria-live="polite">
+        <h1>
           <span class="slot" aria-hidden="true">{slots?.[0] ?? headline}</span>
           <span class="spoken">{headline}</span>
         </h1>
@@ -115,6 +122,9 @@
             <button type="button" onclick={() => (view.error = undefined)}>Dismiss</button>
           </div>
         {/if}
+      </div>
+      <div class="spoken" role="status">
+        {#key said}<span>{said.text}</span>{/key}
       </div>
     </div>
   </div>

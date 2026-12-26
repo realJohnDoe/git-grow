@@ -7,6 +7,8 @@
     sub: string
     /** An Author's name that ends the sub line. */
     by?: string
+    /** What a screen reader says in place of the row's content. A row that leads up has none. */
+    label?: string
     /** The Contributions, shown at the end, and the bar for the Heat, from 0 to 100. */
     n: string
     bar: number
@@ -297,6 +299,9 @@
           tabindex="-1"
           aria-selected={row.selected}
           aria-disabled={row.gone}
+          aria-label={row.label}
+          aria-setsize={found.length}
+          aria-posinset={first + i + 1}
           style:top="{(first + i) * ROW}px"
           onclick={row.pick}
         >

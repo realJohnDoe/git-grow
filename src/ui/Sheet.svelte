@@ -6,7 +6,7 @@
   import { screen } from './screen.svelte.ts'
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
-  import { colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
+  import { colorFor, count, nameAndEmail, namePieces, parentOf, rowLabel, shortPath } from './words.ts'
 
   /** The page, which is what scrolls on a screen too low for everything. */
   const { page }: { page: HTMLElement | undefined } = $props()
@@ -27,10 +27,12 @@
       const last = p.last.getUTCFullYear()
       const at = p.place ? `, mostly ${shortPath(p.place, view.path)}` : ''
       const { name, email } = nameAndEmail(p.author.name)
+      const sub = email ?? years(first === last ? [first] : [first, last]) + at
       return {
         key: p.author.email,
         name,
-        sub: email ?? years(first === last ? [first] : [first, last]) + at,
+        sub,
+        label: rowLabel(name, p.contributions, sub),
         n: p.contributions.toLocaleString('en-US'),
         bar: scale(p.heat),
         color: colorFor(view.author?.email === p.author.email),
@@ -46,21 +48,23 @@
     // A name with an email is long, so the number of people makes way for it.
     const recent = (people: number, by: string) =>
       people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
-    const rows: Row[] = answer.places.map((p) => ({
-      key: p.path,
-      name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
-      sub: view.author
-        ? p.kind === 'directory'
-          ? count(p.files, 'file')
-          : 'file'
-        : recent(p.people, p.top.name),
-      by: view.author ? undefined : p.top.name,
-      n: p.contributions.toLocaleString('en-US'),
-      bar: scale(p.heat),
-      color: colorFor(anySelected()),
-      selected: false,
-      pick: () => actions.pickPath(p.path),
-    }))
+    const rows: Row[] = answer.places.map((p) => {
+      const name = shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : '')
+      const sub = view.author ? (p.kind === 'directory' ? count(p.files, 'file') : 'file') : recent(p.people, p.top.name)
+      const by = view.author ? undefined : p.top.name
+      return {
+        key: p.path,
+        name,
+        sub,
+        by,
+        label: rowLabel(name, p.contributions, sub + (by ?? '')),
+        n: p.contributions.toLocaleString('en-US'),
+        bar: scale(p.heat),
+        color: colorFor(anySelected()),
+        selected: false,
+        pick: () => actions.pickPath(p.path),
+      }
+    })
     if (view.path) {
       const up = parentOf(view.path)
       rows.unshift({ key: '..', name: up ? `Up to ${up}` : 'Up to everything', sub: '', n: '', bar: 0, color: '', selected: false, up: true, pick: () => (up ? actions.pickPath(up) : actions.clearPath()) })

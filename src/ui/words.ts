@@ -75,6 +75,9 @@ export function subText(h: Headline, o: { author?: Author; path: string }): stri
   return `Most by ${first.author.name} (${share(first.contributions, h.contributions)}), then ${second.author.name} (${share(second.contributions, h.contributions)}).`
 }
 
+/** What a screen reader says of a row of a list: its name without the slash of a Directory, its Contributions and its sub line. */
+export const rowLabel = (name: string, contributions: number, sub: string) => [name.replace(/\/$/, ''), count(contributions, 'contribution'), sub].join(', ')
+
 /** A piece of a one-line slot. Only a name is cut short when the line is too long. */
 export interface Part {
   text: string

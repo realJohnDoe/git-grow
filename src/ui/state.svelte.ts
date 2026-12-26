@@ -17,6 +17,8 @@ export const view = $state<{
   total: number
   files: number
   playing: boolean
+  /** A pointer is dragging the end of the period. */
+  dragging: boolean
   /** The tree is zoomed or panned by hand. */
   moved: boolean
   /** The Directory above the one flown to, `''` for none below the Root. */
@@ -37,7 +39,7 @@ export const view = $state<{
   tab: Tab
   /** The px at the bottom of the tree that the sheet with the lists covers where it last came to rest with some of the tree in view. */
   covered: number
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where', covered: 0 })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, dragging: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', tab: 'where', covered: 0 })
 
 /** An Author or a Path is selected. */
 export const anySelected = () => view.author !== undefined || view.path !== ''
@@ -56,6 +58,8 @@ export const shown = new Shown()
 export const actions: {
   /** Moves the end of the period, which always starts at the first Commit. */
   moveEnd(time: number): void
+  /** Brings the period and the lists up to the tree at once, as at the end of a drag. */
+  catchUp(): void
   toggle(): void
   /** Selects an Author, or clears them when they are selected already. */
   pickAuthor(author: Author): void
@@ -70,6 +74,7 @@ export const actions: {
   chooseFile(): void
 } = {
   moveEnd() {},
+  catchUp() {},
   toggle() {},
   pickAuthor() {},
   pickPath() {},
