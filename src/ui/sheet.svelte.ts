@@ -1,13 +1,12 @@
 import { MediaQuery } from 'svelte/reactivity'
 import { heightsFor, landing, recent, type Level, type Touch } from '../sheet'
+import { screen } from './screen.svelte.ts'
 
 /** As long as the transition in Controls. */
 const MOVE_MS = 280
 
-/** From this width, Who and Where show side by side; below it, one of them at a time. */
-export const wide = new MediaQuery('min-width: 768px')
 /** Moves up by `px` what the sheet pushes up. */
-export const lifted = (px: number) => (wide.current || !px ? undefined : `translateY(${-px}px)`)
+export const lifted = (px: number) => (!screen.phone || !px ? undefined : `translateY(${-px}px)`)
 
 const calm = new MediaQuery('prefers-reduced-motion: reduce')
 
@@ -44,11 +43,11 @@ class Sheet {
   readonly cover = $derived(this.level === 'full' ? undefined : this.at - this.bar)
 
   get down() {
-    return !wide.current && this.level === 'down'
+    return screen.phone && this.level === 'down'
   }
   /** Nothing of the tree is in view. */
   get buried() {
-    return !wide.current && this.level === 'full'
+    return screen.phone && this.level === 'full'
   }
 
   go(to: Level) {

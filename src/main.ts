@@ -22,9 +22,9 @@ import { filling, out, step } from './zoom'
 // Before the first paint, as Pixi takes a while to start.
 view.loading = __EXAMPLES__[0]?.name
 mount(Controls, { target: document.querySelector('#ui')! })
-/** The top left of the colour key, which on a phone is in the canvas's bottom right corner. */
+/** The top left of the colour key, which except in the wide layout is in the canvas's bottom right corner. */
 let key: Point = { x: Infinity, y: Infinity }
-/** The whole page: between the phone and the full desktop layout it scrolls. */
+/** The whole page: where not everything fits, it scrolls. */
 const page = document.querySelector<HTMLElement>('#app')!
 const stage = document.querySelector<HTMLElement>('#stage')!
 const app = new Application()

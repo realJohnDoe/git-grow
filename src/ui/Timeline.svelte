@@ -1,7 +1,8 @@
 <script lang="ts">
   import { barMonths } from '../timeline'
   import ShadeKey from './ShadeKey.svelte'
-  import { lifted, sheet, wide } from './sheet.svelte.ts'
+  import { screen } from './screen.svelte.ts'
+  import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
   import { colorFor, count } from './words.ts'
 
@@ -12,7 +13,7 @@
   let canvas = $state<HTMLCanvasElement>()
   let bar = $state<HTMLDivElement>()
 
-  const HEIGHT = 60
+  const height = $derived(screen.layout === 'low' ? 44 : 60)
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
   const fraction = $derived(
     view.timeline && view.timeline.end > view.timeline.start
@@ -29,20 +30,20 @@
     if (!tl || !canvas || !ctx || !width) return
     const dpr = window.devicePixelRatio || 1
     canvas.width = width * dpr
-    canvas.height = HEIGHT * dpr
+    canvas.height = height * dpr
     ctx.scale(dpr, dpr)
     const bars = shown.answer?.bars ?? []
     const span = tl.end - tl.start
     const x = (ms: number) => Math.min(1, Math.max(0, span > 0 ? (ms - tl.start) / span : 0)) * width
     const max = Math.max(1, ...bars.map((b) => b.count))
-    const scale = (HEIGHT - 4) / max
+    const scale = (height - 4) / max
     ctx.fillStyle = colorFor(anySelected())
     for (const b of bars) {
       if (!b.count) continue
       const from = x(b.from)
       const w = Math.max(1, x(b.to) - from - 1)
       const h = Math.max(1, b.count * scale)
-      ctx.fillRect(from, HEIGHT - 2 - h, w, h)
+      ctx.fillRect(from, height - 2 - h, w, h)
     }
   })
 
@@ -119,7 +120,7 @@
 </script>
 
 <div class="when" bind:offsetHeight={sheet.when} style:transform={lifted(sheet.push)}>
-  {#if wide.current}
+  {#if screen.wide}
     <div class="when-head">
       <h2>When</h2>
       <span class="tip">{tip}</span>
@@ -136,6 +137,7 @@
     <div class="line">
       <div
         id="timeline"
+        style:height="{height}px"
         bind:this={bar}
         bind:clientWidth={width}
         role="slider"
@@ -152,7 +154,7 @@
         onpointerleave={() => (tip = '')}
         onkeydown={onKey}
       >
-        <canvas bind:this={canvas} style:width="{width}px" style:height="{HEIGHT}px"></canvas>
+        <canvas bind:this={canvas} style:width="{width}px" style:height="{height}px"></canvas>
         <div class="veil" style:left="{fraction * 100}%"></div>
         <div class="head" style:left="{fraction * 100}%"></div>
       </div>
@@ -173,7 +175,7 @@
 
 <style>
   /* Above the canvas, and under the sheet. */
-  :global(#app:not(.wide)) .when {
+  :global(#app.phone) .when {
     position: relative;
     z-index: 2;
     flex: none;
@@ -210,7 +212,6 @@
   }
   #timeline {
     position: relative;
-    height: 60px;
     touch-action: none;
     cursor: ew-resize;
     border-bottom: 1px solid #3a4756;
@@ -298,6 +299,19 @@
   }
   .when-head > :global(.shades) {
     position: static;
+  }
+  :global(.low) .when {
+    grid-area: when;
+  }
+  :global(.low) .play {
+    margin-top: 0;
+  }
+  :global(.low) .ticks {
+    height: 18px;
+    line-height: 18px;
+  }
+  :global(.low) .date {
+    padding-bottom: 4px;
   }
   :global(.wide) .time,
   :global(.wide) .date {

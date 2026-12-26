@@ -3,7 +3,8 @@
   import type { Level } from '../sheet'
   import List, { cross, type Row } from './List.svelte'
   import Name from './Name.svelte'
-  import { lifted, sheet, wide } from './sheet.svelte.ts'
+  import { screen } from './screen.svelte.ts'
+  import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
   import { colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
 
@@ -84,7 +85,7 @@
   let opener = $state<HTMLButtonElement>()
 
   $effect(() => {
-    const cover = wide.current ? 0 : sheet.cover
+    const cover = screen.phone ? sheet.cover : 0
     if (cover !== undefined) view.covered = cover
   })
 
@@ -112,11 +113,11 @@
   function toggleSearch() {
     sheet.finding = !sheet.finding
     // The field needs room above the on-screen keyboard.
-    if (sheet.finding) void moveSheet('full')
+    if (sheet.finding && screen.phone) void moveSheet('full')
   }
 
   function onEscape(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || wide.current || sheet.down) return
+    if (e.key !== 'Escape' || !screen.phone || sheet.down) return
     // A search is emptied or closed first, and the menus, the dialog and the date field have an Escape of their own.
     if (e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && (e.target.value || e.target.closest('.find')))) return
     if (document.querySelector('dialog[open], :popover-open')) return
@@ -126,7 +127,7 @@
   /** Takes hold of the sheet where it is, which can be on its way to a height. */
   function grab(at: { y: number; t: number }) {
     toEnd()
-    sheet.grab(at, sheet.screen - panel!.getBoundingClientRect().top)
+    sheet.grab(at, page!.getBoundingClientRect().bottom - panel!.getBoundingClientRect().top)
   }
 
   // The bar with the tabs drags the sheet, but a tap on it is still a tap.
@@ -134,7 +135,7 @@
   let slid = false
 
   function onBarDown(e: PointerEvent) {
-    if (e.isPrimary && e.button === 0) held = { id: e.pointerId, y: e.clientY, t: e.timeStamp, moved: false }
+    if (screen.phone && e.isPrimary && e.button === 0) held = { id: e.pointerId, y: e.clientY, t: e.timeStamp, moved: false }
   }
 
   function onBarMove(e: PointerEvent) {
@@ -166,7 +167,7 @@
   // A swipe in a list scrolls it. Only one down from its top moves the sheet.
   $effect(() => {
     const el = listing
-    if (!el || wide.current) return
+    if (!el || !screen.phone) return
     let pulling = false
     const onStart = (e: TouchEvent) => {
       if (pulling || e.touches.length > 1) return
@@ -213,7 +214,7 @@
 <svelte:window onkeydowncapture={onEscape} onpointermove={onBarMove} onpointerup={onBarUp} onpointercancel={onBarUp} />
 
 <div class="sheet" bind:this={panel} style:transform={lifted(sheet.seen)}>
-  {#if !wide.current}
+  {#if !screen.wide}
     <!-- What dragging does, the buttons in it do too. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="bar" bind:this={handle} bind:offsetHeight={sheet.bar} onpointerdown={onBarDown} onclickcapture={onBarClick}>
@@ -231,19 +232,21 @@
             {/if}
           </div>
         {/each}
-        {#if !sheet.down}
-          {#if sheet.searchable}
-            <button type="button" class="level find" id="find" aria-label="Search {view.tab === 'who' ? 'people' : 'files and directories'}" aria-expanded={sheet.finding} aria-controls="lists" onclick={toggleSearch}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M11.5 11.5L16 16" stroke="currentColor" stroke-width="1.8" /></svg>
-            </button>
-          {/if}
+        {#if sheet.searchable && !sheet.down}
+          <button type="button" class="level find" id="find" aria-label="Search {view.tab === 'who' ? 'people' : 'files and directories'}" aria-expanded={sheet.finding} aria-controls="lists" onclick={toggleSearch}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M11.5 11.5L16 16" stroke="currentColor" stroke-width="1.8" /></svg>
+          </button>
+        {/if}
+        {#if screen.phone && !sheet.down}
           <button type="button" class="level" aria-label="Full height" aria-pressed={sheet.buried} onclick={() => moveSheet(sheet.buried ? 'half' : 'full')}>
             {@render chevrons(sheet.buried ? 'M4 2l5 5 5-5M4 16l5-5 5 5' : 'M4 7l5-5 5 5M4 11l5 5 5-5')}
           </button>
         {/if}
-        <button type="button" class="level" bind:this={opener} aria-label="Lists" aria-expanded={!sheet.down} aria-controls="lists" onclick={() => moveSheet(sheet.down ? 'half' : 'down')}>
-          {@render chevrons(sheet.down ? 'M3 12l6-6 6 6' : 'M3 6l6 6 6-6')}
-        </button>
+        {#if screen.phone}
+          <button type="button" class="level" bind:this={opener} aria-label="Lists" aria-expanded={!sheet.down} aria-controls="lists" onclick={() => moveSheet(sheet.down ? 'half' : 'down')}>
+            {@render chevrons(sheet.down ? 'M3 12l6-6 6 6' : 'M3 6l6 6 6-6')}
+          </button>
+        {/if}
       </div>
     </div>
   {/if}
@@ -253,15 +256,15 @@
     class="lists"
     bind:this={listing}
     inert={sheet.down && !sheet.moving}
-    style:height={wide.current ? undefined : `${sheet.room}px`}
+    style:height={screen.phone ? `${sheet.room}px` : undefined}
     onfocusin={(e) => {
       // A search needs room above the on-screen keyboard.
-      if (!wide.current && sheet.level === 'half' && e.target instanceof HTMLInputElement) moveSheet('full')
+      if (screen.phone && sheet.level === 'half' && e.target instanceof HTMLInputElement) moveSheet('full')
     }}
   >
     <!-- Another repository has other rows. -->
     {#key shown.opened}
-      {#if wide.current}
+      {#if screen.wide}
         {#each segments as s (s.id)}
           <section>
             <List {...lists[s.id]} titled selection={s.set ? s : undefined} />
@@ -278,17 +281,17 @@
 
 <style>
   /* The sheet and what it pushes up move by transforms only, so that nothing is laid out meanwhile, least of all the tree's canvas. */
-  :global(#app:not(.wide)) .sheet {
+  :global(#app.phone) .sheet {
     position: fixed;
     z-index: 3;
-    top: 100dvh;
-    left: 0;
-    right: 0;
+    top: calc(var(--screen) + env(safe-area-inset-top));
+    left: env(safe-area-inset-left);
+    right: env(safe-area-inset-right);
     border-radius: 14px 14px 0 0;
     background: var(--color-background);
     box-shadow: 0 -6px 20px #0008;
   }
-  .bar {
+  :global(.phone) .bar {
     border-top: 1px solid var(--color-border);
     border-radius: inherit;
     touch-action: none;
@@ -296,7 +299,7 @@
     -webkit-user-select: none;
   }
   /* The grip. */
-  .bar::before {
+  :global(.phone) .bar::before {
     content: '';
     display: block;
     width: 40px;
@@ -394,9 +397,30 @@
   .lists :global(.list) {
     overscroll-behavior: contain;
   }
-  :global(.wide) .sheet,
+  :global(:is(.low, .wide)) .sheet,
   :global(.wide) .lists {
     display: contents;
+  }
+  :global(.low) .bar {
+    grid-area: tabs;
+    min-width: 0;
+    border-top: 1px solid var(--color-border);
+  }
+  :global(.low) :is(.open, .clear, .level) {
+    height: 44px;
+  }
+  :global(.low) :is(.label, .value) {
+    line-height: 18px;
+  }
+  :global(.low) .lists {
+    grid-area: list;
+    min-width: 0;
+  }
+  /* At 360 px high, two rows fit only without the headings of their columns. */
+  @container (max-height: 384px) {
+    :global(.low) .lists > :global(.heads) {
+      display: none;
+    }
   }
   section {
     grid-area: where;
