@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headlineText, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
+import { headlineText, keepOrder, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
 
 const author = (name: string) => ({ email: `${name}@x`, name })
 const top = [author('a'), author('b'), author('c')]
@@ -63,6 +63,16 @@ describe('matching', () => {
     expect(matching(rows, 'LOVE')).toEqual(rows.slice(0, 2))
     expect(matching(rows, 'nobody')).toEqual(rows.slice(0, 1))
     expect(matching(rows, '')).toBe(rows)
+  })
+})
+
+describe('keepOrder', () => {
+  const row = (key: string, n = 1) => ({ key, n, pick: () => key })
+  it('keeps the places with new numbers, keeps a row that is gone unpickable, and adds new ones at the end', () => {
+    const next = keepOrder([row('a'), row('b'), row('c')], [row('d'), row('c', 2), row('a', 2)])
+    expect(next.map((r) => [r.key, r.n, r.gone ?? false])).toEqual([['a', 2, false], ['b', 1, true], ['c', 2, false], ['d', 1, false]])
+    expect(next[1]!.pick()).toBeUndefined()
+    expect(keepOrder(next, [row('b', 3)])[1]!.gone).toBeUndefined()
   })
 })
 
