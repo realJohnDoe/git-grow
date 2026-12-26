@@ -78,7 +78,8 @@ function totalText({ headline: h }: Answer, o: Asked): string {
 }
 
 /** One Author's name, or two. */
-const names = (authors: Author[]) => authors.slice(0, 2).flatMap((a, i): Part[] => (i ? [{ text: ' and ' }, name(a.name)] : [name(a.name)]))
+const names = (authors: Author[], text = (a: Author) => a.name) =>
+  authors.slice(0, 2).flatMap((a, i): Part[] => (i ? [{ text: ' and ' }, name(text(a))] : [name(text(a))]))
 
 /**
  * The headline: who was last active and where, as the first rows of Who and Where say. Heat never reaches
@@ -106,7 +107,7 @@ export function subText(a: Answer, o: Asked): string {
 
 /**
  * The pieces of a name that is cut short each on its own: an Author's name, the local part and the domain of the
- * email that follows it where names collide. On one line the email is cut from its end before the name.
+ * email that follows it where names collide. On a shared line the email is cut from its end before the name.
  */
 export const namePieces = (name: string): string[] => /^(.*?)( \(.*)(@[^@]*\))$/.exec(name)?.slice(1) ?? [name]
 
@@ -116,6 +117,15 @@ export function nameAndEmail(name: string): { name: string; email?: string } {
   return rest.length ? { name: first, email: rest.join('').slice(2, -1) } : { name }
 }
 
+/** An Author's name without the email, and what tells them apart where several share it. */
+export const shortName = ({ name, tag }: Author) => ({ name: tag ? nameAndEmail(name).name : name, tag })
+
+/** An Author on a line shared with others: one piece, so that it is cut once at most. */
+const brief = (a: Author) => {
+  const { name: bare, tag } = shortName(a)
+  return tag ? `${bare} (${tag})` : bare
+}
+
 /**
  * The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the
  * period does: names, place, totals. What is selected is not repeated, as the menu and the tabs say it.
@@ -123,11 +133,11 @@ export function nameAndEmail(name: string): { name: string; email?: string } {
 export function slotLines(a: Answer, o: Asked): [Part[], Part[], Part[]] {
   const { contributions, people, busiestYear } = a.headline
   const total = count(contributions, 'contribution')
-  if (!contributions) return [o.author ? [name(o.author.name)] : [{ text: 'Nobody' }], [{ text: 'Nothing here. Clear a choice to see more.' }], [{ text: total }]]
+  if (!contributions) return [o.author ? [name(brief(o.author))] : [{ text: 'Nobody' }], [{ text: 'Nothing here. Clear a choice to see more.' }], [{ text: total }]]
   const when = upTo(o.period)
   const [place] = a.places
   return [
-    names(o.author ? [o.author] : a.people.map((p) => p.author)),
+    names(o.author ? [o.author] : a.people.map((p) => p.author), brief),
     [{ text: `Last active${when && ` ${when}`}` }, ...(place ? [{ text: ' · ' }, name(shortPath(place.path, o.path))] : [])],
     [{ text: o.author ? total + (busiestYear === undefined ? '' : ` · Busiest ${busiestYear}`) : `${count(people, 'person', 'people')} · ${total}` }],
   ]

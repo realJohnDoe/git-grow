@@ -7,7 +7,7 @@
   import { screen } from './screen.svelte.ts'
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
-  import { colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
+  import { colorFor, count, nameAndEmail, namePieces, parentOf, shortName, shortPath } from './words.ts'
 
   /** The page, which is what scrolls on a screen too low for everything. */
   const { page }: { page: HTMLElement | undefined } = $props()
@@ -101,10 +101,14 @@
     who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
   })
 
-  const segments = $derived([
-    { id: 'where' as const, label: 'Where', value: view.path || view.repoName, set: view.path !== '', clear: actions.clearPath },
-    { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
-  ])
+  // A tab has little room, so it shows the end of the Path and a shared name apart from what tells it from the others.
+  const segments = $derived.by(() => {
+    const who = view.author && shortName(view.author)
+    return [
+      { id: 'where' as const, label: 'Where', value: view.path || view.repoName, small: 'Where', brief: view.path.split('/').pop() || view.repoName, set: view.path !== '', clear: actions.clearPath },
+      { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', small: who?.tag ? `Who · ${who.tag}` : 'Who', brief: who?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
+    ]
+  })
 
   // On a phone, the lists are in a sheet pulled up over the tree.
   let panel = $state<HTMLElement>()
@@ -255,9 +259,9 @@
       <div class="segs">
         {#each segments as s (s.id)}
           <div class={["seg", view.tab === s.id && "on"]}>
-            <button type="button" class="open" aria-pressed={view.tab === s.id} onclick={() => pickTab(s.id)}>
-              <span class="label">{s.label}</span>
-              <span class={["value", s.set && "set"]}><Name text={s.value} /></span>
+            <button type="button" class="open" aria-label="{s.label} {s.value}" aria-pressed={view.tab === s.id} onclick={() => pickTab(s.id)}>
+              <span class="label">{s.small}</span>
+              <span class={["value", s.set && "set"]}>{s.brief}</span>
             </button>
             {#if s.set}
               <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={(e) => clearTab(e.currentTarget, s.clear)}>
@@ -367,6 +371,10 @@
     min-width: 0;
     box-shadow: inset 0 -3px 0 transparent;
   }
+  /* The × takes room of its own, not from the text beside it. */
+  .seg:has(.clear) {
+    flex-basis: 44px;
+  }
   .seg.on {
     background: var(--color-surface);
     box-shadow: inset 0 -3px 0 var(--color-text);
@@ -386,15 +394,18 @@
     text-align: left;
     cursor: pointer;
   }
-  .label {
-    font-size: 13px;
-    color: var(--color-text-muted);
-  }
+  .label,
   .value {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .label {
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .value {
     font-size: 15px;
     font-weight: 600;
     color: var(--color-text-secondary);
