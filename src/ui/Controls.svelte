@@ -3,7 +3,8 @@
   import OwnRepo from './OwnRepo.svelte'
   import ShadeKey from './ShadeKey.svelte'
   import Sheet from './Sheet.svelte'
-  import { lifted, sheet, wide } from './sheet.svelte.ts'
+  import { screen } from './screen.svelte.ts'
+  import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, shown, view } from './state.svelte.ts'
   import Timeline from './Timeline.svelte'
   import { headlineText, slotLines, subText } from './words.ts'
@@ -35,7 +36,7 @@
   const sub = $derived(coming ? `Showing ${view.repoName} until then.` : answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
 
   const slots = $derived.by((): ReturnType<typeof slotLines> | undefined => {
-    if (!answer || wide.current) return
+    if (!answer || screen.wide) return
     if (coming) return [headline, [{ text: sub }], []]
     return slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
   })
@@ -57,14 +58,14 @@
 
 <div
   id="app"
-  class={{ wide: wide.current, gliding: sheet.gliding, raised: !wide.current && !sheet.down }}
+  class={[screen.layout, sheet.gliding && 'gliding', screen.phone && !sheet.down && 'raised']}
   aria-busy={coming !== undefined}
   bind:this={page}
   bind:clientHeight={sheet.screen}
-  style:padding-bottom={wide.current ? undefined : `${sheet.bar}px`}
+  style:padding-bottom={screen.phone ? `${sheet.bar}px` : undefined}
 >
   <div class="head-row">
-    {#if wide.current}
+    {#if screen.wide}
       <p class="intro">
         <strong>git-grow</strong>
         Watch a repository grow, and see who worked where and when.
@@ -72,7 +73,7 @@
     {/if}
 
     <div class="top">
-      {#if !wide.current}<strong class="name">git-grow</strong>{/if}
+      {#if !screen.wide}<strong class="name">git-grow</strong>{/if}
       <select id="repo" aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
@@ -82,13 +83,13 @@
         {/if}
       </select>
       <!-- "Show all" comes before the "⋯" button on a phone, and after "Open your own repo" otherwise. -->
-      {#if !wide.current}{@render reset('Show all')}{/if}
-      <OwnRepo phone={!wide.current} />
-      {#if wide.current}{@render reset('Show everything')}{/if}
+      {#if !screen.wide}{@render reset('Show all')}{/if}
+      <OwnRepo phone={!screen.wide} />
+      {#if screen.wide}{@render reset('Show everything')}{/if}
     </div>
 
     <div class="words">
-      {#if wide.current}
+      {#if screen.wide}
         <h1 aria-live="polite">{headline}</h1>
         <p>{sub}</p>
       {:else}
@@ -126,7 +127,7 @@
     {#if view.moved || view.path}
       <button type="button" class="whole" onclick={actions.showTree}>Whole tree</button>
     {/if}
-    {#if !wide.current}<ShadeKey lift={lifted(sheet.push)} />{/if}
+    {#if !screen.wide}<ShadeKey lift={lifted(sheet.push)} />{/if}
   </div>
 
   <Timeline />
@@ -137,10 +138,10 @@
 <style>
   #app {
     box-sizing: border-box;
-    height: 100dvh;
+    height: var(--screen);
     display: flex;
     flex-direction: column;
-    /* A phone on its side has no room for everything above the sheet, so the page scrolls. */
+    /* A very low screen has no room for everything, so the page scrolls. */
     overflow: hidden auto;
     font-family: system-ui, sans-serif;
     color: var(--color-text);
@@ -311,7 +312,7 @@
   #panel:not([hidden]) ~ :global(.shades) {
     display: none;
   }
-  .gliding:not(.wide) :global(:is(.sheet, .when, #panel, .shades)) {
+  .phone.gliding :global(:is(.sheet, .when, #panel, .shades)) {
     transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   #app.raised {
@@ -319,6 +320,49 @@
   }
   .head-row {
     display: contents;
+  }
+  #app.low {
+    container-type: size;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'tree top' 'tree words' 'tree when' 'tree tabs' 'tree list';
+    /* Two rows of the list at least. */
+    grid-template-rows: auto auto auto auto minmax(104px, 1fr);
+  }
+  /* Stays in view where the page scrolls. */
+  .low #stage {
+    grid-area: tree;
+    position: sticky;
+    top: 0;
+    height: var(--screen);
+  }
+  .low .top {
+    grid-area: top;
+    padding-top: 4px;
+  }
+  /* The details share the line of the number, to save one. */
+  .low .words {
+    grid-area: words;
+    min-height: auto;
+    padding: 4px 16px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 8px;
+  }
+  .low h1 {
+    font-size: 18px;
+    line-height: 22px;
+  }
+  .low .words > p {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .low .words > :nth-child(2) {
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .low .words > [role='alert'] {
+    grid-area: 3 / 1 / auto / -1;
   }
   .wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));

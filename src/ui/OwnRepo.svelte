@@ -97,7 +97,7 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   }
   /* Under the "⋯" button, at the right of the top row. */
   [popover] {
-    inset: 52px 16px auto auto;
+    inset: calc(52px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) auto auto;
     margin: 0;
     padding: 4px;
     border: 1px solid var(--color-border);
