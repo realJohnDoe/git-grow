@@ -78,8 +78,7 @@ describe('everything', () => {
   })
 
   it('counts the headline', () => {
-    expect(all.headline).toMatchObject({ contributions: 6, people: 4, place: 'src/flask', busiestYear: 2010 })
-    expect(all.headline.top.map((t) => [t.author.name, t.contributions])).toEqual([['ann', 3], ['bob', 1]])
+    expect(all.headline).toEqual({ contributions: 6, people: 4, busiestYear: 2010 })
   })
 })
 
@@ -98,7 +97,7 @@ describe('a Path that was moved', () => {
 describe('combined selections', () => {
   it('keeps the people and bars apart from the choice they switch', () => {
     const got = q.query({ author: 'ann@x.org', path: 'src/flask', period: year(2010) })
-    expect(got.headline).toEqual({ contributions: 1, people: 1, top: [{ author: { email: 'ann@x.org', name: 'ann' }, contributions: 1 }], place: undefined, busiestYear: undefined })
+    expect(got.headline).toEqual({ contributions: 1, people: 1, busiestYear: undefined })
     expect(names(got.people)).toEqual(['cat', 'bob', 'ann'])
     // src/flask did not exist yet at the end of 2010, so nothing is directly under it.
     expect(got.places).toEqual([])
@@ -110,7 +109,7 @@ describe('combined selections', () => {
 describe('a selection with no Contributions', () => {
   it('is empty, with every bar at zero', () => {
     const got = q.query({ author: 'dan@x.org', path: 'docs' })
-    expect(got.headline).toEqual({ contributions: 0, people: 0, top: [], place: undefined, busiestYear: undefined })
+    expect(got.headline).toEqual({ contributions: 0, people: 0, busiestYear: undefined })
     expect(got.places).toEqual([])
     expect(got.bars.every((b) => b.count === 0)).toBe(true)
     expect(q.query({ period: year(1999) }).people).toEqual([])
@@ -118,6 +117,43 @@ describe('a selection with no Contributions', () => {
 
   it('works on an empty History', () => {
     expect(buildContributions(loadHistory({ commits: [] })).query({})).toMatchObject({ people: [], places: [], bars: [] })
+  })
+})
+
+describe('finding by name', () => {
+  const find = (text: string, s: Parameters<typeof q.find>[1] = {}) => q.find(text, s).map((f) => [f.path, f.contributions])
+
+  it('finds Files and Directories at any depth by their own name, ignoring case, also in a chain of lone Directories', () => {
+    expect(find('APP')).toEqual([['src/flask/app.py', 3]])
+    expect(find('flask')).toEqual([['src/flask', 4], ['flaskr', 1]])
+    expect(find('src')).toEqual([['src', 4]])
+    expect(find('nothing')).toEqual([])
+  })
+
+  it('goes by the whole Path if the text has a slash', () => {
+    expect(find('src/fl')).toEqual([['src/flask', 4], ['src/flask/app.py', 3], ['src/flask/cli.py', 1]])
+    expect(find('api/')).toEqual([['docs/api', 2], ['docs/api/a.rst', 2]])
+  })
+
+  it('looks only below the Path, at what is there at the end of the period', () => {
+    expect(find('a', { path: 'src/flask' })).toEqual([['src/flask/app.py', 3]])
+    expect(find('flask', { path: 'src/flask' })).toEqual([])
+    expect(find('app', { period: year(2010) })).toEqual([['flask/app.py', 2]])
+    expect(find('cli', { period: year(2010) })).toEqual([])
+  })
+
+  it('also finds what the Author did nothing in, last', () => {
+    expect(find('.py', { author: 'cat@x.org' })).toEqual([['src/flask/cli.py', 1], ['flaskr/x.py', 0], ['src/flask/app.py', 0]])
+  })
+
+  it('has the numbers and the order of the places', () => {
+    const everywhere = { from: Date.UTC(2010, 0, 5), to: Date.UTC(2012, 3, 15) }
+    for (const author of [undefined, 'ann@x.org']) for (const path of ['', 'docs/api', 'src/flask']) for (const period of [undefined, year(2010), everywhere]) {
+      const { places } = q.query({ author, path, period })
+      const listed = q.find('', { author, path, period }).filter((f) => places.some((p) => p.path === f.path))
+      expect(listed.map((f) => [f.path, f.kind, f.contributions])).toEqual(places.map((p) => [p.path, p.kind, p.contributions]))
+      listed.forEach((f, i) => expect(f.heat).toBeCloseTo(places[i]!.heat, 9))
+    }
   })
 })
 

@@ -7,7 +7,7 @@
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, shown, view } from './state.svelte.ts'
   import Timeline from './Timeline.svelte'
-  import { headlineText, slotLines, subText } from './words.ts'
+  import { headlineLines, headlineText, slotLines, subText } from './words.ts'
 
   const answer = $derived(shown.answer)
   const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
@@ -26,19 +26,20 @@
   const coming = $derived(slow ? view.loading : undefined)
   const loading = $derived(answer ? coming : view.loading)
 
+  const asked = $derived({ author: view.author, path: view.path, repo: view.repoName, period: view.period })
   const headline = $derived(
     loading
       ? `Loading ${loading}…`
       : answer
-        ? headlineText(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
+        ? headlineText(answer, asked)
         : 'No repository loaded',
   )
-  const sub = $derived(coming ? `Showing ${view.repoName} until then.` : answer ? subText(answer.headline, { author: view.author, path: view.path }) : '')
+  const sub = $derived(coming ? `Showing ${view.repoName} until then.` : answer ? subText(answer, asked) : '')
 
   const slots = $derived.by((): ReturnType<typeof slotLines> | undefined => {
     if (!answer || screen.wide) return
-    if (coming) return [headline, [{ text: sub }], []]
-    return slotLines(answer.headline, { author: view.author, path: view.path, repo: view.repoName, period: view.period })
+    if (coming) return [[{ text: headline }], [{ text: sub }], []]
+    return slotLines(answer, asked)
   })
 
   // A screen reader hears the headline once it rests, not at each step of playing or of a drag. A new object each time,
@@ -49,6 +50,12 @@
   })
 
   let page = $state<HTMLElement>()
+  let repos = $state<HTMLSelectElement>()
+
+  /** For a button that goes with what it does: the repository menu takes over the focus, if the button had it. */
+  function leave(button: HTMLButtonElement) {
+    if (document.activeElement === button) repos!.focus()
+  }
 </script>
 
 {#snippet line(parts: import('./words.ts').Part[])}
@@ -59,7 +66,7 @@
 
 {#snippet reset(label: string)}
   {#if filtered}
-    <button type="button" class="plain" onclick={actions.reset}>{label}</button>
+    <button type="button" class="plain" onclick={(e) => { leave(e.currentTarget); actions.reset() }}>{label}</button>
   {/if}
 {/snippet}
 
@@ -81,7 +88,7 @@
 
     <div class="top">
       {#if !screen.wide}<strong class="name">git-grow</strong>{/if}
-      <select id="repo" aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
+      <select id="repo" bind:this={repos} aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
         {/each}
@@ -97,12 +104,16 @@
 
     <div class="words">
       {#if screen.wide}
-        <h1>{headline}</h1>
+        <!-- Its names are cut short rather than wrapped, so that the tree stays put while the period changes. -->
+        <h1>
+          {#each !loading && answer ? headlineLines(answer, asked) : [[{ text: headline }]] as parts, i (i)}{@render line(parts)}{/each}
+          <span class="spoken">{headline}</span>
+        </h1>
         <p>{sub}</p>
       {:else}
         <!-- One line each, so that the lists stay put. A screen reader gets the sentences. -->
         <h1>
-          <span class="slot" aria-hidden="true">{slots?.[0] ?? headline}</span>
+          {@render line(slots?.[0] ?? [{ text: headline }])}
           <span class="spoken">{headline}</span>
         </h1>
         <p>{@render line(slots?.[1] ?? [])}<span class="spoken">{sub}</span></p>
@@ -119,7 +130,7 @@
               <p>Could not load <strong>{name}</strong>. Check your connection and try again.</p>
               <button type="button" onclick={() => actions.openRepo(name)}>Try again</button>
             {/if}
-            <button type="button" onclick={() => (view.error = undefined)}>Dismiss</button>
+            <button type="button" onclick={(e) => { leave(e.currentTarget); view.error = undefined }}>Dismiss</button>
           </div>
         {/if}
       </div>
@@ -350,14 +361,13 @@
     grid-area: top;
     padding-top: 4px;
   }
-  /* The details share the line of the number, to save one. */
+  /* The totals share the line of the place, to save one, and are cut short first. */
   .low .words {
     grid-area: words;
     min-height: auto;
     padding: 4px 16px;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
+    grid-template-columns: fit-content(75%) minmax(0, 1fr);
     gap: 0 8px;
   }
   .low h1 {
@@ -365,11 +375,16 @@
     line-height: 22px;
   }
   .low .words > p {
+    min-width: 0;
     font-size: 13px;
     line-height: 18px;
   }
-  .low .words > :nth-child(2) {
-    grid-area: 2 / 1 / auto / -1;
+  .low .words > h1 {
+    grid-area: 1 / 1 / auto / -1;
+  }
+  .low .words > p + p span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .low .words > [role='alert'] {
     grid-area: 3 / 1 / auto / -1;
@@ -406,7 +421,7 @@
     order: 1;
     flex: 1 1 320px;
     min-width: 0;
-    min-height: 58px;
+    min-height: 83px;
     justify-content: center;
     gap: 2px;
     padding: 0;
@@ -420,12 +435,25 @@
     min-height: 1lh;
   }
   .wide h1 {
-    font-size: 26px;
-    line-height: 32px;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25em;
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .wide h1 > .slot {
+    max-width: 100%;
   }
   .wide #stage {
     grid-area: tree;
     height: auto;
+  }
+  /* Too little is left beside the buttons for the names. */
+  @media (max-width: 1439px) {
+    .wide .words {
+      order: 3;
+      flex-basis: 100%;
+    }
   }
   @media (min-width: 1280px) {
     .wide {

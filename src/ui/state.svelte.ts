@@ -1,4 +1,4 @@
-import type { Answer, Author } from '../contributions'
+import type { Answer, Author, Found } from '../contributions'
 import type { Period, Timeline } from '../timeline'
 import type { Tab } from './words.ts'
 
@@ -47,6 +47,8 @@ export const anySelected = () => view.author !== undefined || view.path !== ''
 /** The answer for the selection. Large (one row per Author), so it is not made reactive inside. */
 class Shown {
   answer = $state.raw<Answer | undefined>(undefined)
+  /** What is found for the text in the field of Where, `undefined` while there is none. */
+  found = $state.raw<Found[] | undefined>(undefined)
   /** How many repositories have been opened, so that the lists start afresh with each. */
   opened = $state(0)
   /** The Paths the tree's effects last started on, and when, for the rows to flash with them. */
@@ -65,6 +67,8 @@ export const actions: {
   pickAuthor(author: Author): void
   /** Selects a Path, or clears it when it is selected already. */
   pickPath(path: string): void
+  /** Finds Files and Directories below the selected Path by name; `''` ends the search. */
+  find(text: string): void
   clearAuthor(): void
   clearPath(): void
   reset(): void
@@ -78,6 +82,7 @@ export const actions: {
   toggle() {},
   pickAuthor() {},
   pickPath() {},
+  find() {},
   clearAuthor() {},
   clearPath() {},
   reset() {},

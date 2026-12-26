@@ -44,6 +44,9 @@ export interface Place {
   top: Author
 }
 
+/** A File or Directory found by its name. Its numbers are those of a `Place`. */
+export type Found = Pick<Place, 'path' | 'kind' | 'contributions' | 'heat'>
+
 /** A month or a quarter, as `barMonths` says for the Timeline. */
 export interface Bar {
   /** Its first moment, in ms, and that of the next bar. */
@@ -56,10 +59,6 @@ export interface Bar {
 export interface Headline {
   contributions: number
   people: number
-  /** The two Authors with the most Contributions. */
-  top: { author: Author; contributions: number }[]
-  /** The Path of the place with the most Contributions. */
-  place?: string
   /** The year of the period with the most Contributions, if the period spans several. */
   busiestYear?: number
 }
@@ -82,6 +81,11 @@ export interface Contributions {
   /** The Author a link means, if there is one. A name that several share means none of them. */
   linked(name: string): Author | undefined
   query(selection: Selection): Answer
+  /**
+   * Every File and Directory below the Path at the end of the period whose name contains `text`, or whose
+   * whole Path does if `text` has a `/`, ignoring case. Highest Heat first, and also those without a Contribution.
+   */
+  find(text: string, selection: Selection): Found[]
   /**
    * Says of a File whether all its work counts for the Path, because it is there at the end of the
    * period or at the last Commit. Of any other File only the work done while it was there counts.
@@ -330,11 +334,10 @@ export function buildContributions(history: History): Contributions {
       const place = most(places.filter(([child]) => notable(child)).map(([child, n]) => [child, n]), (a, b) => byName(a.path, b.path))?.path
       workers.push({ person: { author: authors.get(email)!, contributions, heat, first: all[first]!.date, last: all[last]!.date, place }, places })
     }
-    // The sort is stable, so equal counts stay by rank.
-    const byCount = workers.map((w) => w.person).sort((a, b) => b.contributions - a.contributions)
-    const people = [...byCount].sort((a, b) => b.heat - a.heat)
+    // The sort is stable, so equals stay by rank.
+    const people = workers.map((w) => w.person).sort((a, b) => b.heat - a.heat || b.contributions - a.contributions)
 
-    return { matches, notable, workers, byCount, people }
+    return { matches, workers, people }
   })
 
   /** The Directories each Path is in, by its number, worked out when first asked for. */
@@ -387,7 +390,7 @@ export function buildContributions(history: History): Contributions {
       })
     },
     query({ author, path = '', period }) {
-      const { matches, notable, workers, byCount, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
+      const { matches, workers, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
@@ -415,26 +418,80 @@ export function buildContributions(history: History): Contributions {
           if (heat > place.most) [place.top, place.most] = [person.author, heat]
         }
       }
-      const placeList = [...places].sort(([a, p], [b, q]) => q.contributions - p.contributions || byName(a.path, b.path))
 
       const from = period ? new Date(period.from).getUTCFullYear() : -Infinity
       const to = period ? new Date(period.to - 1).getUTCFullYear() : Infinity
       // The latest of equally busy years.
       const busiest = most([...years].filter(([y]) => y >= from && y <= to), (a, b) => b - a)
-      const leaders = author === undefined ? byCount : chosen.map((w) => w.person)
 
       return {
         headline: {
           contributions: chosen.reduce((sum, w) => sum + w.person.contributions, 0),
           people: chosen.length,
-          top: leaders.slice(0, 2).map((p) => ({ author: p.author, contributions: p.contributions })),
-          place: placeList.find(([child]) => notable(child))?.[0].path,
           busiestYear: from === to ? undefined : busiest,
         },
         people,
-        places: placeList.map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top })).sort((a, b) => b.heat - a.heat),
+        places: [...places]
+          .map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top }))
+          .sort((a, b) => b.heat - a.heat || b.contributions - a.contributions || byName(a.path, b.path)),
         bars,
       }
+    },
+    find(text, { author, path = '', period }) {
+      const end = endOf(period)
+      const part = text.toLowerCase()
+      const prefix = path && path + '/'
+      const matches = (at: string, kind: Place['kind']) => {
+        // As the rows show it.
+        const shown = kind === 'directory' ? at + '/' : at
+        return (part.includes('/') ? shown : shown.slice(at.lastIndexOf('/') + 1)).toLowerCase().includes(part)
+      }
+
+      interface Match extends Found {
+        /** The nearest match it is in. */
+        outer?: Match
+        /** The last Contribution counted. */
+        counted: number
+      }
+      /** The nearest match that each living Path below the selected one is or is in. */
+      const nearest = new Map<string, Match | undefined>()
+      const found: Match[] = []
+      const add = (at: string, kind: Place['kind']): Match | undefined => {
+        if (!at.startsWith(prefix) || nearest.has(at)) return nearest.get(at)
+        const slash = at.lastIndexOf('/')
+        const outer = slash < 0 ? undefined : add(at.slice(0, slash), 'directory')
+        let match = outer
+        if (matches(at, kind)) found.push((match = { path: at, kind, contributions: 0, heat: 0, outer, counted: NONE }))
+        nearest.set(at, match)
+        return match
+      }
+      for (const p of pathsAt(end)) if (p !== NONE) add(paths[p]!, 'file')
+      if (!found.length) return []
+
+      // A Path that is gone still counts for the Directories it was in.
+      const matchAt = paths.map((at) => {
+        while (at && !nearest.has(at)) at = at.slice(0, Math.max(0, at.lastIndexOf('/')))
+        return nearest.get(at)
+      })
+      const to = period?.to ?? Infinity
+      const now = weight(Math.min(to - 1, timeline.end))
+      const count = (p: number, i: number) => {
+        // What was counted already was counted for all it is in, too.
+        for (let match = p === NONE ? undefined : matchAt[p]; match && match.counted !== i; match = match.outer) {
+          match.counted = i
+          match.contributions++
+          match.heat += weights[i]! / now
+        }
+      }
+      eachFile({ author, path, period }, (i, _, then, atEnd, final) => {
+        if (times[i]! >= to) return
+        count(then, i)
+        count(atEnd, i)
+        count(final, i)
+      })
+      return found
+        .map(({ path, kind, contributions, heat }) => ({ path, kind, contributions, heat }))
+        .sort((a, b) => b.heat - a.heat || b.contributions - a.contributions || byName(a.path, b.path))
     },
   }
 }

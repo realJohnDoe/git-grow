@@ -16,9 +16,9 @@ They need git, Node.js and pnpm to make a History File. The Example Repos let an
 
 ## Product Purpose
 
-git-grow plays back a repository's history as a growing tree of directories and files. Its main question is "who contributed to this repo, when and where?".
+git-grow plays back a repository's history as a growing tree of directories and files. Its main question is "who is active now, and where?", where "now" is the end of the Period. The second is "how did this change over time?".
 
-It succeeds when someone on a team can open their own repository and get a clear, correct answer to that question for any Author, Directory and Period.
+It succeeds when someone on a team can open their own repository and get a clear, correct answer to both for any Author, Directory and Period.
 
 ## Positioning
 
@@ -36,7 +36,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 ## Capabilities and Constraints
 
-- Playback, a Timeline to drag or tap, a date field, selection of an Author, Directory or File from the lists, or a Directory or File from the tree with a tap that goes one level in or out, and pan and zoom. The Period always starts at the first Commit.
+- Playback, a Timeline to drag or tap, a date field, selection of an Author, Directory or File from the lists, which find a Directory or File by name at any depth, or a Directory or File from the tree with a tap that goes one level in or out, and pan and zoom. The Period always starts at the first Commit.
 - The address holds the Example Repo and what is selected in it, so an answer can be shared as a link, and Back undoes a choice. An Author is in it by name, and by email address only where several share the name. Nothing of a user's own History File is in the address.
 - **No server, accounts or cloning by URL.** The browser downloads or reads a whole History File, so its size matters on a phone.
 - A History File works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.

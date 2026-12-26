@@ -9,6 +9,8 @@
     by?: string
     /** What a screen reader says in place of the row's content. A row that leads up has none. */
     label?: string
+    /** The sub line is a Path, whose end says more than its start. */
+    path?: boolean
     /** The Contributions, shown at the end, and the bar for the Heat, from 0 to 100. */
     n: string
     bar: number
@@ -21,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import { DURATION } from '../effects'
   import Name from './Name.svelte'
   import { sheet } from './sheet.svelte.ts'
@@ -33,6 +35,8 @@
     label,
     empty,
     find,
+    onsearch,
+    found: elsewhere,
     base = '',
     titled = false,
     selection,
@@ -42,8 +46,11 @@
     rows: Row[]
     label: string
     empty: string
-    /** The label of the field that searches the names of a long list. */
+    /** The label of the field that searches the names. */
     find: string
+    /** Where the field searches more than the rows: gets its text, for `found` to be the rows to show while there is one. */
+    onsearch?: (text: string) => void
+    found?: Row[]
     /** What the rows are under: when it changes, they are other rows, shown from the top. */
     base?: string
     /** Shows the label as a heading. */
@@ -68,8 +75,8 @@
   let query = $state('')
   let field = $state<HTMLInputElement>()
 
-  /** The field shows by all the rows, not those found, and stays while it holds a text. */
-  const searchable = $derived(rows.length > 20 || query !== '')
+  /** The field shows by all the rows, not those found, and stays while it holds a text. Where there is more than the rows, a short list has one too. */
+  const searchable = $derived((onsearch ? rows.some((r) => !r.up) : rows.length > 20) || query !== '')
   const fielded = $derived(searchable && (!fold || sheet.finding))
   // A row is picked by where it is, so the order is kept under a mouse and under a pointer that is down.
   let over = $state(false)
@@ -96,15 +103,16 @@
   /** The rows as last shown, what they were sorted for, and when. */
   let kept: { for: string; at: number; rows: Held<Row>[] } = { for: '', at: 0, rows: [] }
   const ordered = $derived.by(() => {
+    const current = (query && elsewhere) || rows
     // A selection or a search sorts at once; while playing, the order otherwise changes at most once a second.
     const sortedFor = JSON.stringify([view.author?.email, view.path, query])
     const now = performance.now()
     const due = !over && !pressed && (!view.playing || now - kept.at >= 1000)
-    if (due || sortedFor !== kept.for) kept = { for: sortedFor, at: now, rows }
-    else kept.rows = keepOrder(kept.rows, rows)
+    if (due || sortedFor !== kept.for) kept = { for: sortedFor, at: now, rows: current }
+    else kept.rows = keepOrder(kept.rows, current)
     return kept.rows
   })
-  const found = $derived(matching(ordered, query))
+  const found = $derived(onsearch ? ordered : matching(ordered, query))
   const missed = $derived(query !== '' && found.every((r) => r.up))
 
   const marked = $derived(found.findIndex((r) => r.selected))
@@ -130,9 +138,8 @@
     void under
     // Untracked, as the list comes and goes with what is found.
     untrack(() => {
-      query = ''
       sheet.finding = false
-      rewind()
+      search('')
     })
   })
 
@@ -161,8 +168,10 @@
 
   function search(text: string) {
     query = text
+    onsearch?.(text)
     rewind()
   }
+  onDestroy(() => onsearch?.(''))
 
   async function emptyField() {
     search('')
@@ -312,8 +321,8 @@
             <span class="dot" style:background={row.color}></span>
             <span class="text">
               <span class="name"><Name text={row.name} /></span>
-              <span class="sub">
-                {#if row.by}<span class="lead">{row.sub}</span><Name text={row.by} />{:else}<Name text={row.sub} />{/if}
+              <span class={['sub', row.path && 'path']}>
+                {#if row.path}<bdi>{row.sub}</bdi>{:else if row.by}<span class="lead">{row.sub}</span><Name text={row.by} />{:else}<Name text={row.sub} />{/if}
               </span>
             </span>
             <span class="track"><span class="fill" style:width="{row.bar}%" style:background={row.color}></span></span>
@@ -464,6 +473,15 @@
   }
   .sub {
     display: flex;
+  }
+  /* Cut short at its start. */
+  .sub.path {
+    display: block;
+    direction: rtl;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .lead {
     flex: none;

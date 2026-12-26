@@ -24,6 +24,9 @@ export function barOf(time: number, months: number): number {
 /** The first moment of a bar. */
 export const barStart = (bar: number, months: number): number => Date.UTC(1970, bar * months, 1)
 
+/** The last millisecond of the first bar to end after `time` (`step` 1), or of the last to end before it (-1). */
+export const barEnd = (time: number, months: number, step: 1 | -1): number => barStart(barOf(step > 0 ? time + 1 : time, months) + (step > 0 ? 1 : 0), months) - 1
+
 export interface Timeline {
   /** The first Commit's Commit Date, in ms. */
   start: number

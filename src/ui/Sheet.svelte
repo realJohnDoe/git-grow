@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import { NONE_COLOR } from '../heat'
   import type { Level } from '../sheet'
   import List, { cross, type Row } from './List.svelte'
   import Name from './Name.svelte'
@@ -12,11 +13,13 @@
   const { page }: { page: HTMLElement | undefined } = $props()
   const answer = $derived(shown.answer)
 
+  const UNLIT_COLOR = `#${NONE_COLOR.toString(16)}`
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
   /** The length of a row's bar: its Heat, which the rows are sorted by, next to the highest. */
   const bars = (rows: { heat: number }[]) => {
     const max = rows[0]?.heat || 1
-    return (heat: number) => Math.max(2, (100 * heat) / max)
+    // A Directory that holds only another one has the row of that one, so its own Heat can be higher.
+    return (heat: number) => Math.min(100, Math.max(2, (100 * heat) / max))
   }
 
   const whoRows = $derived.by((): Row[] => {
@@ -42,13 +45,20 @@
     })
   })
 
+  /** The row that leads back up, if a Path is selected. */
+  const upRow = $derived.by((): Row[] => {
+    if (!view.path) return []
+    const up = parentOf(view.path)
+    return [{ key: '..', name: up ? `Up to ${up}` : 'Up to everything', sub: '', n: '', bar: 0, color: '', selected: false, up: true, pick: () => (up ? actions.pickPath(up) : actions.clearPath()) }]
+  })
+
   const whereRows = $derived.by((): Row[] => {
     if (!answer) return []
     const scale = bars(answer.places)
     // A name with an email is long, so the number of people makes way for it.
     const recent = (people: number, by: string) =>
       people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
-    const rows: Row[] = answer.places.map((p) => {
+    const rows = answer.places.map((p) => {
       const name = shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : '')
       const sub = view.author ? (p.kind === 'directory' ? count(p.files, 'file') : 'file') : recent(p.people, p.top.name)
       const by = view.author ? undefined : p.top.name
@@ -65,15 +75,36 @@
         pick: () => actions.pickPath(p.path),
       }
     })
-    if (view.path) {
-      const up = parentOf(view.path)
-      rows.unshift({ key: '..', name: up ? `Up to ${up}` : 'Up to everything', sub: '', n: '', bar: 0, color: '', selected: false, up: true, pick: () => (up ? actions.pickPath(up) : actions.clearPath()) })
-    }
-    return rows
+    return [...upRow, ...rows]
+  })
+
+  const foundRows = $derived.by((): Row[] | undefined => {
+    if (!answer || !shown.found) return
+    const scale = bars(answer.places)
+    const color = colorFor(anySelected())
+    const rows = shown.found.map((p) => {
+      const parent = parentOf(p.path)
+      const name = shortPath(p.path, parent) + (p.kind === 'directory' ? '/' : '')
+      const sub = parent || view.repoName
+      return {
+        key: p.path,
+        name,
+        sub,
+        path: true,
+        label: rowLabel(name, p.contributions, sub),
+        n: p.contributions.toLocaleString('en-US'),
+        // As in the tree, what the selected Author did nothing in is not lit.
+        bar: p.contributions && scale(p.heat),
+        color: p.contributions ? color : UNLIT_COLOR,
+        selected: false,
+        pick: () => actions.pickPath(p.path),
+      }
+    })
+    return [...upRow, ...rows]
   })
 
   const lists = $derived({
-    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', base: view.path, landed: shown.landed },
+    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', onsearch: actions.find, found: foundRows, base: view.path, landed: shown.landed },
     who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
   })
 
@@ -112,6 +143,12 @@
   function pickTab(tab: typeof view.tab) {
     view.tab = tab
     if (sheet.down) void moveSheet('half')
+  }
+
+  /** The × goes with the selection, so its tab's button takes over the focus, if the × had it. */
+  function clearTab(button: HTMLButtonElement, clear: () => void) {
+    if (document.activeElement === button) (button.previousElementSibling as HTMLElement).focus()
+    clear()
   }
 
   function toggleSearch() {
@@ -230,7 +267,7 @@
               <span class={["value", s.set && "set"]}><Name text={s.value} /></span>
             </button>
             {#if s.set}
-              <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
+              <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={(e) => clearTab(e.currentTarget, s.clear)}>
                 {@render cross()}
               </button>
             {/if}
@@ -316,7 +353,7 @@
   }
   .level {
     flex: none;
-    width: 48px;
+    width: 44px;
     height: 58px;
     padding: 0;
     display: flex;
@@ -326,9 +363,6 @@
     background: transparent;
     color: var(--color-text-secondary);
     cursor: pointer;
-  }
-  .level.find {
-    width: 44px;
   }
   .segs {
     display: flex;
@@ -348,7 +382,7 @@
     flex: 1;
     min-width: 0;
     height: 58px;
-    padding: 0 0 0 16px;
+    padding: 0 0 0 8px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -377,7 +411,7 @@
   }
   .clear {
     flex: none;
-    width: 32px;
+    width: 44px;
     height: 58px;
     padding: 0;
     display: flex;

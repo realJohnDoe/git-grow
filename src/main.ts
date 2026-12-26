@@ -182,12 +182,25 @@ function seek(time: number, now = reducedMotion.matches ? -Infinity : performanc
 /** How long the last answer took. */
 let askMs = 0
 
+const selected = () => ({ author: view.author?.email, path: view.path, period: view.period })
+
+/** The text in the field of Where. */
+let sought = ''
+function find() {
+  shown.found = sought && contributions ? contributions.find(sought, selected()) : undefined
+}
+actions.find = (text) => {
+  sought = text
+  find()
+}
+
 /** Answers who contributed, where and when for the selection; lists change on a selection, not on every frame. */
 function ask() {
   if (!contributions || !heatOf || !dirHeatOf) return
   const start = performance.now()
-  const selection = { author: view.author?.email, path: view.path, period: view.period }
+  const selection = selected()
   shown.answer = contributions.query(selection)
+  find()
   fileHeat = heatOf(selection)
   dirHeat = dirHeatOf(selection)
   askMs = performance.now() - start
