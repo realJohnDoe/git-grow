@@ -49,18 +49,18 @@ const median = (xs: number[]) => percentile(xs, 0.5)
 
 /**
  * Taps the middle of the canvas with a touch (so nothing hovers first) and times from the
- * pointer-up to the panel showing the Node, then taps empty space to go back out. Median of TAPS.
+ * pointer-up to its Path under the headline, then taps empty space to go back out. Median of TAPS.
  */
 async function selectMs(page: Page): Promise<number> {
-  // Records the pointer-up time, then the first time the panel is shown after it.
+  // Records the pointer-up time, then the first time a Path is written under the headline after it.
   await page.evaluate(() => {
     const w = window as unknown as { __tap: { up?: number; shown?: number } }
     w.__tap = {}
     window.addEventListener('pointerup', () => (w.__tap = { up: performance.now() }), { capture: true })
-    const panel = document.querySelector('#panel')!
+    const words = document.querySelector('.words')!
     new MutationObserver(() => {
-      if (w.__tap.up !== undefined && w.__tap.shown === undefined && !panel.hidden) w.__tap.shown = performance.now()
-    }).observe(panel, { attributes: true, childList: true, characterData: true, subtree: true })
+      if (w.__tap.up !== undefined && w.__tap.shown === undefined && words.querySelector('.path')) w.__tap.shown = performance.now()
+    }).observe(words, { childList: true, characterData: true, subtree: true })
   })
   const point = (fx: number, fy: number) =>
     page.evaluate(
@@ -80,7 +80,7 @@ async function selectMs(page: Page): Promise<number> {
     times.push(
       await page.evaluate(async () => {
         const t = (window as unknown as { __tap: { up: number } }).__tap
-        await new Promise((r) => requestAnimationFrame(r)) // to the frame that shows the panel
+        await new Promise((r) => requestAnimationFrame(r)) // to the frame that shows it
         return performance.now() - t.up
       }),
     )
@@ -285,7 +285,7 @@ console.log('|---|---|---|---|---|---|---|---|---|---|---|---|')
 for (const row of rows) console.log(`| ${row.join(' | ')} |`)
 console.log(
   `\nStepping ${1000 / STEP_MS} Commits/s for ${STEP_SECONDS} s, CPU throttled ${THROTTLE}x. ` +
-    `Select: median of ${TAPS} taps on the middle of the canvas, pointer-up to the panel. ` +
+    `Select: median of ${TAPS} taps on the middle of the canvas, pointer-up to its Path under the headline. ` +
     `Jump: median of ${JUMPS} Timeline jumps between the first and last Commit, call to the first frame after the tween. ` +
     `Pick: median of ${PICKS} taps on the first unselected row of the Who or Where list, pointer-up to the first DOM change it causes (lists) and to the next frame (tree). ` +
     `Drag: ${DRAG_MOVES} Timeline moves, one per frame, over the last ${Math.round(100 * (1 - DRAG_FROM))}% of the Timeline, at full CPU speed.\n`,
