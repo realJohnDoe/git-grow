@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { barMonths } from '../timeline'
+  import { barEnd, barMonths } from '../timeline'
   import ShadeKey from './ShadeKey.svelte'
   import { screen } from './screen.svelte.ts'
   import { lifted, sheet } from './sheet.svelte.ts'
@@ -100,15 +100,29 @@
     if (dragging === e.pointerId) actions.moveEnd(timeAt(e.clientX))
   }
 
-  // Arrow keys move the end of the period by one Commit.
+  // The keys of a slider: the arrows move the end of the period by one Commit, the Page keys by one bar.
   function onKey(e: KeyboardEvent) {
     const tl = view.timeline
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!tl || !step) return
-    e.preventDefault()
+    // With a modifier, the key is the browser's, such as Alt+Left for Back.
+    if (!tl || e.altKey || e.ctrlKey || e.metaKey) return
     // Back goes past every Commit with the same time, which cannot be shown apart.
-    const i = step > 0 ? Math.min(view.total - 1, view.index + 1) : tl.commitAt(tl.timeOf(view.index) - 1)
-    actions.moveEnd(tl.timeOf(i))
+    const back = () => tl.timeOf(tl.commitAt(tl.timeOf(view.index) - 1))
+    const on = () => tl.timeOf(Math.min(view.total - 1, view.index + 1))
+    // By time, so that a bar without Commits is passed too.
+    const keys: Record<string, () => number> = {
+      ArrowLeft: back,
+      ArrowDown: back,
+      ArrowRight: on,
+      ArrowUp: on,
+      PageDown: () => barEnd(view.time, months, -1),
+      PageUp: () => barEnd(view.time, months, 1),
+      Home: () => tl.start,
+      End: () => tl.end,
+    }
+    const to = keys[e.key]
+    if (!to) return
+    e.preventDefault()
+    actions.moveEnd(to())
   }
 
   function jump(e: Event & { currentTarget: HTMLInputElement }) {

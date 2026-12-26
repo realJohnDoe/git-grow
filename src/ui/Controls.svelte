@@ -42,6 +42,12 @@
   })
 
   let page = $state<HTMLElement>()
+  let repos = $state<HTMLSelectElement>()
+
+  /** For a button that goes with what it does: the repository menu takes over the focus, if the button had it. */
+  function leave(button: HTMLButtonElement) {
+    if (document.activeElement === button) repos!.focus()
+  }
 </script>
 
 {#snippet line(parts: import('./words.ts').Part[])}
@@ -52,7 +58,7 @@
 
 {#snippet reset(label: string)}
   {#if filtered}
-    <button type="button" class="plain" onclick={actions.reset}>{label}</button>
+    <button type="button" class="plain" onclick={(e) => { leave(e.currentTarget); actions.reset() }}>{label}</button>
   {/if}
 {/snippet}
 
@@ -74,7 +80,7 @@
 
     <div class="top">
       {#if !screen.wide}<strong class="name">git-grow</strong>{/if}
-      <select id="repo" aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
+      <select id="repo" bind:this={repos} aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
         {/each}
@@ -112,7 +118,7 @@
               <p>Could not load <strong>{name}</strong>. Check your connection and try again.</p>
               <button type="button" onclick={() => actions.openRepo(name)}>Try again</button>
             {/if}
-            <button type="button" onclick={() => (view.error = undefined)}>Dismiss</button>
+            <button type="button" onclick={(e) => { leave(e.currentTarget); view.error = undefined }}>Dismiss</button>
           </div>
         {/if}
       </div>

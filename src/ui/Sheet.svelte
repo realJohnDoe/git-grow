@@ -110,6 +110,12 @@
     if (sheet.down) void moveSheet('half')
   }
 
+  /** The × goes with the selection, so its tab's button takes over the focus, if the × had it. */
+  function clearTab(button: HTMLButtonElement, clear: () => void) {
+    if (document.activeElement === button) (button.previousElementSibling as HTMLElement).focus()
+    clear()
+  }
+
   function toggleSearch() {
     sheet.finding = !sheet.finding
     // The field needs room above the on-screen keyboard.
@@ -226,7 +232,7 @@
               <span class={["value", s.set && "set"]}><Name text={s.value} /></span>
             </button>
             {#if s.set}
-              <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={s.clear}>
+              <button type="button" class="clear" aria-label="Clear {s.label.toLowerCase()}" onclick={(e) => clearTab(e.currentTarget, s.clear)}>
                 {@render cross()}
               </button>
             {/if}
@@ -312,7 +318,7 @@
   }
   .level {
     flex: none;
-    width: 48px;
+    width: 44px;
     height: 58px;
     padding: 0;
     display: flex;
@@ -322,9 +328,6 @@
     background: transparent;
     color: var(--color-text-secondary);
     cursor: pointer;
-  }
-  .level.find {
-    width: 44px;
   }
   .segs {
     display: flex;
@@ -344,7 +347,7 @@
     flex: 1;
     min-width: 0;
     height: 58px;
-    padding: 0 0 0 16px;
+    padding: 0 0 0 8px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -373,7 +376,7 @@
   }
   .clear {
     flex: none;
-    width: 32px;
+    width: 44px;
     height: 58px;
     padding: 0;
     display: flex;
