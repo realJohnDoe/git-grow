@@ -121,6 +121,43 @@ describe('a selection with no Contributions', () => {
   })
 })
 
+describe('finding by name', () => {
+  const find = (text: string, s: Parameters<typeof q.find>[1] = {}) => q.find(text, s).map((f) => [f.path, f.contributions])
+
+  it('finds Files and Directories at any depth by their own name, ignoring case, also in a chain of lone Directories', () => {
+    expect(find('APP')).toEqual([['src/flask/app.py', 3]])
+    expect(find('flask')).toEqual([['src/flask', 4], ['flaskr', 1]])
+    expect(find('src')).toEqual([['src', 4]])
+    expect(find('nothing')).toEqual([])
+  })
+
+  it('goes by the whole Path if the text has a slash', () => {
+    expect(find('src/fl')).toEqual([['src/flask', 4], ['src/flask/app.py', 3], ['src/flask/cli.py', 1]])
+    expect(find('api/')).toEqual([['docs/api', 2], ['docs/api/a.rst', 2]])
+  })
+
+  it('looks only below the Path, at what is there at the end of the period', () => {
+    expect(find('a', { path: 'src/flask' })).toEqual([['src/flask/app.py', 3]])
+    expect(find('flask', { path: 'src/flask' })).toEqual([])
+    expect(find('app', { period: year(2010) })).toEqual([['flask/app.py', 2]])
+    expect(find('cli', { period: year(2010) })).toEqual([])
+  })
+
+  it('also finds what the Author did nothing in, last', () => {
+    expect(find('.py', { author: 'cat@x.org' })).toEqual([['src/flask/cli.py', 1], ['flaskr/x.py', 0], ['src/flask/app.py', 0]])
+  })
+
+  it('has the numbers and the order of the places', () => {
+    const everywhere = { from: Date.UTC(2010, 0, 5), to: Date.UTC(2012, 3, 15) }
+    for (const author of [undefined, 'ann@x.org']) for (const path of ['', 'docs/api', 'src/flask']) for (const period of [undefined, year(2010), everywhere]) {
+      const { places } = q.query({ author, path, period })
+      const listed = q.find('', { author, path, period }).filter((f) => places.some((p) => p.path === f.path))
+      expect(listed.map((f) => [f.path, f.kind, f.contributions])).toEqual(places.map((p) => [p.path, p.kind, p.contributions]))
+      listed.forEach((f, i) => expect(f.heat).toBeCloseTo(places[i]!.heat, 9))
+    }
+  })
+})
+
 describe('two Authors who share a name', () => {
   const by = (date: string, email: string, name: string, file: number, path: string) => ({ ...commit(date, name, [[file, 'added', path]]), email })
   const twins = buildContributions(
