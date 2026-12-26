@@ -14,7 +14,8 @@ git-grow draws a History File: the commits of your repository, with their author
 git clone https://github.com/realJohnDoe/git-grow
 cd git-grow
 pnpm install
-pnpm exec tsx cli/main.ts --repo ../your-repo -o your-repo.history.json
+pnpm exec tsx cli/main.ts --repo ../your-repo \
+  -o your-repo.history.json
 ```
 
 Then choose the file under "Open your own repo" ("Open your repo" in the "⋯" menu on a phone) on the site, or drop it anywhere on the page. It is read in your browser and never uploaded.
