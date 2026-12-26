@@ -31,14 +31,14 @@ describe('paths and dates', () => {
 })
 
 describe('words', () => {
-  const [ann, bob, cat] = ['Ann', 'Bob (bob@x.org)', 'Cat'].map((name) => ({ email: name, name }))
+  const [ann, bob, cat] = ['Ann', 'Bob (bob@x.org)', 'Cat'].map((name) => ({ email: name, name, bot: false }))
   // Highest Heat first, which is not the order of the Contributions.
   const answer = {
-    headline: { contributions: 200, people: 3, busiestYear: 2013 },
+    headline: { contributions: 200, people: 3, bots: 0, busiestYear: 2013 },
     people: [ann, bob, cat].map((author) => ({ author })),
     places: [{ path: 'src/flask' }, { path: 'docs' }],
   } as Answer
-  const none = { ...answer, headline: { contributions: 0, people: 0 }, places: [] }
+  const none = { ...answer, headline: { contributions: 0, people: 0, bots: 0 }, places: [] }
   const all = { path: '', repo: 'flask' }
   const period = { from: Date.UTC(2020, 5, 1), to: Date.UTC(2021, 3, 1) }
   const lines = (...asked: Parameters<typeof slotLines>) => slotLines(...asked).map((parts) => parts.map((p) => p.text).join(''))
@@ -58,6 +58,23 @@ describe('words', () => {
     expect(headlineText(answer, { ...all, author: cat, path: 'src' })).toBe('Cat was last active in flask')
     expect(headlineText({ ...answer, places: [] }, { ...all, author: cat })).toBe('Cat was last active in flask')
     expect(subText(answer, { ...all, author: cat, path: 'src' })).toBe('200 contributions in src. Busiest year: 2013.')
+  })
+  it('names people only, and counts bots apart', () => {
+    const bot = { author: { email: 'b', name: 'x[bot]', bot: true } } as Answer['people'][number]
+    const mixed = { ...answer, headline: { ...answer.headline, people: 1, bots: 2 }, people: [...answer.people.slice(0, 1), bot] }
+    expect(headlineText(mixed, all)).toBe('Last active: Ann. Last active place: src/flask.')
+    expect(subText(mixed, all)).toBe('1 person and 2 bots made 200 contributions in flask.')
+    expect(lines(mixed, all)).toEqual(['Ann', 'Last active · src/flask', '1 person · 2 bots · 200 contributions'])
+    const only = { ...answer, headline: { ...answer.headline, people: 0, bots: 1 }, people: [bot] }
+    expect(headlineText(only, { ...all, period })).toBe('Only bots were active up to Mar 2021. Last active place: src/flask.')
+    expect(subText(only, all)).toBe('1 bot made 200 contributions in flask.')
+    expect(lines(only, all)[0]).toBe('Only bots')
+  })
+  it("says how much of the selected Author's work was with an agent", () => {
+    const helped = { ...answer, people: answer.people.map((p) => ({ ...p, agents: [{ name: 'Claude', contributions: 1916 }] })) }
+    expect(subText(helped, { ...all, author: cat })).toBe('200 contributions in flask, 1,916 with Claude. Busiest year: 2013.')
+    expect(lines(helped, { ...all, author: cat })[2]).toBe('200 contributions, 1,916 with Claude · Busiest 2013')
+    expect(subText(helped, all)).not.toContain('Claude')
   })
   it('says when there is nothing', () => {
     expect(headlineText(none, all)).toBe('0 people made 0 contributions in flask')
@@ -94,6 +111,10 @@ describe('keepOrder', () => {
     expect(next.map((r) => [r.key, r.n, r.gone ?? false])).toEqual([['a', 2, false], ['b', 1, true], ['c', 2, false], ['d', 1, false]])
     expect(next[1]!.pick()).toBeUndefined()
     expect(keepOrder(next, [row('b', 3)])[1]!.gone).toBeUndefined()
+  })
+  it('adds a new person before the bots', () => {
+    const bot = { ...row('x'), bot: true }
+    expect(keepOrder([row('a'), bot], [row('b'), row('a'), bot]).map((r) => r.key)).toEqual(['a', 'b', 'x'])
   })
 })
 
