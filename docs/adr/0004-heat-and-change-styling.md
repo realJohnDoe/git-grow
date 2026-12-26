@@ -97,6 +97,14 @@ At most three Authors could be told apart, and in a large repository most Files 
 
 Blue and amber stay apart with every common kind of colour blindness. The price: without selecting someone, the tree no longer shows that one person works here and another there, and two people's areas cannot be seen side by side.
 
+## Amendment: the headline goes by Heat (issue #164)
+
+The headline named the two Authors with the most Contributions, so it could name someone who was far down Who. The maintainer decided that the main question is "who is active now, and where?". This **replaces "the headline still counts Contributions"** above:
+
+- **The headline names the first two of Who and the first of Where**, so by Heat at the end of the period. With an Author selected, it names the first of Where for them. The number of people and of Contributions, and an Author's busiest year, are in the line below.
+- **It says "last active", not "now"**, as Heat never reaches zero: a repository nobody has touched for years still has a first person. For a period it adds the month the period ends in.
+- **The people and the place are named apart**, as the first place need not be where the first people worked most.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.
