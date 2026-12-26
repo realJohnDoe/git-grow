@@ -60,8 +60,16 @@ How active a File has been recently. Every Contribution to a File adds the same 
 _Avoid_: hotness, temperature, age, activity
 
 **Author**:
-A person who made Contributions, identified by their email after `.mailmap` has merged their addresses. Whoever only merges the work of others is not its Author.
+A person who made Contributions, identified by their email after `.mailmap` has merged their addresses. Whoever only merges the work of other people is not its Author, but whoever merges the work of an Agent is: people are responsible for the Agent's work they merge.
 _Avoid_: committer, contributor, merger, user
+
+**Agent**:
+An AI that writes code for a person, recognised by its whole name, such as "Claude". Its work counts as a Contribution by the person whose merge brought it in, and is marked as done with the Agent. Where no person merged it, the work stays under the Agent's name, which is listed and counted with the Bots.
+_Avoid_: AI, assistant, co-author
+
+**Bot**:
+An Author that is an automated program, such as dependabot, recognised by a name ending in `[bot]` or by its whole name. Its work is never added to the merger's. Bots are listed and counted apart from people.
+_Avoid_: automation, app, Agent
 
 **Contribution**:
 One Author's work on some Files at one time. A Commit that is not a merge is one Contribution. A merge brings in one for every non-merge commit it adds to the main line, each at that commit's own committer date, plus one by the merger if the merge itself changed Files that none of those commits touched.

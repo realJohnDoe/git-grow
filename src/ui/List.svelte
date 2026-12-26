@@ -5,7 +5,7 @@
     key: string
     name: string
     sub: string
-    /** An Author's name that ends the sub line. */
+    /** What ends the sub line, cut short before the rest of it, as an Author's name. */
     by?: string
     /** What a screen reader says in place of the row's content. A row that leads up has none. */
     label?: string
@@ -18,6 +18,8 @@
     selected: boolean
     /** A row that leads back up, drawn with an arrow and no bar. */
     up?: boolean
+    /** Listed after the others, under a heading. */
+    bot?: boolean
     pick(): void
   }
 </script>
@@ -65,6 +67,8 @@
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
   const ROW = 52
+  /** The height of the heading above the bots. */
+  const HEADING = 36
   let box = $state<HTMLDivElement>()
   let none = $state<HTMLParagraphElement>()
   let top = $state(0)
@@ -105,7 +109,8 @@
   const ordered = $derived.by(() => {
     const current = (query && elsewhere) || rows
     // A selection or a search sorts at once; while playing, the order otherwise changes at most once a second.
-    const sortedFor = JSON.stringify([view.author?.email, view.path, query])
+    // So does the row that leads up, which comes and goes with the tree.
+    const sortedFor = JSON.stringify([view.author?.email, view.path, query, current[0]?.up])
     const now = performance.now()
     const due = !over && !pressed && (!view.playing || now - kept.at >= 1000)
     if (due || sortedFor !== kept.for) kept = { for: sortedFor, at: now, rows: current }
@@ -114,6 +119,10 @@
   })
   const found = $derived(onsearch ? ordered : matching(ordered, query))
   const missed = $derived(query !== '' && found.every((r) => r.up))
+
+  /** The place of the first bot, below the heading. */
+  const bots = $derived(found.findIndex((r) => r.bot))
+  const topOf = (i: number) => i * ROW + (bots >= 0 && i >= bots ? HEADING : 0)
 
   const marked = $derived(found.findIndex((r) => r.selected))
   const at = $derived(found.findIndex((r) => r.key === chosen))
@@ -198,8 +207,11 @@
     chosen = found[i]?.key
     await tick()
     if (!box) return
-    if (i * ROW < box.scrollTop) box.scrollTop = i * ROW
-    else if ((i + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (i + 1) * ROW - box.clientHeight
+    // With the heading, if it is right above.
+    const start = i === bots ? topOf(i) - HEADING : topOf(i)
+    const end = topOf(i) + ROW
+    if (start < box.scrollTop) box.scrollTop = start
+    else if (end > box.scrollTop + box.clientHeight) box.scrollTop = end - box.clientHeight
   }
 
   /** The button goes with the selection, so the focus moves to the list. */
@@ -229,6 +241,42 @@
 
 {#snippet cross()}
   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.8" /></svg>
+{/snippet}
+
+{#snippet options(from: number, to: number)}
+  {#each found.slice(from, to) as row, i (row.key)}
+    <!-- Keys are handled by the listbox. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+      id="{label}-row-{from + i}"
+      data-key={row.key}
+      class={['row', row.selected && 'selected', row.gone && 'gone', focused && from + i === active && 'active']}
+      role="option"
+      tabindex="-1"
+      aria-selected={row.selected}
+      aria-disabled={row.gone}
+      aria-label={row.label}
+      aria-setsize={found.length}
+      aria-posinset={from + i + 1}
+      style:top="{topOf(from + i)}px"
+      onclick={row.pick}
+    >
+      {#if row.up}
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+        <span class="text"><span class="name"><Name text={row.name} /></span></span>
+      {:else}
+        <span class="dot" style:background={row.color}></span>
+        <span class="text">
+          <span class="name"><Name text={row.name} /></span>
+          <span class={['sub', row.path && 'path']}>
+            {#if row.path}<bdi>{row.sub}</bdi>{:else if row.by}<span class="lead">{row.sub}</span><Name text={row.by} />{:else}<Name text={row.sub} />{/if}
+          </span>
+        </span>
+        <span class="track"><span class="fill" style:width="{row.bar}%" style:background={row.color}></span></span>
+        <span class="n">{row.n}</span>
+      {/if}
+    </div>
+  {/each}
 {/snippet}
 
 <svelte:window onpointerup={lift} onpointercancel={lift} />
@@ -296,40 +344,18 @@
     aria-label={label}
     aria-activedescendant="{label}-row-{active}"
   >
-    <div class="space" style:height="{found.length * ROW}px">
-      {#each found.slice(first, last) as row, i (row.key)}
-        <!-- Keys are handled by the listbox. -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div
-          id="{label}-row-{first + i}"
-          data-key={row.key}
-          class={['row', row.selected && 'selected', row.gone && 'gone', focused && first + i === active && 'active']}
-          role="option"
-          tabindex="-1"
-          aria-selected={row.selected}
-          aria-disabled={row.gone}
-          aria-label={row.label}
-          aria-setsize={found.length}
-          aria-posinset={first + i + 1}
-          style:top="{(first + i) * ROW}px"
-          onclick={row.pick}
-        >
-          {#if row.up}
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
-            <span class="text"><span class="name"><Name text={row.name} /></span></span>
-          {:else}
-            <span class="dot" style:background={row.color}></span>
-            <span class="text">
-              <span class="name"><Name text={row.name} /></span>
-              <span class={['sub', row.path && 'path']}>
-                {#if row.path}<bdi>{row.sub}</bdi>{:else if row.by}<span class="lead">{row.sub}</span><Name text={row.by} />{:else}<Name text={row.sub} />{/if}
-              </span>
-            </span>
-            <span class="track"><span class="fill" style:width="{row.bar}%" style:background={row.color}></span></span>
-            <span class="n">{row.n}</span>
-          {/if}
-        </div>
-      {/each}
+    <div class="space" style:height="{topOf(found.length)}px">
+      {#if bots < 0}
+        {@render options(first, last)}
+      {:else}
+        {@render options(first, Math.min(last, bots))}
+        {#if last > bots}
+          <div role="group" aria-labelledby="{label}-bots">
+            <div class="heading" id="{label}-bots" style:top="{bots * ROW}px" style:height="{HEADING}px">Bots</div>
+            {@render options(Math.max(first, bots), last)}
+          </div>
+        {/if}
+      {/if}
     </div>
   </div>
 {/if}
@@ -445,6 +471,20 @@
     border-bottom: 1px solid var(--color-border-subtle);
     cursor: pointer;
     outline: none;
+  }
+  .heading {
+    position: absolute;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--color-border-subtle);
+    background: var(--color-surface);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
   }
   .row.gone {
     opacity: 0.4;

@@ -23,7 +23,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 ## Positioning
 
 - **People, places and time are on screen together, and selecting one filters the others.** One highlight colour marks what is selected in the tree, the lists and the Timeline.
-- **Credit goes to whoever did the work.** Merged work counts for its Authors on its own dates, not for whoever pressed merge ([ADR 0005](docs/adr/0005-contributions-of-merged-commits.md)).
+- **Credit goes to whoever did the work.** Merged work counts for its Authors on its own dates, not for whoever pressed merge, except an Agent's work, which counts for the person who merged it ([ADR 0005](docs/adr/0005-contributions-of-merged-commits.md)).
 - **The tree is the repository exactly as it was at each Commit.** A Commit always looks the same, however you got there ([ADR 0001](docs/adr/0001-first-parent-history.md), [ADR 0006](docs/adr/0006-nested-circles-to-zoom-into.md)). Files too small to see are not drawn; their Directory stands for them until you zoom in.
 - **Your repository stays with you.** The History File is made locally, read in the browser and never uploaded ([ADR 0002](docs/adr/0002-cli-and-static-site.md)).
 
@@ -63,7 +63,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 1. **The tree draws people in; answers keep them.** The first seconds belong to the growing tree. Once someone interacts, clear answers to who, when and where come first.
 2. **One answer everywhere.** The headline, tree, lists and Timeline always describe the same selection, count the same thing and use the same colours.
-3. **Credit people correctly.** Never show work under the wrong person, place or date, and make Authors with the same name tellable apart.
+3. **Credit people correctly.** Never show work under the wrong person, place or date, and make Authors with the same name tellable apart. An Agent's work is credited to who merged it, and is marked. Bots are listed apart from people.
 4. **Phone first.** Every feature works by touch on the reference phone. Hover and extra width are a bonus.
 5. **Be honest about limits.** Say what is loading, what failed and what the data cannot show.
 

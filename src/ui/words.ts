@@ -1,6 +1,6 @@
 /** What the controls say and which colours they use. No DOM, no Pixi. */
 
-import type { Answer, Author } from '../contributions'
+import type { Answer, Author, Person } from '../contributions'
 import type { Period } from '../timeline'
 
 /** The colour of the tree, the lists and the Timeline while nothing is selected (ADR 0004). */
@@ -18,6 +18,9 @@ export type Tab = 'where' | 'who'
 /** The Directory above a Path, `''` at the Root. */
 export const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
+/** The name of a File or Directory, without where it is. */
+export const lastPart = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
 /** A Path as shown inside `base`: without it. */
 export const shortPath = (path: string, base: string) => (base && path.startsWith(base + '/') ? path.slice(base.length + 1) : path)
 
@@ -30,15 +33,15 @@ export function matching<R extends { name: string; up?: boolean }>(rows: R[], te
 /** A row kept in its place after it has gone. */
 export type Held<R> = R & { gone?: boolean }
 
-/** `rows` in the order of the keys of `before`, new ones at the end. One that is gone keeps its place and cannot be picked. */
-export function keepOrder<R extends { key: string; pick(): void }>(before: Held<R>[], rows: R[]): Held<R>[] {
+/** `rows` in the order of the keys of `before`, new ones at the end, or of the people if there are bots after them. One that is gone keeps its place and cannot be picked. */
+export function keepOrder<R extends { key: string; bot?: boolean; pick(): void }>(before: Held<R>[], rows: R[]): Held<R>[] {
   const left = new Map(rows.map((r) => [r.key, r]))
   const kept = before.map((old) => {
     const row = left.get(old.key)
     left.delete(old.key)
     return row ?? { ...old, gone: true, pick() {} }
   })
-  return [...kept, ...left.values()]
+  return [...kept, ...left.values()].sort((a, b) => Number(a.bot ?? false) - Number(b.bot ?? false))
 }
 
 /** Whether one of the changed Paths is the row's Path or under it. */
@@ -59,6 +62,8 @@ export const rowLabel = (name: string, contributions: number, sub: string) => [n
 export interface Part {
   text: string
   name?: boolean
+  /** A Path, cut short at its start instead, as its end says more. */
+  path?: boolean
 }
 
 const name = (text: string): Part => ({ text, name: true })
@@ -72,12 +77,31 @@ export interface Asked {
   path: string
   repo: string
   period?: Period
+  /** The date of the last Change in the Path. */
+  changed?: string
 }
 
+/** How many people there are, and how many bots, if any. */
+const whoCount = ({ people, bots }: Answer['headline'], and: string) =>
+  [people || !bots ? count(people, 'person', 'people') : '', bots ? count(bots, 'bot') : ''].filter(Boolean).join(and)
+
+/** How much of someone's work agents did, `''` if none. */
+export const agentText = (agents: Person['agents'] = []) => agents.map((a) => `${a.contributions.toLocaleString('en-US')} with ${a.name}`).join(', ')
+
+/** `agentText` for the selected Author, to follow the number of all their Contributions. */
+function ofThem(a: Answer, { author }: Asked): string {
+  const text = author && agentText(a.people.find((p) => p.author.email === author.email)?.agents)
+  return text ? `, ${text}` : ''
+}
+
+/** The Authors a headline can name: a bot is only counted. */
+const persons = (a: Answer) => a.people.map((p) => p.author).filter((author) => !author.bot)
+
 /** How many people made how many Contributions where. */
-function totalText({ headline: h }: Answer, o: Asked): string {
-  const who = o.author ? '' : `${count(h.people, 'person', 'people')} made `
-  return `${who}${count(h.contributions, 'contribution')} in ${o.path || o.repo}${o.period ? `, ${periodText(o.period)}` : ''}`
+function totalText(a: Answer, o: Asked): string {
+  const h = a.headline
+  const who = o.author ? '' : `${whoCount(h, ' and ')} made `
+  return `${who}${count(h.contributions, 'contribution')} in ${o.path || o.repo}${o.period ? `, ${periodText(o.period)}` : ''}${ofThem(a, o)}`
 }
 
 /** One Author's name, or two. */
@@ -93,7 +117,8 @@ export function headlineLines(a: Answer, o: Asked): Part[][] {
   const when = upTo(o.period)
   const place = a.places[0] && shortPath(a.places[0].path, o.path)
   if (o.author) return [[{ text: when && `U${when.slice(1)}, ` }, name(o.author.name), { text: ' was last active' }], [{ text: 'in ' }, name(place ?? (o.path || o.repo))]]
-  const who = [{ text: `Last active${when && ` ${when}`}: ` }, ...names(a.people.map((p) => p.author)), { text: '.' }]
+  const people = names(persons(a))
+  const who = people.length ? [{ text: `Last active${when && ` ${when}`}: ` }, ...people, { text: '.' }] : [{ text: `Only bots were active${when && ` ${when}`}.` }]
   return place === undefined ? [who] : [who, [{ text: 'Last active place: ' }, name(place), { text: '.' }]]
 }
 
@@ -121,18 +146,27 @@ export function nameAndEmail(name: string): { name: string; email?: string } {
 
 /**
  * The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the
- * period does: names, place, totals. What is selected is not repeated, as the menu and the tabs say it.
+ * period does: names, place, totals. With a Path selected: names, Path, last Change and total,
+ * as the tabs have only the last part of the Path, and the lists say how many people and which place.
  */
 export function slotLines(a: Answer, o: Asked): [Part[], Part[], Part[]] {
-  const { contributions, people, busiestYear } = a.headline
+  const { contributions, busiestYear } = a.headline
   const total = count(contributions, 'contribution')
-  if (!contributions) return [o.author ? [name(o.author.name)] : [{ text: 'Nobody' }], [{ text: 'Nothing here. Clear a choice to see more.' }], [{ text: total }]]
+  const path: Part[] = [{ text: o.path, path: true }]
+  if (!contributions) {
+    const who = o.author ? [name(o.author.name)] : [{ text: 'Nobody' }]
+    const nothing = [{ text: 'Nothing here. Clear a choice to see more.' }]
+    return o.path ? [who, path, nothing] : [who, nothing, [{ text: total }]]
+  }
   const when = upTo(o.period)
-  const [place] = a.places
+  const people = names(o.author ? [o.author] : persons(a))
+  const who = people.length ? people : [{ text: 'Only bots' }]
+  if (o.path) return [who, path, [{ text: `${o.changed ? `Changed ${o.changed} · ` : ''}${total}` }]]
+  const [first] = a.places
   return [
-    names(o.author ? [o.author] : a.people.map((p) => p.author)),
-    [{ text: `Last active${when && ` ${when}`}` }, ...(place ? [{ text: ' · ' }, name(shortPath(place.path, o.path))] : [])],
-    [{ text: o.author ? total + (busiestYear === undefined ? '' : ` · Busiest ${busiestYear}`) : `${count(people, 'person', 'people')} · ${total}` }],
+    who,
+    [{ text: `Last active${when && ` ${when}`}` }, ...(first ? [{ text: ' · ' }, name(first.path)] : [])],
+    [{ text: o.author ? total + ofThem(a, o) + (busiestYear === undefined ? '' : ` · Busiest ${busiestYear}`) : `${whoCount(a.headline, ' · ')} · ${total}` }],
   ]
 }
 
