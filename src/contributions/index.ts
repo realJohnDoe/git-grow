@@ -1,5 +1,6 @@
 /** Who contributed, where and when: what the screens draw for a selection. No DOM, no Pixi. */
 
+import { isPerson } from '../authors'
 import { weigher } from '../heat'
 import type { Contribution, History } from '../history'
 import { latest } from '../latest.ts'
@@ -23,11 +24,18 @@ export interface Author {
    * without a leading number and `+`, or the domain where that is the same too.
    */
   tag?: string
+  /** Not a person: a bot, or an agent whose work no person merged. */
+  bot: boolean
 }
+
+/** Whether an Author with this Heat goes before another as the one a place names: a person before any bot, then by Heat. */
+export const leads = (a: { author: Author; heat: number }, b: { author: Author; heat: number }) => (a.author.bot === b.author.bot ? a.heat > b.heat : b.author.bot)
 
 export interface Person {
   author: Author
   contributions: number
+  /** How many of the Contributions each agent did that they merged the work of. */
+  agents: { name: string; contributions: number }[]
   /** Their Contributions, each halving with time like a File's Heat, at the end of the period. */
   heat: number
   first: Date
@@ -45,7 +53,8 @@ export interface Place {
   /** The Contributions to it, each halving with time like a File's Heat, at the end of the period. */
   heat: number
   people: number
-  /** The Author with the largest share of the Heat. */
+  bots: number
+  /** The person with the largest share of the Heat, or the bot if no person worked there. */
   top: Author
 }
 
@@ -64,13 +73,14 @@ export interface Bar {
 export interface Headline {
   contributions: number
   people: number
+  bots: number
   /** The year of the period with the most Contributions, if the period spans several. */
   busiestYear?: number
 }
 
 export interface Answer {
   headline: Headline
-  /** Highest Heat first, whichever Author is selected. */
+  /** People before bots, each highest Heat first, whichever Author is selected. */
   people: Person[]
   /** What is directly under the Path at the end of the period, highest Heat first. */
   places: Place[]
@@ -207,7 +217,7 @@ export function buildContributions(history: History): Contributions {
   const authors = new Map<string, Author>()
   all.forEach((c, i) => {
     push(byAuthor, c.email, i)
-    authors.set(c.email, { email: c.email, name: c.name })
+    authors.set(c.email, { email: c.email, name: c.name, bot: !isPerson(c.name) })
   })
   // Over the whole repository, so that a name does not change with the selection.
   const named = new Map<string, Author[]>()
@@ -328,6 +338,7 @@ export function buildContributions(history: History): Contributions {
       let heat = 0
       let first = NONE
       let last = NONE
+      const agents = new Map<string, number>()
       for (const i of byAuthor.get(email)!) {
         if (path && !isIn(i)) continue
         matches[i] = 1
@@ -336,6 +347,8 @@ export function buildContributions(history: History): Contributions {
         heat += weights[i]! / now
         if (first === NONE) first = i
         last = i
+        const { agent } = all[i]!
+        if (agent) bump(agents, agent)
         countPlaces(i)
       }
       if (!contributions) continue
@@ -343,10 +356,10 @@ export function buildContributions(history: History): Contributions {
       for (const s of touched) counts[s] = heats[s] = 0
       touched = []
       const place = most(places.filter(([child]) => notable(child)).map(([child, n]) => [child, n]), (a, b) => byName(a.path, b.path))?.path
-      workers.push({ person: { author: authors.get(email)!, contributions, heat, first: all[first]!.date, last: all[last]!.date, place }, places })
+      workers.push({ person: { author: authors.get(email)!, contributions, agents: Array.from(agents, ([name, contributions]) => ({ name, contributions })), heat, first: all[first]!.date, last: all[last]!.date, place }, places })
     }
     // The sort is stable, so equals stay by rank.
-    const people = workers.map((w) => w.person).sort((a, b) => b.heat - a.heat || b.contributions - a.contributions)
+    const people = workers.map((w) => w.person).sort((a, b) => Number(a.author.bot) - Number(b.author.bot) || b.heat - a.heat || b.contributions - a.contributions)
 
     return { matches, workers, people }
   })
@@ -417,16 +430,17 @@ export function buildContributions(history: History): Contributions {
         bump(years, yearAt[i]!)
       }
 
-      const places = new Map<Child, { contributions: number; heat: number; people: number; top: Author; most: number }>()
+      const places = new Map<Child, { contributions: number; heat: number; people: number; bots: number; top: { author: Author; heat: number } }>()
       for (const { person, places: worked } of chosen) {
         for (const [child, n, heat] of worked) {
           let place = places.get(child)
-          if (!place) places.set(child, (place = { contributions: 0, heat: 0, people: 0, top: person.author, most: heat }))
+          const share = { author: person.author, heat }
+          if (!place) places.set(child, (place = { contributions: 0, heat: 0, people: 0, bots: 0, top: share }))
           place.contributions += n
           place.heat += heat
-          place.people++
+          place[person.author.bot ? 'bots' : 'people']++
           // By rank, so of equal shares the first one stays.
-          if (heat > place.most) [place.top, place.most] = [person.author, heat]
+          if (leads(share, place.top)) place.top = share
         }
       }
 
@@ -435,15 +449,17 @@ export function buildContributions(history: History): Contributions {
       // The latest of equally busy years.
       const busiest = most([...years].filter(([y]) => y >= from && y <= to), (a, b) => b - a)
 
+      const bots = chosen.filter((w) => w.person.author.bot).length
       return {
         headline: {
           contributions: chosen.reduce((sum, w) => sum + w.person.contributions, 0),
-          people: chosen.length,
+          people: chosen.length - bots,
+          bots,
           busiestYear: from === to ? undefined : busiest,
         },
         people,
         places: [...places]
-          .map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top }))
+          .map(([child, { top, ...counts }]) => ({ ...child, ...counts, top: top.author }))
           .sort((a, b) => b.heat - a.heat || b.contributions - a.contributions || byName(a.path, b.path)),
         bars,
       }

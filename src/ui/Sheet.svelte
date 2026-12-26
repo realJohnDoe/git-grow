@@ -7,7 +7,7 @@
   import { screen } from './screen.svelte.ts'
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
-  import { colorFor, count, nameAndEmail, namePieces, parentOf, shortName, shortPath } from './words.ts'
+  import { agentText, colorFor, count, lastPart, nameAndEmail, namePieces, parentOf, shortName, shortPath } from './words.ts'
 
   /** The page, which is what scrolls on a screen too low for everything. */
   const { page }: { page: HTMLElement | undefined } = $props()
@@ -17,7 +17,7 @@
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
   /** The length of a row's bar: its Heat, which the rows are sorted by, next to the highest. */
   const bars = (rows: { heat: number }[]) => {
-    const max = rows[0]?.heat || 1
+    const max = rows.reduce((max, r) => Math.max(max, r.heat), 0) || 1
     // A Directory that holds only another one has the row of that one, so its own Heat can be higher.
     return (heat: number) => Math.min(100, Math.max(2, (100 * heat) / max))
   }
@@ -30,10 +30,13 @@
       const last = p.last.getUTCFullYear()
       const at = p.place ? `, mostly ${shortPath(p.place, view.path)}` : ''
       const { name, email } = nameAndEmail(p.author.name)
+      const sub = email ?? years(first === last ? [first] : [first, last]) + at
+      const agents = agentText(p.agents)
       return {
         key: p.author.email,
         name,
-        sub: email ?? years(first === last ? [first] : [first, last]) + at,
+        ...(agents ? { sub: `${agents} · `, by: sub } : { sub }),
+        bot: p.author.bot,
         n: p.contributions.toLocaleString('en-US'),
         bar: scale(p.heat),
         color: colorFor(view.author?.email === p.author.email),
@@ -43,10 +46,10 @@
     })
   })
 
-  /** The row that leads back up, if a Path is selected. */
+  /** The row that leads back up, if a Path is selected. Where the tree is in view, its button does that, but for the wide layout. */
   const upRow = $derived.by((): Row[] => {
-    if (!view.path) return []
-    const up = parentOf(view.path)
+    if (!view.path || !(screen.wide || sheet.buried)) return []
+    const up = screen.wide ? parentOf(view.path) : view.up
     return [{ key: '..', name: up ? `Up to ${up}` : 'Up to everything', sub: '', n: '', bar: 0, color: '', selected: false, up: true, pick: () => (up ? actions.pickPath(up) : actions.clearPath()) }]
   })
 
@@ -54,8 +57,8 @@
     if (!answer) return []
     const scale = bars(answer.places)
     // A name with an email is long, so the number of people makes way for it.
-    const recent = (people: number, by: string) =>
-      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
+    const recent = (people: number, bots: number, by: string) =>
+      people + bots === 1 ? 'Only ' : people < 2 || namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
     const rows = answer.places.map((p) => ({
       key: p.path,
       name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
@@ -63,7 +66,7 @@
         ? p.kind === 'directory'
           ? count(p.files, 'file')
           : 'file'
-        : recent(p.people, p.top.name),
+        : recent(p.people, p.bots, p.top.name),
       by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.heat),
@@ -97,7 +100,7 @@
   })
 
   const lists = $derived({
-    where: { rows: whereRows, label: 'Where', empty: answer ? 'Nothing is under here.' : '', find: 'Find a file or directory', onsearch: actions.find, found: foundRows, base: view.path, landed: shown.landed },
+    where: { rows: whereRows, label: 'Where', empty: !answer ? '' : view.file ? 'Nothing is under a file. Use ↑ on the tree to go to its directory.' : 'Nothing is under here.', find: 'Find a file or directory', onsearch: actions.find, found: foundRows, base: view.path, landed: shown.landed },
     who: { rows: whoRows, label: 'Who', empty: answer ? 'Nobody contributed here.' : '', find: 'Find a person' },
   })
 
@@ -105,7 +108,7 @@
   const segments = $derived.by(() => {
     const who = view.author && shortName(view.author)
     return [
-      { id: 'where' as const, label: 'Where', value: view.path || view.repoName, small: 'Where', brief: view.path.split('/').pop() || view.repoName, set: view.path !== '', clear: actions.clearPath },
+      { id: 'where' as const, label: 'Where', value: view.path || view.repoName, small: 'Where', brief: lastPart(view.path) || view.repoName, set: view.path !== '', clear: actions.clearPath },
       { id: 'who' as const, label: 'Who', value: view.author?.name ?? 'Everyone', small: who?.tag ? `Who · ${who.tag}` : 'Who', brief: who?.name ?? 'Everyone', set: view.author !== undefined, clear: actions.clearAuthor },
     ]
   })
@@ -139,8 +142,18 @@
 
   function pickTab(tab: typeof view.tab) {
     view.tab = tab
+    view.sent = false
     if (sheet.down) void moveSheet('half')
   }
+
+  // A choice can open the other tab, whose list is a new one: it takes over the focus, if the keyboard was on the old one.
+  $effect.pre(() => {
+    void view.tab
+    if (!listing?.contains(document.activeElement) || !document.activeElement!.matches('.list')) return
+    void tick().then(() => {
+      if (document.activeElement === document.body) listing?.querySelector<HTMLElement>('.list')?.focus({ preventScroll: true })
+    })
+  })
 
   /** The × goes with the selection, so its tab's button takes over the focus, if the × had it. */
   function clearTab(button: HTMLButtonElement, clear: () => void) {
@@ -371,9 +384,9 @@
     min-width: 0;
     box-shadow: inset 0 -3px 0 transparent;
   }
-  /* The × takes room of its own, not from the text beside it. */
+  /* Room for the ×, as much of it as leaves "Everyone" whole beside it at 320 px. */
   .seg:has(.clear) {
-    flex-basis: 44px;
+    flex-basis: 34px;
   }
   .seg.on {
     background: var(--color-surface);
@@ -383,7 +396,7 @@
     flex: 1;
     min-width: 0;
     height: 58px;
-    padding: 0 0 0 8px;
+    padding: 0 0 0 6px;
     display: flex;
     flex-direction: column;
     justify-content: center;

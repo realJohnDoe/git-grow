@@ -78,7 +78,7 @@ describe('everything', () => {
   })
 
   it('counts the headline', () => {
-    expect(all.headline).toEqual({ contributions: 6, people: 4, busiestYear: 2010 })
+    expect(all.headline).toEqual({ contributions: 6, people: 4, bots: 0, busiestYear: 2010 })
   })
 })
 
@@ -97,7 +97,7 @@ describe('a Path that was moved', () => {
 describe('combined selections', () => {
   it('keeps the people and bars apart from the choice they switch', () => {
     const got = q.query({ author: 'ann@x.org', path: 'src/flask', period: year(2010) })
-    expect(got.headline).toEqual({ contributions: 1, people: 1, busiestYear: undefined })
+    expect(got.headline).toEqual({ contributions: 1, people: 1, bots: 0, busiestYear: undefined })
     expect(names(got.people)).toEqual(['cat', 'bob', 'ann'])
     // src/flask did not exist yet at the end of 2010, so nothing is directly under it.
     expect(got.places).toEqual([])
@@ -109,7 +109,7 @@ describe('combined selections', () => {
 describe('a selection with no Contributions', () => {
   it('is empty, with every bar at zero', () => {
     const got = q.query({ author: 'dan@x.org', path: 'docs' })
-    expect(got.headline).toEqual({ contributions: 0, people: 0, busiestYear: undefined })
+    expect(got.headline).toEqual({ contributions: 0, people: 0, bots: 0, busiestYear: undefined })
     expect(got.places).toEqual([])
     expect(got.bars.every((b) => b.count === 0)).toBe(true)
     expect(q.query({ period: year(1999) }).people).toEqual([])
@@ -175,5 +175,61 @@ describe('two Authors who share a name', () => {
     // An old link by a name that has become ambiguous must not open one of them.
     expect(twins.linked('Ann')).toBeUndefined()
     expect(twins.linked('Eve')).toBeUndefined()
+  })
+})
+
+describe('agents and bots', () => {
+  const by = (day: string, email: string, name: string, files: number[]) => ({ hash: day, date: `2020-01-${day}T00:00:00Z`, email, name, files })
+  const onMain = (day: string, email: string, name: string, files: number[], merged?: ReturnType<typeof by>[]) => ({
+    ...by(day, email, name, files),
+    changes: files.map((file) => ({ file, kind: 'added', path: `d${file}/f` })),
+    merged,
+  })
+  const claude = ['noreply@anthropic.com', 'Claude'] as const
+  const bot = ['bot@x.org', 'dependabot[bot]'] as const
+  const mixed = loadHistory({
+    commits: [
+      onMain('01', 'bob@x.org', 'Bob', [0]),
+      // Claude with Bob's address, which must not become Bob's work or name.
+      onMain('10', 'bob@x.org', 'Claude', [1]),
+      // Ann only merges, and once fixes a File in the merge.
+      onMain('12', 'ann@x.org', 'Ann', [2, 3, 4], [by('11', ...claude, [2]), by('09', 'bob@x.org', 'Claude', [3])]),
+      onMain('14', 'eve@x.org', 'Eve', [5, 6], [by('13', ...claude, [5]), by('08', ...bot, [6]), by('07', 'paroz@x.org', 'Claude Paroz', [6])]),
+      onMain('16', ...claude, [7], [by('15', ...claude, [7])]),
+      onMain('18', ...bot, [8], [by('17', ...claude, [8])]),
+      onMain('20', ...bot, [6]),
+    ],
+  })
+  const m = buildContributions(mixed)
+  const { headline, people, places } = m.query({})
+
+  it("count an agent's work for the person who merged it, on its own date", () => {
+    expect(mixed.contributions.filter((c) => c.agent).map((c) => [c.name, c.agent, c.date.getUTCDate(), c.files])).toEqual([
+      ['Ann', 'Claude', 9, [3]],
+      ['Ann', 'Claude', 11, [2]],
+      ['Eve', 'Claude', 13, [5]],
+    ])
+    const ann = people.find((p) => p.author.name === 'Ann')!
+    expect([ann.author.email, ann.contributions, ann.agents]).toEqual(['ann@x.org', 3, [{ name: 'Claude', contributions: 2 }]])
+    // Only a merger, but an Author like any other.
+    expect(m.linked('Eve')?.email).toBe('eve@x.org')
+  })
+
+  it('leave it under the agent when no person merged it, whatever its address', () => {
+    expect(people.map((p) => [p.author.name, p.author.bot, p.contributions])).toEqual([
+      ['Ann', false, 3],
+      ['Eve', false, 1],
+      ['Claude Paroz', false, 1],
+      ['Bob', false, 1],
+      ['Claude', true, 3],
+      ['dependabot[bot]', true, 2],
+    ])
+    expect(people.reduce((n, p) => n + p.contributions, 0)).toBe(mixed.contributions.length)
+  })
+
+  it('counts bots apart from people, and names one for a place only without a person', () => {
+    expect(headline).toMatchObject({ contributions: 11, people: 4, bots: 2 })
+    expect(places.find((p) => p.path === 'd6')).toMatchObject({ people: 1, bots: 1, top: { name: 'Claude Paroz' } })
+    expect(places.find((p) => p.path === 'd7')).toMatchObject({ people: 0, bots: 1, top: { name: 'Claude' } })
   })
 })
