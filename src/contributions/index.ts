@@ -44,6 +44,9 @@ export interface Place {
   top: Author
 }
 
+/** A File or Directory found by its name. Its numbers are those of a `Place`. */
+export type Found = Pick<Place, 'path' | 'kind' | 'contributions' | 'heat'>
+
 /** A month or a quarter, as `barMonths` says for the Timeline. */
 export interface Bar {
   /** Its first moment, in ms, and that of the next bar. */
@@ -82,6 +85,11 @@ export interface Contributions {
   /** The Author a link means, if there is one. A name that several share means none of them. */
   linked(name: string): Author | undefined
   query(selection: Selection): Answer
+  /**
+   * Every File and Directory below the Path at the end of the period whose name contains `text`, or whose
+   * whole Path does if `text` has a `/`, ignoring case. Highest Heat first, and also those without a Contribution.
+   */
+  find(text: string, selection: Selection): Found[]
   /**
    * Says of a File whether all its work counts for the Path, because it is there at the end of the
    * period or at the last Commit. Of any other File only the work done while it was there counts.
@@ -435,6 +443,62 @@ export function buildContributions(history: History): Contributions {
         places: placeList.map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top })).sort((a, b) => b.heat - a.heat),
         bars,
       }
+    },
+    find(text, { author, path = '', period }) {
+      const end = endOf(period)
+      const part = text.toLowerCase()
+      const prefix = path && path + '/'
+      const matches = (at: string, kind: Place['kind']) => {
+        // As the rows show it.
+        const shown = kind === 'directory' ? at + '/' : at
+        return (part.includes('/') ? shown : shown.slice(at.lastIndexOf('/') + 1)).toLowerCase().includes(part)
+      }
+
+      interface Match extends Found {
+        /** The nearest match it is in. */
+        outer?: Match
+        /** The last Contribution counted. */
+        counted: number
+      }
+      /** The nearest match that each living Path below the selected one is or is in. */
+      const nearest = new Map<string, Match | undefined>()
+      const found: Match[] = []
+      const add = (at: string, kind: Place['kind']): Match | undefined => {
+        if (!at.startsWith(prefix) || nearest.has(at)) return nearest.get(at)
+        const slash = at.lastIndexOf('/')
+        const outer = slash < 0 ? undefined : add(at.slice(0, slash), 'directory')
+        let match = outer
+        if (matches(at, kind)) found.push((match = { path: at, kind, contributions: 0, heat: 0, outer, counted: NONE }))
+        nearest.set(at, match)
+        return match
+      }
+      for (const p of pathsAt(end)) if (p !== NONE) add(paths[p]!, 'file')
+      if (!found.length) return []
+
+      // A Path that is gone still counts for the Directories it was in.
+      const matchAt = paths.map((at) => {
+        while (at && !nearest.has(at)) at = at.slice(0, Math.max(0, at.lastIndexOf('/')))
+        return nearest.get(at)
+      })
+      const to = period?.to ?? Infinity
+      const now = weight(Math.min(to - 1, timeline.end))
+      const count = (p: number, i: number) => {
+        // What was counted already was counted for all it is in, too.
+        for (let match = p === NONE ? undefined : matchAt[p]; match && match.counted !== i; match = match.outer) {
+          match.counted = i
+          match.contributions++
+          match.heat += weights[i]! / now
+        }
+      }
+      eachFile({ author, path, period }, (i, _, then, atEnd, final) => {
+        if (times[i]! >= to) return
+        count(then, i)
+        count(atEnd, i)
+        count(final, i)
+      })
+      return found
+        .map(({ path, kind, contributions, heat }) => ({ path, kind, contributions, heat }))
+        .sort((a, b) => b.heat - a.heat || b.contributions - a.contributions || byName(a.path, b.path))
     },
   }
 }
