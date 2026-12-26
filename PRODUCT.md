@@ -16,9 +16,9 @@ They need git, Node.js and pnpm to make a History File. The Example Repos let an
 
 ## Product Purpose
 
-git-grow plays back a repository's history as a growing tree of directories and files. Its main question is "who contributed to this repo, when and where?".
+git-grow plays back a repository's history as a growing tree of directories and files. Its main question is "who is active now, and where?", where "now" is the end of the Period. The second is "how did this change over time?".
 
-It succeeds when someone on a team can open their own repository and get a clear, correct answer to that question for any Author, Directory and Period.
+It succeeds when someone on a team can open their own repository and get a clear, correct answer to both for any Author, Directory and Period.
 
 ## Positioning
 

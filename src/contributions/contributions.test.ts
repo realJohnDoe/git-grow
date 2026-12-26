@@ -78,8 +78,7 @@ describe('everything', () => {
   })
 
   it('counts the headline', () => {
-    expect(all.headline).toMatchObject({ contributions: 6, people: 4, place: 'src/flask', busiestYear: 2010 })
-    expect(all.headline.top.map((t) => [t.author.name, t.contributions])).toEqual([['ann', 3], ['bob', 1]])
+    expect(all.headline).toEqual({ contributions: 6, people: 4, busiestYear: 2010 })
   })
 })
 
@@ -98,7 +97,7 @@ describe('a Path that was moved', () => {
 describe('combined selections', () => {
   it('keeps the people and bars apart from the choice they switch', () => {
     const got = q.query({ author: 'ann@x.org', path: 'src/flask', period: year(2010) })
-    expect(got.headline).toEqual({ contributions: 1, people: 1, top: [{ author: { email: 'ann@x.org', name: 'ann' }, contributions: 1 }], place: undefined, busiestYear: undefined })
+    expect(got.headline).toEqual({ contributions: 1, people: 1, busiestYear: undefined })
     expect(names(got.people)).toEqual(['cat', 'bob', 'ann'])
     // src/flask did not exist yet at the end of 2010, so nothing is directly under it.
     expect(got.places).toEqual([])
@@ -110,7 +109,7 @@ describe('combined selections', () => {
 describe('a selection with no Contributions', () => {
   it('is empty, with every bar at zero', () => {
     const got = q.query({ author: 'dan@x.org', path: 'docs' })
-    expect(got.headline).toEqual({ contributions: 0, people: 0, top: [], place: undefined, busiestYear: undefined })
+    expect(got.headline).toEqual({ contributions: 0, people: 0, busiestYear: undefined })
     expect(got.places).toEqual([])
     expect(got.bars.every((b) => b.count === 0)).toBe(true)
     expect(q.query({ period: year(1999) }).people).toEqual([])

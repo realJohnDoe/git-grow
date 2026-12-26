@@ -1,6 +1,6 @@
 /** What the controls say and which colours they use. No DOM, no Pixi. */
 
-import type { Author, Headline } from '../contributions'
+import type { Answer, Author } from '../contributions'
 import type { Period } from '../timeline'
 
 /** The colour of the tree, the lists and the Timeline while nothing is selected (ADR 0004). */
@@ -52,33 +52,56 @@ export function periodText(p: Period): string {
 
 const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
-const share = (n: number, of: number) => `${Math.round((100 * n) / Math.max(1, of))}%`
-
-/** The headline: who made how many Contributions where. */
-export function headlineText(h: Headline, o: { author?: Author; path: string; repo: string; period?: Period }): string {
-  const who = o.author ? o.author.name : count(h.people, 'person', 'people')
-  return `${who} made ${count(h.contributions, 'contribution')} in ${o.path || o.repo}${o.period ? `, ${periodText(o.period)}` : ''}`
-}
-
-/** The line under the headline. */
-export function subText(h: Headline, o: { author?: Author; path: string }): string {
-  if (!h.contributions) return 'Nothing here. Clear one of your choices to see more.'
-  if (o.author) {
-    const parts = []
-    if (h.place) parts.push(`Most in ${shortPath(h.place, o.path)}.`)
-    if (h.busiestYear !== undefined) parts.push(`Busiest year: ${h.busiestYear}.`)
-    return parts.join(' ')
-  }
-  const [first, second] = h.top
-  if (!first) return ''
-  if (!second) return `All by ${first.author.name}.`
-  return `Most by ${first.author.name} (${share(first.contributions, h.contributions)}), then ${second.author.name} (${share(second.contributions, h.contributions)}).`
-}
-
 /** A piece of a one-line slot. Only a name is cut short when the line is too long. */
 export interface Part {
   text: string
   name?: boolean
+}
+
+const name = (text: string): Part => ({ text, name: true })
+
+/** The month a period ends in, which is what "last" is measured from. Nothing for all time. */
+const upTo = (p?: Period) => (p ? `up to ${new Date(p.to - 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '')
+
+/** What is selected, and the name of the repository. */
+export interface Asked {
+  author?: Author
+  path: string
+  repo: string
+  period?: Period
+}
+
+/** How many people made how many Contributions where. */
+function totalText({ headline: h }: Answer, o: Asked): string {
+  const who = o.author ? '' : `${count(h.people, 'person', 'people')} made `
+  return `${who}${count(h.contributions, 'contribution')} in ${o.path || o.repo}${o.period ? `, ${periodText(o.period)}` : ''}`
+}
+
+/** One Author's name, or two. */
+const names = (authors: Author[]) => authors.slice(0, 2).flatMap((a, i): Part[] => (i ? [{ text: ' and ' }, name(a.name)] : [name(a.name)]))
+
+/**
+ * The headline: who was last active and where, as the first rows of Who and Where say. Heat never reaches
+ * zero, so it doesn't say that anyone is active now, and the place is not said to be where these people worked.
+ * It comes in lines of its own, which share one where they fit.
+ */
+export function headlineLines(a: Answer, o: Asked): Part[][] {
+  if (!a.headline.contributions) return [[...(o.author ? [name(o.author.name), { text: ' made ' }] : []), name(totalText(a, o))]]
+  const when = upTo(o.period)
+  const place = a.places[0] && shortPath(a.places[0].path, o.path)
+  if (o.author) return [[{ text: when && `U${when.slice(1)}, ` }, name(o.author.name), { text: ' was last active' }], [{ text: 'in ' }, name(place ?? (o.path || o.repo))]]
+  const who = [{ text: `Last active${when && ` ${when}`}: ` }, ...names(a.people.map((p) => p.author)), { text: '.' }]
+  return place === undefined ? [who] : [who, [{ text: 'Last active place: ' }, name(place), { text: '.' }]]
+}
+
+/** The headline as one text. */
+export const headlineText = (a: Answer, o: Asked) => headlineLines(a, o).map((line) => line.map((p) => p.text).join('')).join(' ')
+
+/** The line under the headline. */
+export function subText(a: Answer, o: Asked): string {
+  if (!a.headline.contributions) return 'Nothing here. Clear one of your choices to see more.'
+  const { busiestYear } = a.headline
+  return `${totalText(a, o)}.${o.author && busiestYear !== undefined ? ` Busiest year: ${busiestYear}.` : ''}`
 }
 
 /**
@@ -93,27 +116,21 @@ export function nameAndEmail(name: string): { name: string; email?: string } {
   return rest.length ? { name: first, email: rest.join('').slice(2, -1) } : { name }
 }
 
-/** The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the period does. */
-export function slotLines(h: Headline, o: { author?: Author; path: string; repo: string; period?: Period }): [string, Part[], Part[]] {
-  const dot = { text: ' · ' }
-  const name = (text: string): Part => ({ text, name: true })
-  const where: Part[] = [o.author ? name(o.author.name) : { text: count(h.people, 'person', 'people') }, dot, name(o.path || o.repo)]
-  if (o.period) where.push(dot, { text: periodText(o.period) })
-  const detail: Part[] = []
-  if (!h.contributions) detail.push({ text: 'Nothing here. Clear a choice to see more.' })
-  else if (o.author) {
-    if (h.place) detail.push({ text: 'Most in ' }, name(shortPath(h.place, o.path)))
-    if (h.busiestYear !== undefined) {
-      if (detail.length) detail.push(dot)
-      detail.push({ text: `Busiest ${h.busiestYear}` })
-    }
-  } else {
-    for (const t of h.top) {
-      if (detail.length) detail.push(dot)
-      detail.push(name(t.author.name), { text: ` ${share(t.contributions, h.contributions)}` })
-    }
-  }
-  return [count(h.contributions, 'contribution'), where, detail]
+/**
+ * The headline and the line under it as three slots of one line each, for a phone, so that nothing moves while the
+ * period does: names, place, totals. What is selected is not repeated, as the menu and the tabs say it.
+ */
+export function slotLines(a: Answer, o: Asked): [Part[], Part[], Part[]] {
+  const { contributions, people, busiestYear } = a.headline
+  const total = count(contributions, 'contribution')
+  if (!contributions) return [o.author ? [name(o.author.name)] : [{ text: 'Nobody' }], [{ text: 'Nothing here. Clear a choice to see more.' }], [{ text: total }]]
+  const when = upTo(o.period)
+  const [place] = a.places
+  return [
+    names(o.author ? [o.author] : a.people.map((p) => p.author)),
+    [{ text: `Last active${when && ` ${when}`}` }, ...(place ? [{ text: ' · ' }, name(shortPath(place.path, o.path))] : [])],
+    [{ text: o.author ? total + (busiestYear === undefined ? '' : ` · Busiest ${busiestYear}`) : `${count(people, 'person', 'people')} · ${total}` }],
+  ]
 }
 
 export { count }

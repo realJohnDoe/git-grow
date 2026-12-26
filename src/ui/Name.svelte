@@ -32,4 +32,11 @@
   span span:nth-child(3) {
     flex-shrink: 1000;
   }
+  /* Two names share a flat line: neither loses a letter while there is an email left to cut. */
+  .flat span:nth-child(2) {
+    flex-shrink: 1e5;
+  }
+  .flat span:nth-child(3) {
+    flex-shrink: 1e10;
+  }
 </style>

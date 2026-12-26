@@ -59,10 +59,6 @@ export interface Bar {
 export interface Headline {
   contributions: number
   people: number
-  /** The two Authors with the most Contributions. */
-  top: { author: Author; contributions: number }[]
-  /** The Path of the place with the most Contributions. */
-  place?: string
   /** The year of the period with the most Contributions, if the period spans several. */
   busiestYear?: number
 }
@@ -338,11 +334,10 @@ export function buildContributions(history: History): Contributions {
       const place = most(places.filter(([child]) => notable(child)).map(([child, n]) => [child, n]), (a, b) => byName(a.path, b.path))?.path
       workers.push({ person: { author: authors.get(email)!, contributions, heat, first: all[first]!.date, last: all[last]!.date, place }, places })
     }
-    // The sort is stable, so equal counts stay by rank.
-    const byCount = workers.map((w) => w.person).sort((a, b) => b.contributions - a.contributions)
-    const people = [...byCount].sort((a, b) => b.heat - a.heat)
+    // The sort is stable, so equals stay by rank.
+    const people = workers.map((w) => w.person).sort((a, b) => b.heat - a.heat || b.contributions - a.contributions)
 
-    return { matches, notable, workers, byCount, people }
+    return { matches, workers, people }
   })
 
   /** The Directories each Path is in, by its number, worked out when first asked for. */
@@ -395,7 +390,7 @@ export function buildContributions(history: History): Contributions {
       })
     },
     query({ author, path = '', period }) {
-      const { matches, notable, workers, byCount, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
+      const { matches, workers, people } = scope(path, period?.from ?? -Infinity, period?.to ?? Infinity, endOf(period))
       const chosen = author === undefined ? workers : workers.filter((w) => w.person.author.email === author)
       const only = author === undefined ? undefined : (rank.get(author) ?? NONE)
 
@@ -423,24 +418,22 @@ export function buildContributions(history: History): Contributions {
           if (heat > place.most) [place.top, place.most] = [person.author, heat]
         }
       }
-      const placeList = [...places].sort(([a, p], [b, q]) => q.contributions - p.contributions || byName(a.path, b.path))
 
       const from = period ? new Date(period.from).getUTCFullYear() : -Infinity
       const to = period ? new Date(period.to - 1).getUTCFullYear() : Infinity
       // The latest of equally busy years.
       const busiest = most([...years].filter(([y]) => y >= from && y <= to), (a, b) => b - a)
-      const leaders = author === undefined ? byCount : chosen.map((w) => w.person)
 
       return {
         headline: {
           contributions: chosen.reduce((sum, w) => sum + w.person.contributions, 0),
           people: chosen.length,
-          top: leaders.slice(0, 2).map((p) => ({ author: p.author, contributions: p.contributions })),
-          place: placeList.find(([child]) => notable(child))?.[0].path,
           busiestYear: from === to ? undefined : busiest,
         },
         people,
-        places: placeList.map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top })).sort((a, b) => b.heat - a.heat),
+        places: [...places]
+          .map(([child, { contributions, heat, people, top }]) => ({ ...child, contributions, heat, people, top }))
+          .sort((a, b) => b.heat - a.heat || b.contributions - a.contributions || byName(a.path, b.path)),
         bars,
       }
     },

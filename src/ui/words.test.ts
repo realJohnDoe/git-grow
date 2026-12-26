@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { Answer } from '../contributions'
 import { headlineText, keepOrder, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
-
-const author = (name: string) => ({ email: `${name}@x`, name })
-const top = [author('a'), author('b'), author('c')]
 
 describe('namePieces', () => {
   it('keeps the domain of a shared name apart, and leaves other names whole', () => {
@@ -32,28 +30,45 @@ describe('paths and dates', () => {
 })
 
 describe('words', () => {
-  const h = { contributions: 200, people: 2, top: [{ author: top[0]!, contributions: 150 }, { author: top[1]!, contributions: 50 }], place: 'src/flask', busiestYear: 2013 }
-  it('says who made what where', () => {
-    expect(headlineText(h, { path: '', repo: 'flask' })).toBe('2 people made 200 contributions in flask')
-    expect(headlineText(h, { path: '', repo: 'flask', period: { from: 0, to: 1 } })).toBe('2 people made 200 contributions in flask, 1970')
-    expect(headlineText({ ...h, contributions: 1 }, { author: top[0]!, path: 'docs', repo: 'flask' })).toBe('a made 1 contribution in docs')
+  const [ann, bob, cat] = ['Ann', 'Bob (bob@x.org)', 'Cat'].map((name) => ({ email: name, name }))
+  // Highest Heat first, which is not the order of the Contributions.
+  const answer = {
+    headline: { contributions: 200, people: 3, busiestYear: 2013 },
+    people: [ann, bob, cat].map((author) => ({ author })),
+    places: [{ path: 'src/flask' }, { path: 'docs' }],
+  } as Answer
+  const none = { ...answer, headline: { contributions: 0, people: 0 }, places: [] }
+  const all = { path: '', repo: 'flask' }
+  const period = { from: Date.UTC(2020, 5, 1), to: Date.UTC(2021, 3, 1) }
+  const lines = (...asked: Parameters<typeof slotLines>) => slotLines(...asked).map((parts) => parts.map((p) => p.text).join(''))
+
+  it('names the first people and the first place of the lists, then the totals', () => {
+    expect(headlineText(answer, all)).toBe('Last active: Ann and Bob (bob@x.org). Last active place: src/flask.')
+    expect(headlineText({ ...answer, people: answer.people.slice(0, 1) }, { ...all, path: 'src' })).toBe('Last active: Ann. Last active place: flask.')
+    expect(headlineText({ ...answer, places: [] }, { ...all, path: 'README' })).toBe('Last active: Ann and Bob (bob@x.org).')
+    expect(subText(answer, all)).toBe('3 people made 200 contributions in flask.')
   })
-  it('names the top two with their shares', () => {
-    expect(subText(h, { path: '' })).toBe('Most by a (75%), then b (25%).')
-    expect(subText({ ...h, top: [h.top[0]!] }, { path: '' })).toBe('All by a.')
+  it('says when a period ends, by its last moment', () => {
+    expect(headlineText(answer, { ...all, period })).toBe('Last active up to Mar 2021: Ann and Bob (bob@x.org). Last active place: src/flask.')
+    expect(headlineText(answer, { ...all, author: cat, period })).toBe('Up to Mar 2021, Cat was last active in src/flask')
+    expect(subText(answer, { ...all, period })).toBe('3 people made 200 contributions in flask, 2020 to 2021.')
   })
-  it('names the place and busiest year of one person', () => {
-    expect(subText(h, { author: top[0]!, path: 'src' })).toBe('Most in flask. Busiest year: 2013.')
-    expect(subText({ ...h, contributions: 0 }, { path: '' })).toMatch(/^Nothing here/)
+  it('says where one person was last active, then their total and busiest year', () => {
+    expect(headlineText(answer, { ...all, author: cat, path: 'src' })).toBe('Cat was last active in flask')
+    expect(headlineText({ ...answer, places: [] }, { ...all, author: cat })).toBe('Cat was last active in flask')
+    expect(subText(answer, { ...all, author: cat, path: 'src' })).toBe('200 contributions in src. Busiest year: 2013.')
+  })
+  it('says when there is nothing', () => {
+    expect(headlineText(none, all)).toBe('0 people made 0 contributions in flask')
+    expect(headlineText(none, { ...all, author: cat })).toBe('Cat made 0 contributions in flask')
+    expect(subText(none, all)).toMatch(/^Nothing here/)
+    expect(lines(none, { ...all, author: cat })).toEqual(['Cat', 'Nothing here. Clear a choice to see more.', '0 contributions'])
   })
   it('fits three one-line slots, where only names may be cut', () => {
-    const text = (parts: { text: string }[]) => parts.map((p) => p.text).join('')
-    const [big, where, detail] = slotLines(h, { path: '', repo: 'flask', period: { from: 0, to: 1 } })
-    expect([big, text(where), text(detail)]).toEqual(['200 contributions', '2 people · flask · 1970', 'a 75% · b 25%'])
-    expect(detail.filter((p) => p.name).map((p) => p.text)).toEqual(['a', 'b'])
-    const [, mine, place] = slotLines(h, { author: top[0]!, path: 'src', repo: 'flask' })
-    expect([text(mine), text(place)]).toEqual(['a · src', 'Most in flask · Busiest 2013'])
-    expect(text(slotLines({ ...h, contributions: 0 }, { path: '', repo: 'flask' })[2])).toMatch(/^Nothing here/)
+    expect(lines(answer, all)).toEqual(['Ann and Bob (bob@x.org)', 'Last active · src/flask', '3 people · 200 contributions'])
+    expect(lines(answer, { ...all, period })[1]).toBe('Last active up to Mar 2021 · src/flask')
+    expect(lines(answer, { ...all, author: cat, path: 'src' })).toEqual(['Cat', 'Last active · flask', '200 contributions · Busiest 2013'])
+    expect(slotLines(answer, all).flat().filter((p) => p.name).map((p) => p.text)).toEqual(['Ann', 'Bob (bob@x.org)', 'src/flask'])
   })
 })
 
