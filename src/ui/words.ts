@@ -27,6 +27,20 @@ export function matching<R extends { name: string; up?: boolean }>(rows: R[], te
   return part ? rows.filter((r) => r.up || r.name.toLowerCase().includes(part)) : rows
 }
 
+/** A row kept in its place after it has gone. */
+export type Held<R> = R & { gone?: boolean }
+
+/** `rows` in the order of the keys of `before`, new ones at the end. One that is gone keeps its place and cannot be picked. */
+export function keepOrder<R extends { key: string; pick(): void }>(before: Held<R>[], rows: R[]): Held<R>[] {
+  const left = new Map(rows.map((r) => [r.key, r]))
+  const kept = before.map((old) => {
+    const row = left.get(old.key)
+    left.delete(old.key)
+    return row ?? { ...old, gone: true, pick() {} }
+  })
+  return [...kept, ...left.values()]
+}
+
 /** Whether one of the changed Paths is the row's Path or under it. */
 export const touches = (changed: readonly string[], row: string) => changed.some((path) => path === row || path.startsWith(row + '/'))
 

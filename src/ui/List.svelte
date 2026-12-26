@@ -23,7 +23,8 @@
   import { DURATION } from '../effects'
   import Name from './Name.svelte'
   import { sheet } from './sheet.svelte.ts'
-  import { matching, touches } from './words.ts'
+  import { view } from './state.svelte.ts'
+  import { type Held, keepOrder, matching, touches } from './words.ts'
 
   let {
     rows,
@@ -60,24 +61,63 @@
   let top = $state(0)
   let height = $state(300)
   let focused = $state(false)
-  let chosen = $state(-1)
+  /** The key of the row the keyboard is on, so that it stays on it when the order changes. */
+  let chosen = $state<string>()
   let query = $state('')
   let field = $state<HTMLInputElement>()
 
   /** The field shows by all the rows, not those found, and stays while it holds a text. */
   const searchable = $derived(rows.length > 20 || query !== '')
   const fielded = $derived(searchable && (!fold || sheet.finding))
-  const found = $derived(matching(rows, query))
+  // A row is picked by where it is, so the order is kept under a mouse and under a pointer that is down.
+  let over = $state(false)
+  let pressed = $state(false)
+  let release: ReturnType<typeof setTimeout> | undefined
+
+  function press() {
+    clearTimeout(release)
+    pressed = true
+  }
+
+  function lift() {
+    if (!pressed) return
+    clearTimeout(release)
+    // A while later, as the click of a tap can come after the pointer is up.
+    release = setTimeout(() => (pressed = false), 300)
+  }
+
+  // A list that goes away does not say that the mouse left.
+  $effect(() => {
+    if (!box) over = false
+  })
+
+  /** The rows as last shown, what they were sorted for, and when. */
+  let kept: { for: string; at: number; rows: Held<Row>[] } = { for: '', at: 0, rows: [] }
+  const ordered = $derived.by(() => {
+    // A selection or a search sorts at once; while playing, the order otherwise changes at most once a second.
+    const sortedFor = JSON.stringify([view.author?.email, view.path, query])
+    const now = performance.now()
+    const due = !over && !pressed && (!view.playing || now - kept.at >= 1000)
+    if (due || sortedFor !== kept.for) kept = { for: sortedFor, at: now, rows }
+    else kept.rows = keepOrder(kept.rows, rows)
+    return kept.rows
+  })
+  const found = $derived(matching(ordered, query))
   const missed = $derived(query !== '' && found.every((r) => r.up))
 
   const marked = $derived(found.findIndex((r) => r.selected))
-  const active = $derived(Math.min(found.length - 1, chosen >= 0 ? chosen : Math.max(0, marked)))
+  const at = $derived(found.findIndex((r) => r.key === chosen))
+  const active = $derived(Math.min(found.length - 1, at >= 0 ? at : Math.max(0, marked)))
+
+  $effect(() => {
+    if (focused && at < 0) chosen = found[active]?.key
+  })
   const first = $derived(Math.max(0, Math.floor(top / ROW) - 4))
   const last = $derived(Math.min(found.length, Math.ceil((top + height) / ROW) + 4))
 
   /** For other rows: none chosen, and shown from the top. */
   function rewind() {
-    chosen = -1
+    chosen = undefined
     top = 0
     if (box) box.scrollTop = 0
   }
@@ -143,11 +183,12 @@
   })
 
   async function move(to: number) {
-    chosen = Math.min(found.length - 1, Math.max(0, to))
+    const i = Math.min(found.length - 1, Math.max(0, to))
+    chosen = found[i]?.key
     await tick()
     if (!box) return
-    if (chosen * ROW < box.scrollTop) box.scrollTop = chosen * ROW
-    else if ((chosen + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (chosen + 1) * ROW - box.clientHeight
+    if (i * ROW < box.scrollTop) box.scrollTop = i * ROW
+    else if ((i + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (i + 1) * ROW - box.clientHeight
   }
 
   /** The button goes with the selection, so the focus moves to the list. */
@@ -178,6 +219,8 @@
 {#snippet cross()}
   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.8" /></svg>
 {/snippet}
+
+<svelte:window onpointerup={lift} onpointercancel={lift} />
 
 <div class={['heads', titled && 'titled']}>
   {#if titled}<h2>{label}</h2>{/if}
@@ -232,6 +275,9 @@
     bind:clientHeight={height}
     onscroll={() => (top = box?.scrollTop ?? 0)}
     onkeydown={onKey}
+    onpointerenter={(e) => (over = e.pointerType === 'mouse')}
+    onpointerleave={() => (over = false)}
+    onpointerdown={press}
     onfocus={() => (focused = true)}
     onblur={() => (focused = false)}
     role="listbox"
@@ -246,10 +292,11 @@
         <div
           id="{label}-row-{first + i}"
           data-key={row.key}
-          class={['row', row.selected && 'selected', focused && first + i === active && 'active']}
+          class={['row', row.selected && 'selected', row.gone && 'gone', focused && first + i === active && 'active']}
           role="option"
           tabindex="-1"
           aria-selected={row.selected}
+          aria-disabled={row.gone}
           style:top="{(first + i) * ROW}px"
           onclick={row.pick}
         >
@@ -384,6 +431,10 @@
     border-bottom: 1px solid var(--color-border-subtle);
     cursor: pointer;
     outline: none;
+  }
+  .row.gone {
+    opacity: 0.4;
+    cursor: default;
   }
   .row.selected {
     background: #1d2733;
