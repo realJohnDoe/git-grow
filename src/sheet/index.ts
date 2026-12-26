@@ -22,7 +22,7 @@ const RECENT = 100
 export function heightsFor({ screen, stage, when, bar }: Sizes): Heights {
   // The whole tree, or on a low screen, such as a phone on its side, some of the headline too.
   const full = Math.max(bar, Math.min(screen - when, bar + Math.max(stage, 240)))
-  // Keeps two fifths of the tree in view, or enough for its buttons and the details panel.
+  // Keeps two fifths of the tree in view, or enough for its buttons and some of it below them.
   const half = Math.min(full, bar + Math.max(0, stage - Math.max(120, 0.42 * stage)))
   return { down: bar, half, full }
 }

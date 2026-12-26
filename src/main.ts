@@ -16,6 +16,7 @@ import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './s
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
+import { screen } from './ui/screen.svelte.ts'
 import { actions, shown, view } from './ui/state.svelte.ts'
 import { colorFor, parentOf, rgb } from './ui/words.ts'
 import { filling, out, step } from './zoom'
@@ -200,6 +201,8 @@ function ask() {
   const start = performance.now()
   const selection = selected()
   shown.answer = contributions.query(selection)
+  // At the end of the period, as the tree may not be there yet.
+  shown.changed = view.path ? lastChange(view.path, view.timeline!.commitAt(view.period ? view.period.to - 1 : view.timeline!.end)) : undefined
   find()
   fileHeat = heatOf(selection)
   dirHeat = dirHeatOf(selection)
@@ -275,11 +278,32 @@ function writeAtRest() {
   resting = setTimeout(() => !view.playing && write('same'), REST_MS)
 }
 
+/** Whether a Path is that of a File: at the Commit shown, or if nothing is there, at any. */
+function isFile(path: string) {
+  const { directories, find } = motion.layout
+  const id = find(path)
+  return id < 0 ? filePaths.has(path) : id >= directories
+}
+
+/** A File has nothing under it, so selecting one opens Who. Without it, the tab is again the one people came from. */
+function setPath(path: string) {
+  if (path === view.path) return
+  view.path = path
+  view.file = isFile(path)
+  if (view.file && view.tab === 'where') {
+    view.tab = 'who'
+    view.sent = true
+  } else if (!view.file && view.sent) {
+    view.tab = 'where'
+    view.sent = false
+  }
+}
+
 function choose(author: Author | undefined, path: string) {
   settle()
   if (path !== view.path) flyFromHere()
   view.author = author
-  view.path = path
+  setPath(path)
   info = undefined
   ask()
   write('new')
@@ -321,6 +345,7 @@ actions.showTree = () => {
   if (view.path) choose(view.author, '')
   else flyFromHere()
 }
+actions.goBack = flyFromHere
 actions.reset = () => {
   flyFromHere()
   // One entry for both, and before the Timeline moves, so that Back also undoes that.
@@ -399,9 +424,7 @@ const wholeTree = (now: number, width: number, height: number) => frame({ x: 0, 
 /** The Camera that shows the selected Directory, or the one of the selected File; else, also while it does not exist, the whole tree. */
 function look({ xy, radii }: Circles, now: number, width: number, height: number) {
   const layout = built!
-  const found = view.path ? layout.find(view.path) : -1
-  const isFile = found < 0 ? filePaths.has(view.path) : found >= layout.directories
-  const id = view.path ? layout.find(isFile ? parentOf(view.path) : view.path) : -1
+  const id = view.path ? layout.find(isFile(view.path) ? parentOf(view.path) : view.path) : -1
   inside = id > 0 ? layout.paths[id]! : ''
   if (inside !== aimed && !reducedMotion.matches) flight.go(now)
   aimed = inside
@@ -445,7 +468,9 @@ function drawNow() {
   // One finger scrolls the page at the normal zoom and pans the tree once zoomed in. Read when a finger goes down.
   app.canvas.style.touchAction = k > 1 || inside ? 'none' : 'pan-y'
   view.moved = k !== 1 || gestures.view.x !== 0 || gestures.view.y !== 0
-  view.up = inside && out(built!, inside)
+  // In the wide layout Where has a row that leads up from a File; elsewhere this is the only way up.
+  const from = screen.wide ? inside : view.path
+  view.up = from && out(built!, from)
   // So that the buttons are there for the names to keep off.
   flushSync()
   scene.place(at, root.x, root.y, scale, effects.live(now), now)
@@ -493,7 +518,7 @@ function drawNames(width: number, height: number, origin: Point, scale: number) 
   for (const b of stage.querySelectorAll<HTMLElement>('.whole'))
     taken.push({ x0: b.offsetLeft - GAP, y0: 0, x1: b.offsetLeft + b.offsetWidth + GAP, y1: b.offsetTop + b.offsetHeight + GAP })
   // The panel of a selection stays, but one for the Node under the mouse must not push names about.
-  const bottom = (view.path ? Math.min(height, panelTop) : height) - cover
+  const bottom = (screen.wide && view.path ? Math.min(height, panelTop) : height) - cover
   for (const label of labels.values()) label.visible = false
   labelled = placeNames(built!, placed.circles, origin, scale, { width, height, bottom, taken }, measureName)
   for (const { path, text, size, box } of labelled) {
@@ -533,23 +558,27 @@ function topAuthor(path: string): string | undefined {
   return topOf.name
 }
 
-/** A Node's Path, the Commit Date of the last Change to it or anything under it, and its top Author. */
-function describe(path: string): string {
-  if (!history) return ''
-  const index = view.index
-  const file = history.filesAt(index).find((f) => f.path === path)
-  let last: Date | undefined
-  for (let i = index; i >= 0 && !last; i--) {
-    const hit = history.changesAt(i).some((c) => (file ? c.file === file.id : !path || c.path === path || c.path.startsWith(`${path}/`)))
-    if (hit) last = history.commits[i]!.date
+/** The Commit Date of the last Change up to the Commit `index` to what is at a Path or anything under it. */
+function lastChange(path: string, index: number): string | undefined {
+  const { filesAt, changesAt, commits } = history!
+  const file = filesAt(index).find((f) => f.path === path)
+  for (let i = index; i >= 0; i--) {
+    const hit = changesAt(i).some((c) => (file ? c.file === file.id : !path || c.path === path || c.path.startsWith(`${path}/`)))
+    if (hit) return commits[i]!.date.toISOString().slice(0, 10)
   }
-  const date = last ? ` · last changed ${last.toISOString().slice(0, 10)}` : ''
-  const by = topAuthor(path)
-  return `${path || '(root)'}\n${file ? 'File' : 'Directory'}${date}${by ? ` · lately ${by}` : ''}`
 }
 
+/** A Node's Path, when it was last changed, and its top Author. */
+function describe(path: string): string {
+  const last = lastChange(path, view.index)
+  const date = last ? ` · last changed ${last}` : ''
+  const by = topAuthor(path)
+  return `${path || '(root)'}\n${isFile(path) ? 'File' : 'Directory'}${date}${by ? ` · lately ${by}` : ''}`
+}
+
+/** On a phone, on its side too, the lines under the headline say what is selected; what is under a mouse is said wherever there is room. */
 function showPanel() {
-  const path = hovered ?? (view.path || undefined)
+  const path = screen.phone ? undefined : (hovered ?? ((screen.wide && view.path) || undefined))
   if (path === undefined) {
     panel.hidden = true
     return
@@ -671,7 +700,7 @@ function select({ path = '', author, until: end = Infinity }: Link): number {
   const timeline = view.timeline!
   const known = filePaths.has(path) || [...filePaths].some((file) => file.startsWith(path + '/'))
   view.author = author === undefined ? undefined : contributions!.linked(author)
-  view.path = known ? path : ''
+  setPath(known ? path : '')
   const time = end >= timeline.start && end < timeline.end ? end : timeline.end
   view.period = until(timeline, time)
   view.playing = false

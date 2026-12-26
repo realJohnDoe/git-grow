@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Answer } from '../contributions'
-import { headlineText, keepOrder, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
+import { headlineText, keepOrder, lastPart, matching, parentOf, periodText, namePieces, nameAndEmail, shortPath, slotLines, subText, touches } from './words.ts'
 
 describe('namePieces', () => {
   it('keeps the domain of a shared name apart, and leaves other names whole', () => {
@@ -20,6 +20,7 @@ describe('paths and dates', () => {
   it('finds parents and short names', () => {
     expect(parentOf('src/flask')).toBe('src')
     expect(parentOf('src')).toBe('')
+    expect([lastPart('src/flask'), lastPart('src'), lastPart('')]).toEqual(['flask', 'src', ''])
     expect(shortPath('src/flask/json', 'src/flask')).toBe('json')
     expect(shortPath('docs', 'src')).toBe('docs')
   })
@@ -63,12 +64,17 @@ describe('words', () => {
     expect(headlineText(none, { ...all, author: cat })).toBe('Cat made 0 contributions in flask')
     expect(subText(none, all)).toMatch(/^Nothing here/)
     expect(lines(none, { ...all, author: cat })).toEqual(['Cat', 'Nothing here. Clear a choice to see more.', '0 contributions'])
+    expect(lines(none, { ...all, path: 'src' })).toEqual(['Nobody', 'src', 'Nothing here. Clear a choice to see more.'])
   })
   it('fits three one-line slots, where only names may be cut', () => {
     expect(lines(answer, all)).toEqual(['Ann and Bob (bob@x.org)', 'Last active · src/flask', '3 people · 200 contributions'])
     expect(lines(answer, { ...all, period })[1]).toBe('Last active up to Mar 2021 · src/flask')
-    expect(lines(answer, { ...all, author: cat, path: 'src' })).toEqual(['Cat', 'Last active · flask', '200 contributions · Busiest 2013'])
+    expect(lines(answer, { ...all, author: cat })).toEqual(['Cat', 'Last active · src/flask', '200 contributions · Busiest 2013'])
     expect(slotLines(answer, all).flat().filter((p) => p.name).map((p) => p.text)).toEqual(['Ann', 'Bob (bob@x.org)', 'src/flask'])
+  })
+  it('has the selected Path and its last Change in those slots', () => {
+    expect(lines(answer, { ...all, path: 'src', period, changed: '2021-03-01' })).toEqual(['Ann and Bob (bob@x.org)', 'src', 'Changed 2021-03-01 · 200 contributions'])
+    expect(lines(answer, { ...all, path: 'src', author: cat })).toEqual(['Cat', 'src', '200 contributions'])
   })
 })
 

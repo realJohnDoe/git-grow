@@ -103,7 +103,8 @@
   const ordered = $derived.by(() => {
     const current = (query && elsewhere) || rows
     // A selection or a search sorts at once; while playing, the order otherwise changes at most once a second.
-    const sortedFor = JSON.stringify([view.author?.email, view.path, query])
+    // So does the row that leads up, which comes and goes with the tree.
+    const sortedFor = JSON.stringify([view.author?.email, view.path, query, current[0]?.up])
     const now = performance.now()
     const due = !over && !pressed && (!view.playing || now - kept.at >= 1000)
     if (due || sortedFor !== kept.for) kept = { for: sortedFor, at: now, rows: current }
