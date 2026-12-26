@@ -102,7 +102,8 @@ function totalText(a: Answer, o: Asked): string {
 }
 
 /** One Author's name, or two. */
-const names = (authors: Author[]) => authors.slice(0, 2).flatMap((a, i): Part[] => (i ? [{ text: ' and ' }, name(a.name)] : [name(a.name)]))
+const names = (authors: Author[], text = (a: Author) => a.name) =>
+  authors.slice(0, 2).flatMap((a, i): Part[] => (i ? [{ text: ' and ' }, name(text(a))] : [name(text(a))]))
 
 /**
  * The headline: who was last active and where, as the first rows of Who and Where say. Heat never reaches
@@ -131,7 +132,7 @@ export function subText(a: Answer, o: Asked): string {
 
 /**
  * The pieces of a name that is cut short each on its own: an Author's name, the local part and the domain of the
- * email that follows it where names collide. On one line the email is cut from its end before the name.
+ * email that follows it where names collide. On a shared line the email is cut from its end before the name.
  */
 export const namePieces = (name: string): string[] => /^(.*?)( \(.*)(@[^@]*\))$/.exec(name)?.slice(1) ?? [name]
 
@@ -139,6 +140,15 @@ export const namePieces = (name: string): string[] => /^(.*?)( \(.*)(@[^@]*\))$/
 export function nameAndEmail(name: string): { name: string; email?: string } {
   const [first = name, ...rest] = namePieces(name)
   return rest.length ? { name: first, email: rest.join('').slice(2, -1) } : { name }
+}
+
+/** An Author's name without the email, and what tells them apart where several share it. */
+export const shortName = ({ name, tag }: Author) => ({ name: tag ? nameAndEmail(name).name : name, tag })
+
+/** An Author on a line shared with others: one piece, so that it is cut once at most. */
+const brief = (a: Author) => {
+  const { name: bare, tag } = shortName(a)
+  return tag ? `${bare} (${tag})` : bare
 }
 
 /**
@@ -151,12 +161,12 @@ export function slotLines(a: Answer, o: Asked): [Part[], Part[], Part[]] {
   const total = count(contributions, 'contribution')
   const path: Part[] = [{ text: o.path, path: true }]
   if (!contributions) {
-    const who = o.author ? [name(o.author.name)] : [{ text: 'Nobody' }]
+    const who = o.author ? [name(brief(o.author))] : [{ text: 'Nobody' }]
     const nothing = [{ text: 'Nothing here. Clear a choice to see more.' }]
     return o.path ? [who, path, nothing] : [who, nothing, [{ text: total }]]
   }
   const when = upTo(o.period)
-  const people = names(o.author ? [o.author] : persons(a))
+  const people = names(o.author ? [o.author] : persons(a), brief)
   const who = people.length ? people : [{ text: 'Only bots' }]
   if (o.path) return [who, path, [{ text: `${o.changed ? `Changed ${o.changed} · ` : ''}${total}` }]]
   const [first] = a.places
