@@ -10,6 +10,7 @@ import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type He
 import { loadHistory, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
+import { readLink, writeLink, type Link } from './link'
 import { placeNames, type Name, type NameSize } from './names'
 import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './select'
 import { advance, buildTimeline, type Period, type Timeline } from './timeline'
@@ -19,8 +20,30 @@ import { actions, shown, view } from './ui/state.svelte.ts'
 import { colorFor, parentOf, rgb } from './ui/words.ts'
 import { filling, out, step } from './zoom'
 
+/** An own History File. It is only in memory, so that an address or a reload never has it. */
+interface Own {
+  name: string
+  read: () => Promise<unknown>
+}
+/** What an entry of the browser's history shows: an own History File, or else the Example Repo of the link. */
+interface Target {
+  link: Link
+  own?: Own
+}
+/** The entries with an own History File, by the key in the entry's state: their addresses say nothing of it. */
+const ownEntries = new Map<number, Target>()
+
+/** What the browser's current history entry shows. A link to an unknown repository opens the first one. */
+function targetNow(): Target {
+  const own = ownEntries.get((window.history.state as { own?: number } | null)?.own ?? NaN)
+  if (own) return own
+  const link = readLink(location.hash.slice(1))
+  if (!link.repo) return { link: { ...link, repo: __EXAMPLES__[0]?.name } }
+  return { link: __EXAMPLES__.some(({ name }) => name === link.repo) ? link : { repo: __EXAMPLES__[0]?.name } }
+}
+
 // Before the first paint, as Pixi takes a while to start.
-view.loading = __EXAMPLES__[0]?.name
+view.loading = targetNow().link.repo
 mount(Controls, { target: document.querySelector('#ui')! })
 /** The top left of the colour key, which on a phone is in the canvas's bottom right corner. */
 let key: Point = { x: Infinity, y: Infinity }
@@ -193,12 +216,60 @@ function uncover() {
   else flyFromHere()
 }
 
+/** The own History File shown, if it is not an Example Repo. */
+let own: Own | undefined
+/** The link last written for what is shown, or `undefined` while the browser's current history entry is not for it. */
+let written: string | undefined
+/** What the browser's current history entry shows is still being loaded, over what was there before. */
+let opening = true
+
+const linkNow = (): Link => ({
+  repo: view.repo,
+  path: view.path,
+  author: view.author && contributions!.linkName(view.author.email),
+  until: view.time < view.timeline!.end ? view.time : undefined,
+})
+
+/** Writes what is shown to the browser's history, as a new entry or over the current one. */
+function write(entry: 'new' | 'same') {
+  if (!view.timeline || opening) return
+  const link = linkNow()
+  const text = writeLink(link)
+  if (text === written) return
+  const page = location.pathname + location.search
+  let state: { own: number } | null = null
+  if (own) {
+    // Random, as an entry from before a reload can still have a key.
+    state = { own: Math.random() }
+    ownEntries.set(state.own, { link, own })
+  }
+  const url = own ? page : `${page}#${text}`
+  if (entry === 'new' || written === undefined) window.history.pushState(state, '', url)
+  else window.history.replaceState(state, '', url)
+  written = text
+}
+
+/** Brings the current entry up to date before a new one, as the Timeline may have moved since. */
+function settle() {
+  if (written !== undefined) write('same')
+}
+
+/** How long the Timeline is still before its place is written: browsers limit how often that may be done. */
+const REST_MS = 500
+let resting: ReturnType<typeof setTimeout> | undefined
+function writeAtRest() {
+  clearTimeout(resting)
+  resting = setTimeout(() => !view.playing && write('same'), REST_MS)
+}
+
 function choose(author: Author | undefined, path: string) {
+  settle()
   if (path !== view.path) flyFromHere()
   view.author = author
   view.path = path
   info = undefined
   ask()
+  write('new')
 }
 
 actions.pickAuthor = (author) => choose(author.email === view.author?.email ? undefined : author, view.path)
@@ -231,15 +302,17 @@ actions.moveEnd = (time) => {
   seek(end)
   behind = true
   dirty = true
+  writeAtRest()
 }
 actions.showTree = () => {
   if (view.path) choose(view.author, '')
   else flyFromHere()
 }
 actions.reset = () => {
-  actions.showTree()
-  if (view.timeline) actions.moveEnd(view.timeline.end)
+  flyFromHere()
+  // One entry for both, and before the Timeline moves, so that Back also undoes that.
   choose(undefined, '')
+  if (view.timeline) actions.moveEnd(view.timeline.end)
 }
 
 /** While playing, how often the period and the lists catch up with the tree. */
@@ -264,6 +337,7 @@ actions.toggle = () => {
   if (view.playing) {
     view.playing = false
     follow()
+    writeAtRest()
     return
   }
   if (behind) follow()
@@ -285,7 +359,9 @@ function play(ms: number) {
   if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return
   waited = 0
   follow()
-  if (done) view.playing = false
+  if (!done) return
+  view.playing = false
+  writeAtRest()
 }
 
 // Only what is selected is counted, so with a selection every lit Node is part of it.
@@ -577,7 +653,22 @@ canvas.addEventListener(
   { passive: false },
 )
 
-function show(json: unknown) {
+/** Selects what a link says, leaving out what is not in the repository. Returns the end of its Period, where the tree is to be shown. */
+function select({ path = '', author, until: end = Infinity }: Link): number {
+  const timeline = view.timeline!
+  const known = filePaths.has(path) || [...filePaths].some((file) => file.startsWith(path + '/'))
+  view.author = author === undefined ? undefined : contributions!.linked(author)
+  view.path = known ? path : ''
+  const time = end >= timeline.start && end < timeline.end ? end : timeline.end
+  view.period = until(timeline, time)
+  view.playing = false
+  behind = false
+  info = undefined
+  ask()
+  return time
+}
+
+function show(json: unknown, link: Link) {
   history = loadHistory(json)
   framed = cover
   hovered = built = info = topOf = aimed = undefined
@@ -589,19 +680,13 @@ function show(json: unknown) {
   heatOf = buildHeat(history, contributions)
   dirHeatOf = buildDirHeat(history, contributions)
   shown.opened++
-  view.author = undefined
-  view.path = ''
-  view.period = undefined
   gestures.reset()
-  view.playing = false
-  behind = false
-  ask()
+  view.timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
+  const time = select(link)
   mark('parse-done')
-  const timeline = buildTimeline(history.commits.map((c) => c.date.getTime()))
-  view.timeline = timeline
   view.total = history.commits.length
   view.index = -2 // so the first seek always lays out
-  seek(timeline.end, -Infinity)
+  seek(time, -Infinity)
   // Utility priority runs after the renderer, so this is when the frame is on screen.
   app.ticker.addOnce(() => mark('first-frame'), undefined, UPDATE_PRIORITY.UTILITY)
 }
@@ -629,57 +714,98 @@ view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${
 /** Counts the choices: only the latest one counts, so one that answers late is ignored. */
 let latest = 0
 
-/** Reads and shows a History File, or says that it could not. The old view stays whole until it has loaded. */
-async function load(repo: string, name: string, read: () => Promise<unknown>) {
+/** Reads and shows a repository, or says that it could not. The old view stays whole until it has loaded. */
+async function load(target: Target, entry: 'new' | 'same') {
   const choice = ++latest
+  const { link } = target
+  const repo = target.own ? OWN : link.repo!
+  const name = target.own?.name ?? repo
+  // What the current entry shows is given up for a new one.
+  if (entry === 'new') opening = false
   view.loading = repo || undefined
   try {
-    const json = await read()
+    const json = await (target.own ? target.own.read() : readExample(repo))
     if (choice !== latest) return
-    show(json)
+    if (entry === 'new') settle()
+    show(json, link)
+    written = undefined
+    own = target.own
     view.repo = repo
     view.repoName = repo || name.replace(/(\.history)?\.json$/, '')
     view.error = undefined
+    opening = false
+    if (entry === 'new') write('new')
+    else written = writeLink(linkNow())
   } catch (e) {
     if (choice !== latest) return
     console.error(e)
     view.error = { name, own: repo === OWN }
+    opening = false
   }
   view.loading = undefined
 }
 
-async function showFile(file: File | undefined) {
-  if (file) await load(OWN, file.name, async () => JSON.parse(await file.text()))
+function showFile(file: File | undefined) {
+  if (!file) return
+  // A copy, as Back can ask for it again after the file has been made anew.
+  let copy: Blob | undefined
+  const read = async (): Promise<unknown> => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text())
+  void load({ link: {}, own: { name: file.name, read } }, 'new')
 }
 
-async function showExample(name: string) {
-  await load(name, name, async () => {
-    mark('fetch-start')
-    const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const json: unknown = await res.json()
-    mark('fetch-done')
-    return json
-  })
+async function readExample(name: string): Promise<unknown> {
+  mark('fetch-start')
+  const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const json: unknown = await res.json()
+  mark('fetch-done')
+  return json
+}
+
+/** Gives up what is loading. */
+function stay() {
+  latest++
+  view.loading = undefined
+  opening = false
+}
+
+/** Shows what the browser's current history entry says. */
+async function open() {
+  const target = targetNow()
+  clearTimeout(resting)
+  written = undefined
+  if (!view.timeline || target.own !== own || (!own && target.link.repo !== view.repo)) {
+    opening = true
+    return load(target, 'same')
+  }
+  stay()
+  view.error = undefined
+  if ((target.link.path ?? '') !== view.path) flyFromHere()
+  seek(select(target.link))
+  written = writeLink(linkNow())
 }
 
 actions.openRepo = (name) => {
-  if (name !== view.repo) return void showExample(name)
-  // Back to what is shown: gives up what is loading.
-  latest++
-  view.loading = undefined
+  if (name === view.repo) {
+    // Back to what is shown, which the current entry may not be for.
+    stay()
+    write('new')
+  } else if (written === undefined && targetNow().link.repo === name) void open()
+  else void load({ link: { repo: name } }, 'new')
 }
+// Back and Forward, and a link pasted over the address.
+window.addEventListener('popstate', () => void open())
 actions.chooseFile = () => {
   // So that choosing the same file again, after making it anew, reads it again.
   picker.value = ''
   picker.click()
 }
-picker.addEventListener('change', () => void showFile(picker.files?.[0]))
+picker.addEventListener('change', () => showFile(picker.files?.[0]))
 // Dropped files are read in the browser and never uploaded.
 window.addEventListener('dragover', (e) => e.preventDefault())
 window.addEventListener('drop', (e) => {
   e.preventDefault()
-  void showFile(e.dataTransfer?.files[0])
+  showFile(e.dataTransfer?.files[0])
 })
 
 startFps()
@@ -703,4 +829,4 @@ if (probe) {
     },
   })
 }
-if (__EXAMPLES__[0]) await showExample(__EXAMPLES__[0].name)
+if (__EXAMPLES__[0]) await open()

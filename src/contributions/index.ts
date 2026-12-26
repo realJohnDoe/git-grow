@@ -77,6 +77,10 @@ export interface Answer {
 export interface Contributions {
   /** The Author with this email, who must have a Contribution. */
   author(email: string): Author
+  /** What a link calls the Author with this email: their name, and only where others share it the email. */
+  linkName(email: string): string
+  /** The Author a link means, if there is one. A name that several share means none of them. */
+  linked(name: string): Author | undefined
   query(selection: Selection): Answer
   /**
    * Says of a File whether all its work counts for the Path, because it is there at the end of the
@@ -199,7 +203,15 @@ export function buildContributions(history: History): Contributions {
   // Over the whole repository, so that a name does not change with the selection.
   const named = new Map<string, number>()
   for (const { name } of authors.values()) bump(named, name)
-  for (const a of authors.values()) if (named.get(a.name)! > 1) a.name += ` (${a.email})`
+  const byLinkName = new Map<string, Author>()
+  const linkNames = new Map<string, string>()
+  for (const a of authors.values()) {
+    const shared = named.get(a.name)! > 1
+    const link = shared || !a.name ? a.email : a.name
+    byLinkName.set(link, a)
+    linkNames.set(a.email, link)
+    if (shared) a.name += ` (${a.email})`
+  }
   /** The Authors, most Contributions first, and the place of each in that order. */
   const ranked = [...byAuthor].sort(([a, m], [b, n]) => n.length - m.length || (a < b ? -1 : 1)).map(([email]) => email)
   const rank = new Map(ranked.map((email, i) => [email, i]))
@@ -350,6 +362,8 @@ export function buildContributions(history: History): Contributions {
 
   return {
     author: (email) => authors.get(email)!,
+    linkName: (email) => linkNames.get(email)!,
+    linked: (name) => byLinkName.get(name) ?? authors.get(name),
     holds(path, period) {
       const { isUnder } = inside(path)
       const atEnd = period ? pathsAt(endOf(period)) : final
