@@ -5,7 +5,7 @@ import { Flight, frame, MARGIN } from './camera'
 import { isDrawn, shows } from './detail'
 import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
-import { buildContributions, type Author, type Contributions } from './contributions'
+import { buildContributions, leads, type Author, type Contributions } from './contributions'
 import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type HeatAt, weigher } from './heat'
 import { loadHistory, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
@@ -509,27 +509,27 @@ function drawNames(width: number, height: number, origin: Point, scale: number) 
 /** The last answer of `topAuthor`, kept while only the Commit shown changes, as playing does often. */
 let topOf: { key: string; name?: string } | undefined
 
-/** The name of who has the largest share of the Heat of a Path, at the end of the selected period. */
+/** The name of who has the largest share of the Heat of a Path, a bot only if no person worked there, at the end of the selected period. */
 function topAuthor(path: string): string | undefined {
   const period = view.period
   const key = `${period?.from}:${period?.to}:${path}`
   if (topOf?.key === key) return topOf.name
   const weight = weigher(history!)
   const end = period ? period.to - 1 : view.timeline!.end
-  const shares = new Map<string, { email: string; heat: number }>()
-  let top: { email: string; heat: number } | undefined
+  const shares = new Map<string, { author: Author; heat: number }>()
+  let top: { author: Author; heat: number } | undefined
   let previous: unknown
   contributions?.work({ path, period }, (c) => {
     // Visited once per File, and also after the end.
     const time = c.date.getTime()
     if (c === previous || time > end) return
     previous = c
-    const who = shares.get(c.email) ?? { email: c.email, heat: 0 }
+    const who = shares.get(c.email) ?? { author: contributions!.author(c.email), heat: 0 }
     shares.set(c.email, who)
     who.heat += weight(time)
-    if (!top || who.heat > top.heat) top = who
+    if (!top || leads(who, top)) top = who
   })
-  topOf = { key, name: top && contributions!.author(top.email).name }
+  topOf = { key, name: top?.author.name }
   return topOf.name
 }
 

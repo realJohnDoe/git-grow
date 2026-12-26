@@ -7,7 +7,7 @@
   import { screen } from './screen.svelte.ts'
   import { lifted, sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
-  import { colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
+  import { agentText, colorFor, count, nameAndEmail, namePieces, parentOf, shortPath } from './words.ts'
 
   /** The page, which is what scrolls on a screen too low for everything. */
   const { page }: { page: HTMLElement | undefined } = $props()
@@ -17,7 +17,7 @@
   const years = (list: number[]) => (list.length === 1 ? String(list[0]) : `${list[0]} to ${list[1]}`)
   /** The length of a row's bar: its Heat, which the rows are sorted by, next to the highest. */
   const bars = (rows: { heat: number }[]) => {
-    const max = rows[0]?.heat || 1
+    const max = rows.reduce((max, r) => Math.max(max, r.heat), 0) || 1
     // A Directory that holds only another one has the row of that one, so its own Heat can be higher.
     return (heat: number) => Math.min(100, Math.max(2, (100 * heat) / max))
   }
@@ -30,10 +30,13 @@
       const last = p.last.getUTCFullYear()
       const at = p.place ? `, mostly ${shortPath(p.place, view.path)}` : ''
       const { name, email } = nameAndEmail(p.author.name)
+      const sub = email ?? years(first === last ? [first] : [first, last]) + at
+      const agents = agentText(p.agents)
       return {
         key: p.author.email,
         name,
-        sub: email ?? years(first === last ? [first] : [first, last]) + at,
+        ...(agents ? { sub: `${agents} · `, by: sub } : { sub }),
+        bot: p.author.bot,
         n: p.contributions.toLocaleString('en-US'),
         bar: scale(p.heat),
         color: colorFor(view.author?.email === p.author.email),
@@ -54,8 +57,8 @@
     if (!answer) return []
     const scale = bars(answer.places)
     // A name with an email is long, so the number of people makes way for it.
-    const recent = (people: number, by: string) =>
-      people === 1 ? 'Only ' : namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
+    const recent = (people: number, bots: number, by: string) =>
+      people + bots === 1 ? 'Only ' : people < 2 || namePieces(by).length > 1 ? 'Lately ' : `${people.toLocaleString('en-US')} people, lately `
     const rows = answer.places.map((p) => ({
       key: p.path,
       name: shortPath(p.path, view.path) + (p.kind === 'directory' ? '/' : ''),
@@ -63,7 +66,7 @@
         ? p.kind === 'directory'
           ? count(p.files, 'file')
           : 'file'
-        : recent(p.people, p.top.name),
+        : recent(p.people, p.bots, p.top.name),
       by: view.author ? undefined : p.top.name,
       n: p.contributions.toLocaleString('en-US'),
       bar: scale(p.heat),

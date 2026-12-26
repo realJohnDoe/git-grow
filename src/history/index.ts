@@ -1,5 +1,7 @@
 /** The only module that knows the History File format. */
 
+import { isAgent, isPerson } from '../authors'
+
 export type ChangeKind = 'added' | 'modified' | 'deleted' | 'moved'
 
 export interface HistoryCommit {
@@ -41,8 +43,11 @@ export interface Contribution {
   /** The commit it was made in, which is not a Commit of the main line if a merge brought it in. */
   hash: string
   date: Date
+  /** The Author's email and name. An agent's are those of whoever merged its work, or its name for both if no person did. */
   email: string
   name: string
+  /** The name of the agent that did the work, if a person merged it. */
+  agent?: string
   /** The index of the Commit that brought it to the main line. */
   commit: number
   /** The ids of the Files. Empty when the work never reached the main line. */
@@ -78,15 +83,20 @@ function apply(files: Map<number, HistoryFileEntry>, changes: RawChange[]) {
 
 function contributionsOf(commits: RawHistory['commits']): Contribution[] {
   const all: Contribution[] = []
-  const add = ({ hash, date, email, name }: RawCommit, commit: number, files: number[]) =>
-    all.push({ hash, date: new Date(date), email, name, commit, files })
+  const add = ({ hash, date, email, name }: RawCommit, commit: number, files: number[], merger?: RawCommit) => {
+    const work = { hash, date: new Date(date), commit, files }
+    if (!isAgent(name)) all.push({ ...work, email, name })
+    else if (merger && isPerson(merger.name)) all.push({ ...work, email: merger.email, name: merger.name, agent: name })
+    // Not by its address, which can be that of a person who has work of their own.
+    else all.push({ ...work, email: name, name })
+  }
   commits.forEach((c, i) => {
     const changed = c.changes.map((ch) => ch.file)
     if (!c.merged) {
       add(c, i, changed)
       return
     }
-    for (const m of c.merged) add(m, i, m.files)
+    for (const m of c.merged) add(m, i, m.files, c)
     // The merger only did what no merged commit accounts for.
     const credited = new Set(c.merged.flatMap((m) => m.files))
     const own = changed.filter((file) => !credited.has(file))
