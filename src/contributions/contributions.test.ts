@@ -132,4 +132,12 @@ describe('two Authors who share a name', () => {
     expect(names(twins.query({ path: 'a' }).people)).toEqual(['Ann (ann@x.org)'])
     expect(twins.author('ann@y.org').name).toBe('Ann (ann@y.org)')
   })
+
+  it('are in a link by their email, and nobody else', () => {
+    expect(['ann@x.org', 'ann@y.org', 'bob@x.org'].map(twins.linkName)).toEqual(['ann@x.org', 'ann@y.org', 'Bob'])
+    for (const email of ['ann@x.org', 'ann@y.org', 'bob@x.org']) expect(twins.linked(twins.linkName(email))?.email).toBe(email)
+    // An old link by a name that has become ambiguous must not open one of them.
+    expect(twins.linked('Ann')).toBeUndefined()
+    expect(twins.linked('Eve')).toBeUndefined()
+  })
 })
