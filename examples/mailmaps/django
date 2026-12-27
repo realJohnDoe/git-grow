@@ -1,0 +1,7 @@
+# Git mailmap, applied on top of the repository's own by scripts/examples.ts.
+# Each entry says why the addresses are one person; a shared name alone is not enough.
+
+# Commits authored with the second are committed with the first.
+Tim Graham <timograham@gmail.com> <timgraham@google.com>
+# The local parts are the full name, and AUTHORS lists one person of that name.
+Mariusz Felisiak <felisiak.mariusz@gmail.com> <mariusz.felisiak@mga.com.pl>

@@ -1,0 +1,14 @@
+# Git mailmap, applied on top of the repository's own by scripts/examples.ts.
+# Each entry says why the addresses are one person; a shared name alone is not enough.
+
+# Commits authored with the first are committed with the second.
+Brian Vaughn <bvaughn@fb.com> <brian.david.vaughn@gmail.com>
+# Pull requests from the login "gaearon" carry the gmail address; the others
+# have that login or the same local part.
+Dan Abramov <dan.abramov@gmail.com> <dan.abramov@me.com>
+Dan Abramov <dan.abramov@gmail.com> <gaearon@fb.com>
+# Commits authored as acdlite@fb.com are committed from acdlite@me.com and
+# git@andrewclark.io; github@ is on the same personal domain.
+Andrew Clark <git@andrewclark.io> <acdlite@fb.com>
+Andrew Clark <git@andrewclark.io> <acdlite@me.com>
+Andrew Clark <git@andrewclark.io> <github@andrewclark.io>

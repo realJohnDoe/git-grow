@@ -1,0 +1,10 @@
+# Git mailmap, applied on top of the repository's own by scripts/examples.ts.
+# Each entry says why the addresses are one person; a shared name alone is not enough.
+
+# The same mailbox (+github), and a typo of it.
+Aaron Heckmann <aaron.heckmann@gmail.com> <aaron.heckmann+github@gmail.com>
+Aaron Heckmann <aaron.heckmann@gmail.com> <aaron.heckmann+github.com>
+# History.md credits "aheckmann" for the async view watcher committed from here.
+Aaron Heckmann <aaron.heckmann@gmail.com> <aaron@clickdummy.net>
+# Merged into the project from github.com/aheckmann/express (4a52e641).
+Aaron Heckmann <aaron.heckmann@gmail.com> <aaron.heckmann@gmacfs.com>

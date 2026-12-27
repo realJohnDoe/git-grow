@@ -1,0 +1,9 @@
+# Git mailmap, applied on top of the repository's own by scripts/examples.ts.
+# Each entry says why the addresses are one person; a shared name alone is not enough.
+
+# "dwelle" is the login in the no-reply address, and also commits from both.
+David Luzar <luzar.david@gmail.com> <5153846+dwelle@users.noreply.github.com>
+David Luzar <luzar.david@gmail.com>
+# The second address has four merges, right after the first one's run, one of
+# them fixing the changelog workflow added from the first.
+Aakansha Doshi <aakansha1216@gmail.com> <monstershome@gmail.com>

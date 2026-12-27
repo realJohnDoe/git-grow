@@ -7,7 +7,7 @@
 // or with --check byte-compares the result with the committed file.
 // `--names` prints the repo names as a JSON array (the CI matrix).
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
@@ -38,6 +38,9 @@ for (const repo of names.length ? list.filter((r) => names.includes(r.name)) : l
     const out = join(scratch, 'out.json')
     console.error(`${repo.name}: cloning ${repo.url} at ${repo.commit}`)
     execFileSync('bash', [join(root, 'scripts/clone-at-pin.sh'), repo.url, repo.commit, checkout], { stdio: 'inherit' })
+    // Merges one person's addresses; the repository's own .mailmap still counts.
+    const mailmap = join(root, 'examples/mailmaps', repo.name)
+    if (existsSync(mailmap)) execFileSync('git', ['-C', checkout, 'config', 'mailmap.file', mailmap])
     execFileSync('pnpm', ['exec', 'tsx', 'cli/main.ts', '--repo', checkout, '-o', out], { cwd: root, stdio: 'inherit' })
     const target = join(root, 'examples', `${repo.name}.history.json`)
     if (!check) writeFileSync(target, readFileSync(out))
