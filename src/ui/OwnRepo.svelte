@@ -64,6 +64,9 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
     <span role="status">{copyStatus}</span>
   </div>
   <p>Cloned git-grow before? Run <code>git pull</code> first: a History File only works with the version of git-grow that made it.</p>
+  <p>
+    One person listed twice? Add a <a href="https://git-scm.com/docs/gitmailmap" target="_blank" rel="noopener"><code>.mailmap</code></a> file to your repository that merges their addresses, and make the History File again.
+  </p>
   <p>Choose the file here or drop it anywhere on the page. It is read in your browser and never uploaded.</p>
   <form method="dialog">
     <!-- Else the dialog focuses the scrolling code block first. -->

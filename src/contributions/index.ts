@@ -19,6 +19,11 @@ export interface Author {
   email: string
   /** The name on their latest Contribution, followed by the email if another Author has the same one. */
   name: string
+  /**
+   * If another Author has the same name, what tells them apart in little room: the local part of the email
+   * without a leading number and `+`, or the domain where that is the same too.
+   */
+  tag?: string
   /** Not a person: a bot, or an agent whose work no person merged. */
   bot: boolean
 }
@@ -215,12 +220,18 @@ export function buildContributions(history: History): Contributions {
     authors.set(c.email, { email: c.email, name: c.name, bot: !isPerson(c.name) })
   })
   // Over the whole repository, so that a name does not change with the selection.
-  const named = new Map<string, number>()
-  for (const { name } of authors.values()) bump(named, name)
+  const named = new Map<string, Author[]>()
+  for (const a of authors.values()) push(named, a.name, a)
+  // Without the account number of a GitHub noreply address, which says nothing and takes the room of the name.
+  const local = ({ email }: Author) => email.split('@')[0]!.replace(/^\d+\+/, '')
+  for (const same of named.values()) {
+    if (same.length === 1) continue
+    for (const a of same) a.tag = same.some((b) => b !== a && local(b) === local(a)) ? a.email.slice(a.email.indexOf('@') + 1) : local(a)
+  }
   const byLinkName = new Map<string, Author>()
   const linkNames = new Map<string, string>()
   for (const a of authors.values()) {
-    const shared = named.get(a.name)! > 1
+    const shared = a.tag !== undefined
     const link = shared || !a.name ? a.email : a.name
     byLinkName.set(link, a)
     linkNames.set(a.email, link)

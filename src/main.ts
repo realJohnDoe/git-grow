@@ -222,6 +222,8 @@ function flyFromHere() {
   }
   aimed = undefined
   framed = cover
+  // What was under the mouse has moved away: its next move says what is there now.
+  hovered = undefined
   dirty = true
 }
 
@@ -304,7 +306,6 @@ function choose(author: Author | undefined, path: string) {
   if (path !== view.path) flyFromHere()
   view.author = author
   setPath(path)
-  info = undefined
   ask()
   write('new')
 }
@@ -537,32 +538,42 @@ function drawNames(width: number, height: number, origin: Point, scale: number) 
   if (labels.size > MAX_LABELS) dropLabels(false)
 }
 
-/** The last answer of `topAuthor`, kept while only the Commit shown changes, as playing does often. */
-let topOf: { key: string; name?: string } | undefined
+/** The last answer of `byWhom`, kept while only the Commit shown changes, as playing does often. */
+let saidBy: { key: string; text: string } | undefined
 
-/** The name of who has the largest share of the Heat of a Path, a bot only if no person worked there, at the end of the selected period. */
-function topAuthor(path: string): string | undefined {
-  const period = view.period
-  const key = `${period?.from}:${period?.to}:${path}`
-  if (topOf?.key === key) return topOf.name
+/**
+ * When the selected Author last changed a Path, or that they never did. Without one, the name of who has the
+ * largest share of its Heat, a bot only if no person worked there. Both at the end of the selected period.
+ */
+function byWhom(path: string): string {
+  const { author, period } = view
+  const key = `${author?.email}:${period?.from}:${period?.to}:${path}`
+  if (saidBy?.key === key) return saidBy.text
   const weight = weigher(history!)
   const end = period ? period.to - 1 : view.timeline!.end
   const shares = new Map<string, { author: Author; heat: number }>()
   let top: { author: Author; heat: number } | undefined
+  let last: Date | undefined
   let previous: unknown
-  contributions?.work({ path, period }, (c) => {
+  contributions?.work({ author: author?.email, path, period }, (c) => {
     // Visited once per File, and also after the end.
     const time = c.date.getTime()
     if (c === previous || time > end) return
     previous = c
+    // Oldest first.
+    last = c.date
     const who = shares.get(c.email) ?? { author: contributions!.author(c.email), heat: 0 }
     shares.set(c.email, who)
     who.heat += weight(time)
     if (!top || leads(who, top)) top = who
   })
-  topOf = { key, name: top?.author.name }
-  return topOf.name
+  let text = top ? `lately ${top.author.name}` : ''
+  if (author) text = `${author.name} ${last ? `last changed it ${day(last)}` : period ? 'had not changed it yet' : 'never changed it'}`
+  saidBy = { key, text }
+  return text
 }
+
+const day = (date: Date) => date.toISOString().slice(0, 10)
 
 /** The Commit Date of the last Change up to the Commit `index` to what is at a Path or anything under it. */
 function lastChange(path: string, index: number): string | undefined {
@@ -570,16 +581,18 @@ function lastChange(path: string, index: number): string | undefined {
   const file = filesAt(index).find((f) => f.path === path)
   for (let i = index; i >= 0; i--) {
     const hit = changesAt(i).some((c) => (file ? c.file === file.id : !path || c.path === path || c.path.startsWith(`${path}/`)))
-    if (hit) return commits[i]!.date.toISOString().slice(0, 10)
+    if (hit) return day(commits[i]!.date)
   }
 }
 
-/** A Node's Path, when it was last changed, and its top Author. */
+/** A Node's Path and, if it is there at the time shown, when it was last changed and by whom. */
 function describe(path: string): string {
-  const last = lastChange(path, view.index)
-  const date = last ? ` · last changed ${last}` : ''
-  const by = topAuthor(path)
-  return `${path || '(root)'}\n${isFile(path) ? 'File' : 'Directory'}${date}${by ? ` · lately ${by}` : ''}`
+  const head = `${path || '(root)'}\n${isFile(path) ? 'File' : 'Directory'}`
+  if (motion.layout.find(path) < 0) return `${head} · Not here on ${day(new Date(view.time))}.`
+  // With an Author selected, the last Change by anyone would read as theirs.
+  const last = view.author ? undefined : lastChange(path, view.index)
+  const by = byWhom(path)
+  return `${head}${last ? ` · last changed ${last}` : ''}${by ? ` · ${by}` : ''}`
 }
 
 /** On a phone, on its side too, the lines under the headline say what is selected; what is under a mouse is said wherever there is room. */
@@ -589,7 +602,7 @@ function showPanel() {
     panel.hidden = true
     return
   }
-  const key = `${view.index}:${view.period?.from}:${view.period?.to}:${path}`
+  const key = `${view.author?.email}:${view.index}:${view.period?.from}:${view.period?.to}:${path}`
   if (info?.key !== key) info = { key, text: describe(path) }
   panel.textContent = info.text
   panel.hidden = false
@@ -711,7 +724,6 @@ function select({ path = '', author, until: end = Infinity }: Link): number {
   view.period = until(timeline, time)
   view.playing = false
   behind = false
-  info = undefined
   ask()
   return time
 }
@@ -719,7 +731,7 @@ function select({ path = '', author, until: end = Infinity }: Link): number {
 function show(json: unknown, link: Link) {
   history = loadHistory(json)
   framed = cover
-  hovered = built = info = topOf = aimed = undefined
+  built = info = saidBy = aimed = undefined
   flight = new Flight()
   filePaths = history.paths()
   motion = new Motion(buildLayouts(filePaths))

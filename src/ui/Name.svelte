@@ -1,11 +1,14 @@
 <script lang="ts">
   import { namePieces } from './words.ts'
 
-  /** One line, cut short with an ellipsis. `flat` leaves the pieces to the flex line around them. */
+  /**
+   * One line, cut short with an ellipsis at its end. `flat` is for a line shared with others: it cuts the name
+   * and an email after it each on its own, and leaves the pieces to the flex line around them.
+   */
   const { text, flat }: { text: string; flat?: boolean } = $props()
 </script>
 
-<span class={['cut', flat && 'flat']}>{#each namePieces(text) as piece, i (i)}<span>{piece}</span>{/each}</span>
+<span class={['cut', flat && 'flat']}>{#each flat ? namePieces(text) : [text] as piece, i (i)}<span>{piece}</span>{/each}</span>
 
 <style>
   .cut {

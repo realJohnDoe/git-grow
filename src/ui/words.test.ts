@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Answer } from '../contributions'
-import { headlineText, keepOrder, lastPart, matching, parentOf, periodText, namePieces, nameAndEmail, rowLabel, shortPath, slotLines, subText, touches } from './words.ts'
+import { buildContributions, type Answer } from '../contributions'
+import { loadHistory } from '../history'
+import { headlineText, keepOrder, lastPart, matching, parentOf, periodText, namePieces, nameAndEmail, rowLabel, shortName, shortPath, slotLines, subText, touches } from './words.ts'
 
 describe('namePieces', () => {
   it('keeps the domain of a shared name apart, and leaves other names whole', () => {
@@ -38,7 +39,7 @@ describe('paths and dates', () => {
 })
 
 describe('words', () => {
-  const [ann, bob, cat] = ['Ann', 'Bob (bob@x.org)', 'Cat'].map((name) => ({ email: name, name, bot: false }))
+  const [ann, bob, cat] = [{ name: 'Ann' }, { name: 'Bob (bob@x.org)', tag: 'bob' }, { name: 'Cat' }].map((a) => ({ email: a.name, bot: false, ...a }))
   // Highest Heat first, which is not the order of the Contributions.
   const answer = {
     headline: { contributions: 200, people: 3, bots: 0, busiestYear: 2013 },
@@ -90,14 +91,27 @@ describe('words', () => {
     expect(lines(none, { ...all, author: cat })).toEqual(['Cat', 'Nothing here. Clear a choice to see more.', '0 contributions'])
     expect(lines(none, { ...all, path: 'src' })).toEqual(['Nobody', 'src', 'Nothing here. Clear a choice to see more.'])
   })
+  it('tells a shared name apart on a phone by what differs in the email, as one piece', () => {
+    const twins = buildContributions(
+      loadHistory({ commits: ['david@x.org', '42+luzar.david@x.org', 'david@y.org'].map((email, i) => ({ hash: email, date: `201${i}-01-01T00:00:00Z`, email, name: 'David', changes: [{ file: i, kind: 'added' as const, path: `f${i}` }] })) }),
+    )
+    const [x, local, y] = ['david@x.org', '42+luzar.david@x.org', 'david@y.org'].map(twins.author)
+    expect([x, local, y].map((a) => shortName(a!))).toEqual([
+      { name: 'David', tag: 'x.org' },
+      { name: 'David', tag: 'luzar.david' },
+      { name: 'David', tag: 'y.org' },
+    ])
+    expect(lines({ ...answer, people: [{ author: local }, { author: y }] } as Answer, all)[0]).toBe('David (luzar.david) and David (y.org)')
+    expect(lines(none, { ...all, author: local })[0]).toBe('David (luzar.david)')
+  })
   it('fits three one-line slots, where only names may be cut', () => {
-    expect(lines(answer, all)).toEqual(['Ann and Bob (bob@x.org)', 'Last active · src/flask', '3 people · 200 contributions'])
+    expect(lines(answer, all)).toEqual(['Ann and Bob (bob)', 'Last active · src/flask', '3 people · 200 contributions'])
     expect(lines(answer, { ...all, period })[1]).toBe('Last active up to Mar 2021 · src/flask')
     expect(lines(answer, { ...all, author: cat })).toEqual(['Cat', 'Last active · src/flask', '200 contributions · Busiest 2013'])
-    expect(slotLines(answer, all).flat().filter((p) => p.name).map((p) => p.text)).toEqual(['Ann', 'Bob (bob@x.org)', 'src/flask'])
+    expect(slotLines(answer, all).flat().filter((p) => p.name).map((p) => p.text)).toEqual(['Ann', 'Bob (bob)', 'src/flask'])
   })
   it('has the selected Path and its last Change in those slots', () => {
-    expect(lines(answer, { ...all, path: 'src', period, changed: '2021-03-01' })).toEqual(['Ann and Bob (bob@x.org)', 'src', 'Changed 2021-03-01 · 200 contributions'])
+    expect(lines(answer, { ...all, path: 'src', period, changed: '2021-03-01' })).toEqual(['Ann and Bob (bob)', 'src', 'Changed 2021-03-01 · 200 contributions'])
     expect(lines(answer, { ...all, path: 'src', author: cat })).toEqual(['Cat', 'src', '200 contributions'])
   })
 })
