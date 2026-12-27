@@ -2,6 +2,10 @@
 export const PLAY_MS = 60_000
 /** A gap between two Commits takes at most this long to play. */
 export const MAX_GAP_MS = 2000
+/** The first load plays this last stretch of the Timeline, */
+export const INTRO_SPAN_MS = 90 * 86_400_000
+/** in about this long. */
+export const INTRO_MS = 8000
 
 /** A stretch of the Timeline in ms, `from` included and `to` not. */
 export interface Period {
@@ -73,11 +77,19 @@ export function buildTimeline(dates: number[]): Timeline {
 }
 
 /**
- * The time `ms` of wall clock after `time` when playing, capped at the end. The speed is the one that
- * plays the whole Timeline in PLAY_MS, but faster across a gap that would take longer than MAX_GAP_MS.
+ * What the first load plays: from where, and at what speed, in ms of the Timeline per ms of wall clock. A
+ * younger repository plays all of its history; one whose Timeline has no length plays nothing.
  */
-export function advance(timeline: Timeline, time: number, ms: number): number {
-  const speed = (timeline.end - timeline.start) / PLAY_MS
+export function lastStretch({ start, end }: Pick<Timeline, 'start' | 'end'>): { from: number; speed: number } | undefined {
+  const from = Math.max(start, end - INTRO_SPAN_MS)
+  return from < end ? { from, speed: (end - from) / INTRO_MS } : undefined
+}
+
+/**
+ * The time `ms` of wall clock after `time` when playing, capped at the end. Unless given, the speed is the one
+ * that plays the whole Timeline in PLAY_MS. It is faster across a gap that would take longer than MAX_GAP_MS.
+ */
+export function advance(timeline: Timeline, time: number, ms: number, speed = (timeline.end - timeline.start) / PLAY_MS): number {
   // One call can cross many gaps, so `ms` is spent gap by gap.
   while (time < timeline.end && ms > 0) {
     const index = timeline.commitAt(time)

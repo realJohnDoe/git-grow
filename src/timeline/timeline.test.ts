@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, buildTimeline, MAX_GAP_MS, PLAY_MS, barEnd, barMonths, barOf, barStart } from './index.ts'
+import { advance, buildTimeline, lastStretch, INTRO_MS, INTRO_SPAN_MS, MAX_GAP_MS, PLAY_MS, barEnd, barMonths, barOf, barStart } from './index.ts'
 
 describe('buildTimeline', () => {
   const t = buildTimeline([100, 200, 150, 400])
@@ -94,5 +94,22 @@ describe('barEnd', () => {
   it('steps by quarters', () => {
     expect(barEnd(feb, 3, 1)).toBe(mar)
     expect(barEnd(mar, 3, -1)).toBe(Date.UTC(2024, 0, 1) - 1)
+  })
+})
+
+describe('lastStretch', () => {
+  const DAY = 86_400_000
+
+  it('plays the last 90 days in INTRO_MS', () => {
+    const t = buildTimeline([0, ...Array.from({ length: 101 }, (_, i) => (300 + i) * DAY)])
+    const { from, speed } = lastStretch(t)!
+    expect(from).toBe(t.end - INTRO_SPAN_MS)
+    expect(advance(t, from, INTRO_MS - 1, speed)).toBeLessThan(t.end)
+    expect(advance(t, from, INTRO_MS + 1, speed)).toBe(t.end)
+  })
+
+  it('plays all of a younger repository, and nothing of one without a length', () => {
+    expect(lastStretch({ start: 0, end: 10 * DAY })).toEqual({ from: 0, speed: (10 * DAY) / INTRO_MS })
+    expect(lastStretch({ start: 5, end: 5 })).toBeUndefined()
   })
 })
