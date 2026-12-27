@@ -1,4 +1,5 @@
 {
+ "format": 1,
  "repository": "https://github.com/facebook/react",
  "commit": "61aa00df822d0eb76d0362eb8b6fdd3527693efe",
  "commits": [
