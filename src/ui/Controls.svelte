@@ -10,7 +10,8 @@
   import { headlineLines, headlineText, lastPart, slotLines, subText } from './words.ts'
 
   const answer = $derived(shown.answer)
-  const filtered = $derived(view.author !== undefined || view.path !== '' || view.period !== undefined)
+  // The Period of the first load's playback is nobody's choice, so there is nothing to clear.
+  const filtered = $derived(view.intro === undefined && (view.author !== undefined || view.path !== '' || view.period !== undefined))
 
   // Another repository loading over the one shown says so only once it is slow, so that a small one doesn't make the page flash.
   const switching = $derived(answer !== undefined && view.loading !== undefined)

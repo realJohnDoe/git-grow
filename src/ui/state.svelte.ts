@@ -17,6 +17,8 @@ export const view = $state<{
   total: number
   files: number
   playing: boolean
+  /** The speed of the first load's playback, while it runs. */
+  intro: number | undefined
   /** A pointer is dragging the end of the period. */
   dragging: boolean
   /** The tree is zoomed or panned by hand. */
@@ -43,7 +45,7 @@ export const view = $state<{
   sent: boolean
   /** The px at the bottom of the tree that the sheet with the lists covers where it last came to rest with some of the tree in view. */
   covered: number
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, dragging: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', file: false, tab: 'where', sent: false, covered: 0 })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, intro: undefined, dragging: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', file: false, tab: 'where', sent: false, covered: 0 })
 
 /** An Author or a Path is selected. */
 export const anySelected = () => view.author !== undefined || view.path !== ''

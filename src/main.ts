@@ -13,7 +13,7 @@ import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { readLink, writeLink, type Link } from './link'
 import { placeNames, type Name, type NameSize } from './names'
 import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './select'
-import { advance, buildTimeline, type Period, type Timeline } from './timeline'
+import { advance, buildTimeline, lastStretch, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
 import Controls from './ui/Controls.svelte'
 import { screen } from './ui/screen.svelte.ts'
@@ -135,6 +135,8 @@ const colors = new Map<number | string, number>()
 let spots: Spot[] | undefined
 /** The names as last drawn. */
 let labelled: Name[] = []
+/** The Path that was under the pointer as it went down, as the tree can change before it goes up. */
+let pressed: string | undefined
 let contributions: Contributions | undefined
 let heatOf: ReturnType<typeof buildHeat> | undefined
 let dirHeatOf: ReturnType<typeof buildDirHeat> | undefined
@@ -152,6 +154,9 @@ let hovered: string | undefined
 let info: { key: string; text: string } | undefined
 /** A draw is due: the ticker draws, so a Commit step never builds a frame Pixi won't render. */
 let dirty = false
+
+/** The most Files a Commit of the first load's playback can change and still have effects: more flash the whole tree. */
+const INTRO_EFFECTS_MAX = 100
 
 /**
  * Shows the tree at the latest Commit not after `time`; the layout moves only when the Commit changes.
@@ -173,7 +178,7 @@ function seek(time: number, now = reducedMotion.matches ? -Infinity : performanc
     view.files = files.length
     motion.go(files, now)
   })
-  if (forward) {
+  if (forward && !(view.intro !== undefined && changesAt(index).length > INTRO_EFFECTS_MAX)) {
     timed('effects', () => effects.start(changesAt(index), motion, now, isLarge))
     shown.landed = { paths: effects.changed, at: now }
   } else effects.clear()
@@ -376,9 +381,45 @@ function follow() {
   ask()
 }
 
+/** Plays the last stretch of the Timeline, up to all time. */
+function startIntro(timeline: Timeline) {
+  const stretch = lastStretch(timeline)
+  if (!stretch) return
+  view.period = until(timeline, stretch.from)
+  ask()
+  seek(stretch.from, -Infinity)
+  view.intro = stretch.speed
+  waited = 0
+  view.playing = true
+}
+
+/** Stops the first load's playback at all time. */
+function endIntro() {
+  if (view.intro === undefined) return
+  view.intro = undefined
+  view.playing = false
+  view.period = undefined
+  seek(view.timeline!.end, -Infinity)
+  // The lists catch up in the next frame: a list keeps its order under a pointer only once it has heard of it.
+  behind = true
+}
+
+/** A tap, key, drag or scroll has been seen. */
+let touched = false
+/** Any input ends the first load's playback, before what the input is for happens. */
+function onInput(e: Event) {
+  touched = true
+  // The play button, which says Pause meanwhile, ends it in `toggle`, so that it doesn't then play.
+  const pressesPlay = e.target instanceof Element && e.target.closest('.play') && (!(e instanceof KeyboardEvent) || e.key === 'Enter' || e.key === ' ')
+  if (!pressesPlay) endIntro()
+}
+// A screen reader can click without a pointer.
+for (const type of ['pointerdown', 'keydown', 'wheel', 'click']) window.addEventListener(type, onInput, { capture: true, passive: true })
+
 actions.toggle = () => {
   const timeline = view.timeline
   if (!timeline) return
+  if (view.intro !== undefined) return endIntro()
   if (view.playing) {
     view.playing = false
     follow()
@@ -398,7 +439,7 @@ function play(ms: number) {
   waited += ms
   if (calm && waited < STEP_MS) return
   const step = Math.min(YEAR_MS, (timeline.end - timeline.start) / 10)
-  seek(calm ? view.time + step : advance(timeline, view.time, ms))
+  seek(calm ? view.time + step : advance(timeline, view.time, ms, view.intro))
   const done = view.time >= timeline.end
   // A large history takes long to answer, so it is asked less often.
   if (!done && !calm && waited < Math.max(ANSWER_MS, 5 * askMs)) return
@@ -406,6 +447,7 @@ function play(ms: number) {
   follow()
   if (!done) return
   view.playing = false
+  view.intro = undefined
   writeAtRest()
 }
 
@@ -644,9 +686,9 @@ function spotsNow(): Spot[] {
   return spots
 }
 
-function tapAt(at: Point) {
+function tapAt() {
   const layout = built!
-  const path = targetAt(at, labelled, spotsNow())
+  const path = pressed
   let here = inside
   // After a zoom by hand, the levels count from where that led.
   if (view.moved) {
@@ -675,6 +717,7 @@ const where = (e: MouseEvent): Point => {
 }
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId)
+  pressed = built && targetAt(where(e), labelled, spotsNow())
   gestures.down(e.pointerId, where(e))
 })
 canvas.addEventListener('pointermove', (e) => {
@@ -690,8 +733,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
 })
 canvas.addEventListener('pointerup', (e) => {
-  const tap = gestures.up(e.pointerId)
-  if (tap) tapAt(tap)
+  if (gestures.up(e.pointerId)) tapAt()
   draw()
 })
 canvas.addEventListener('pointercancel', (e) => gestures.cancel(e.pointerId))
@@ -723,6 +765,7 @@ function select({ path = '', author, until: end = Infinity }: Link): number {
   const time = end >= timeline.start && end < timeline.end ? end : timeline.end
   view.period = until(timeline, time)
   view.playing = false
+  view.intro = undefined
   behind = false
   ask()
   return time
@@ -889,4 +932,9 @@ if (probe) {
     },
   })
 }
-if (__EXAMPLES__[0]) await open()
+if (__EXAMPLES__[0]) {
+  await open()
+  // Once, and only where nobody has chosen anything: not by a link, not while it loaded, and not against Reduce Motion.
+  // Never for scripts/measure.ts, which measures the finished tree.
+  if (view.timeline && !probe && !touched && !reducedMotion.matches && !view.author && !view.path && !view.period) startIntro(view.timeline)
+}
