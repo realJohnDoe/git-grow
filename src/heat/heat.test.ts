@@ -13,6 +13,7 @@ const commit = (days: number, changes: { file: number; kind: string; path: strin
   changes,
 })
 const history = loadHistory({
+  format: 1,
   commits: [
     commit(0, [{ file: 0, kind: 'added', path: 'a/x.ts' }, { file: 1, kind: 'added', path: 'b/y.ts' }]),
     commit(90, [{ file: 0, kind: 'moved', path: 'c/x.ts' }]),
@@ -95,6 +96,7 @@ describe('heatColor', () => {
 describe('a File that was in a Directory for a while', () => {
   // File 0 goes a, b, c: b is where it is neither when it is added nor at the last Commit.
   const moving = loadHistory({
+    format: 1,
     commits: [
       commit(0, [{ file: 0, kind: 'added', path: 'a/x.ts' }]),
       commit(90, [{ file: 0, kind: 'moved', path: 'b/x.ts' }]),
@@ -126,6 +128,7 @@ describe('buildDirHeat', () => {
     email: who,
   })
   const history = loadHistory({
+    format: 1,
     commits: [
       by('ann', 0, [[0, 'added', 'a/deep/x'], [1, 'added', 'a/deep/y'], [2, 'added', 'b/z'], [3, 'added', 'a/w']]),
       by('bob', 30, [[2, 'modified', 'b/z']]),

@@ -93,7 +93,7 @@ describe('words', () => {
   })
   it('tells a shared name apart on a phone by what differs in the email, as one piece', () => {
     const twins = buildContributions(
-      loadHistory({ commits: ['david@x.org', '42+luzar.david@x.org', 'david@y.org'].map((email, i) => ({ hash: email, date: `201${i}-01-01T00:00:00Z`, email, name: 'David', changes: [{ file: i, kind: 'added' as const, path: `f${i}` }] })) }),
+      loadHistory({ format: 1, commits: ['david@x.org', '42+luzar.david@x.org', 'david@y.org'].map((email, i) => ({ hash: email, date: `201${i}-01-01T00:00:00Z`, email, name: 'David', changes: [{ file: i, kind: 'added' as const, path: `f${i}` }] })) }),
     )
     const [x, local, y] = ['david@x.org', '42+luzar.david@x.org', 'david@y.org'].map(twins.author)
     expect([x, local, y].map((a) => shortName(a!))).toEqual([

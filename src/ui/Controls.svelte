@@ -123,9 +123,11 @@
       <!-- Always in the page, so that a screen reader announces what appears in it. -->
       <div role="alert">
         {#if view.error}
-          {@const { name, own } = view.error}
+          {@const { name, own, otherVersion } = view.error}
           <div class="error">
-            {#if own}
+            {#if own && otherVersion}
+              <p><strong>{name}</strong> was made with another version of git-grow. Run <code>git pull</code> in git-grow and make it again.</p>
+            {:else if own}
               <p><strong>{name}</strong> is not a History File. Make one with the git-grow CLI, then open it again.</p>
             {:else}
               <p>Could not load <strong>{name}</strong>. Check your connection and try again.</p>

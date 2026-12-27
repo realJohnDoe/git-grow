@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadHistory } from './index.ts'
+import { loadHistory, OtherVersionError } from './index.ts'
 
 /** A random History File of `n` Commits: Files are added, modified, moved and deleted. */
 function randomHistory(n: number, seed = 1) {
@@ -38,7 +38,7 @@ function randomHistory(n: number, seed = 1) {
     }
     return { hash: String(i), date: '2024-01-01T00:00:00Z', changes }
   })
-  return { json: { commits }, commits }
+  return { json: { format: 1, commits }, commits }
 }
 
 const replay = (commits: ReturnType<typeof randomHistory>['commits'], index: number) => {
@@ -70,5 +70,15 @@ describe('filesAt', () => {
 
   it('returns the same array for the same Commit', () => {
     expect(history.filesAt(42)).toBe(history.filesAt(42))
+  })
+})
+
+describe('loadHistory', () => {
+  it.each([{ commits: [] }, { format: 2, commits: [] }])('refuses %j as made with another version', (json) => {
+    expect(() => loadHistory(json)).toThrow(OtherVersionError)
+  })
+
+  it('refuses what has no commits as not a History File', () => {
+    expect(() => loadHistory({})).toThrow('Not a History File')
   })
 })

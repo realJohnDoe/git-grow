@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { FORMAT } from '../src/history/format.ts'
 import { creditMerges } from './merged.ts'
 
 /** One Change of one File at one Commit. `path` is the Path after the Change. */
@@ -31,6 +32,7 @@ export interface Commit {
 }
 
 export interface HistoryFile {
+  format: typeof FORMAT
   repository: string | null
   commit: string
   commits: Commit[]
@@ -167,7 +169,7 @@ export function buildHistory(repo: string, exclude: string[] = []): HistoryFile 
   } catch {
     // no origin
   }
-  return { repository, commit: head, commits }
+  return { format: FORMAT, repository, commit: head, commits }
 }
 
 export function serialize(history: HistoryFile): string {
