@@ -13,6 +13,7 @@ const commit = (date: string, who: string, changes: Change[]) => ({
 })
 
 const history = loadHistory({
+  format: 1,
   commits: [
     commit('2010-01-05', 'ann', [[0, 'added', 'flask/app.py'], [1, 'added', 'flaskr/x.py'], [2, 'added', 'README']]),
     commit('2010-05-05', 'bob', [[0, 'modified', 'flask/app.py'], [3, 'added', 'docs/api/a.rst']]),
@@ -71,7 +72,7 @@ describe('everything', () => {
   })
 
   it('splits by quarter from three years on', () => {
-    const old = loadHistory({ commits: [commit('2010-02-05', 'ann', [[0, 'added', 'a']]), commit('2013-06-01', 'ann', [[0, 'modified', 'a']])] })
+    const old = loadHistory({ format: 1, commits: [commit('2010-02-05', 'ann', [[0, 'added', 'a']]), commit('2013-06-01', 'ann', [[0, 'modified', 'a']])] })
     const { bars } = buildContributions(old).query({})
     expect(bars).toHaveLength(14)
     expect(bars[13]).toMatchObject({ from: Date.UTC(2013, 3, 1), to: Date.UTC(2013, 6, 1), count: 1 })
@@ -116,7 +117,7 @@ describe('a selection with no Contributions', () => {
   })
 
   it('works on an empty History', () => {
-    expect(buildContributions(loadHistory({ commits: [] })).query({})).toMatchObject({ people: [], places: [], bars: [] })
+    expect(buildContributions(loadHistory({ format: 1, commits: [] })).query({})).toMatchObject({ people: [], places: [], bars: [] })
   })
 })
 
@@ -160,7 +161,7 @@ describe('finding by name', () => {
 describe('two Authors who share a name', () => {
   const by = (date: string, email: string, name: string, file: number, path: string) => ({ ...commit(date, name, [[file, 'added', path]]), email })
   const twins = buildContributions(
-    loadHistory({ commits: [by('2010-01-01', 'ann@x.org', 'Ann', 0, 'a/f'), by('2011-01-01', 'ann@y.org', 'Ann', 1, 'b/f'), by('2012-01-01', 'bob@x.org', 'Bob', 2, 'b/g')] }),
+    loadHistory({ format: 1, commits: [by('2010-01-01', 'ann@x.org', 'Ann', 0, 'a/f'), by('2011-01-01', 'ann@y.org', 'Ann', 1, 'b/f'), by('2012-01-01', 'bob@x.org', 'Bob', 2, 'b/g')] }),
   )
 
   it('are told apart by their email, in every selection, and nobody else', () => {
@@ -188,6 +189,7 @@ describe('agents and bots', () => {
   const claude = ['noreply@anthropic.com', 'Claude'] as const
   const bot = ['bot@x.org', 'dependabot[bot]'] as const
   const mixed = loadHistory({
+    format: 1,
     commits: [
       onMain('01', 'bob@x.org', 'Bob', [0]),
       // Claude with Bob's address, which must not become Bob's work or name.

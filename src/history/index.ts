@@ -1,6 +1,7 @@
 /** The only module that knows the History File format. */
 
 import { isAgent, isPerson } from '../authors'
+import { FORMAT } from './format.ts'
 
 export type ChangeKind = 'added' | 'modified' | 'deleted' | 'moved'
 
@@ -31,6 +32,7 @@ interface RawCommit {
 }
 
 interface RawHistory {
+  format: number
   /** `merged` is there on merges only. */
   commits: (RawCommit & { changes: RawChange[]; merged?: (RawCommit & { files: number[] })[] })[]
 }
@@ -105,9 +107,13 @@ function contributionsOf(commits: RawHistory['commits']): Contribution[] {
   return all.sort((a, b) => a.date.getTime() - b.date.getTime())
 }
 
+/** A History File, but in another `format` than this app reads. */
+export class OtherVersionError extends Error {}
+
 export function loadHistory(json: unknown): History {
   const raw = json as RawHistory
   if (!Array.isArray(raw?.commits)) throw new Error('Not a History File')
+  if (raw.format !== FORMAT) throw new OtherVersionError('Made with another version of git-grow')
 
   // checkpoints[j] is the Files before Commit j * CHECKPOINT_EVERY, so any Commit is
   // at most CHECKPOINT_EVERY Commits of Changes away from one. Kept as arrays, which are

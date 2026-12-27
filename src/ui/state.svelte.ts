@@ -30,8 +30,8 @@ export const view = $state<{
   repo: string
   /** The Example Repo being loaded, which the menu shows meanwhile. */
   loading: string | undefined
-  /** The last load, if it failed: the name of the file or of the Example Repo. */
-  error: { name: string; own: boolean } | undefined
+  /** The last load, if it failed: the name of the file or of the Example Repo. `otherVersion`: it is a History File in another format. */
+  error: { name: string; own: boolean; otherVersion: boolean } | undefined
   /** What the headline calls the repository. */
   repoName: string
   /** The selected Author, if any. */

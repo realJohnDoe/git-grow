@@ -7,7 +7,7 @@ import { Effects } from './effects'
 import { mark, startFps, timed } from './fps.ts'
 import { buildContributions, leads, type Author, type Contributions } from './contributions'
 import { buildDirHeat, buildHeat, heatColor, NONE_COLOR, type DirHeatAt, type HeatAt, weigher } from './heat'
-import { loadHistory, type History } from './history'
+import { loadHistory, OtherVersionError, type History } from './history'
 import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { readLink, writeLink, type Link } from './link'
@@ -842,7 +842,7 @@ async function load(target: Target, entry: 'new' | 'same') {
   } catch (e) {
     if (choice !== latest) return
     console.error(e)
-    view.error = { name, own: repo === OWN }
+    view.error = { name, own: repo === OWN, otherVersion: e instanceof OtherVersionError }
     opening = false
   }
   view.loading = undefined
