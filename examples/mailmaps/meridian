@@ -6,3 +6,5 @@ Johannes Döllinger <johannes.doellinger@gmail.com> <johannes.doellinger@de.bosc
 # The Agent, committing from a person's address. Matched by name too, so that
 # the person's own commits from that address stay theirs.
 Claude <noreply@anthropic.com> Claude <jdoellinger@pm.me>
+# Confirmed by the maintainer: their own address.
+Johannes Döllinger <johannes.doellinger@gmail.com> John Doellinger <jdoellinger@pm.me>
