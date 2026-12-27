@@ -42,6 +42,13 @@
     return slotLines(answer, asked)
   })
 
+  // A screen reader hears the headline once it rests, not at each step of playing or of a drag. A new object each time,
+  // so that it is also said after playing up to the headline it started from.
+  let said = $state.raw({ text: '' })
+  $effect(() => {
+    if (!view.playing && !view.dragging) said = { text: headline }
+  })
+
   let page = $state<HTMLElement>()
   let repos = $state<HTMLSelectElement>()
 
@@ -98,14 +105,14 @@
     <div class="words">
       {#if screen.wide}
         <!-- Its names are cut short rather than wrapped, so that the tree stays put while the period changes. -->
-        <h1 aria-live="polite">
+        <h1>
           {#each !loading && answer ? headlineLines(answer, asked) : [[{ text: headline }]] as parts, i (i)}{@render line(parts)}{/each}
           <span class="spoken">{headline}</span>
         </h1>
         <p>{sub}</p>
       {:else}
         <!-- One line each, so that the lists stay put. A screen reader gets the sentences. -->
-        <h1 aria-live="polite">
+        <h1>
           {@render line(slots?.[0] ?? [{ text: headline }])}
           <span class="spoken">{headline}</span>
         </h1>
@@ -126,6 +133,9 @@
             <button type="button" onclick={(e) => { leave(e.currentTarget); view.error = undefined }}>Dismiss</button>
           </div>
         {/if}
+      </div>
+      <div class="spoken" role="status">
+        {#key said}<span>{said.text}</span>{/key}
       </div>
     </div>
   </div>

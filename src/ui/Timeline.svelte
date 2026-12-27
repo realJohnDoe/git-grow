@@ -86,6 +86,7 @@
     if (!view.timeline || !bar || !e.isPrimary || e.button !== 0) return
     bar.setPointerCapture(e.pointerId)
     dragging = e.pointerId
+    view.dragging = true
     actions.moveEnd(timeAt(e.clientX))
   }
 
@@ -98,6 +99,14 @@
   function onMove(e: PointerEvent) {
     if (view.timeline && e.pointerType === 'mouse') hover(e.clientX)
     if (dragging === e.pointerId) actions.moveEnd(timeAt(e.clientX))
+  }
+
+  function onUp(e: PointerEvent) {
+    if (dragging !== e.pointerId) return
+    dragging = undefined
+    // Before the drag counts as over, so that only the headline it ends on is said.
+    actions.catchUp()
+    view.dragging = false
   }
 
   // The keys of a slider: the arrows move the end of the period by one Commit, the Page keys by one bar.
@@ -163,8 +172,8 @@
         aria-valuetext={!view.timeline ? '' : view.period ? `${day(view.period.from)} to ${day(view.time)}` : day(view.time)}
         onpointerdown={onDown}
         onpointermove={onMove}
-        onpointerup={() => (dragging = undefined)}
-        onpointercancel={() => (dragging = undefined)}
+        onpointerup={onUp}
+        onpointercancel={onUp}
         onpointerleave={() => (tip = '')}
         onkeydown={onKey}
       >

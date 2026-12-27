@@ -334,13 +334,19 @@ actions.moveEnd = (time) => {
   const timeline = view.timeline
   if (!timeline) return
   const end = Math.min(timeline.end, Math.max(timeline.start, time))
-  if (!view.playing && end === view.time) return
+  const paused = view.playing
+  if (!paused && end === view.time) return
   view.playing = false
   // The tree follows at once, so that a drag is smooth; the ticker asks for the rest.
   seek(end)
   behind = true
   dirty = true
+  // Whoever hears the headline at the pause hears the one for where the tree now is.
+  if (paused) follow()
   writeAtRest()
+}
+actions.catchUp = () => {
+  if (behind) follow()
 }
 actions.showTree = () => {
   if (view.path) choose(view.author, '')

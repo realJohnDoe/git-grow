@@ -7,6 +7,8 @@
     sub: string
     /** What ends the sub line, cut short before the rest of it, as an Author's name. */
     by?: string
+    /** What a screen reader says in place of the row's content. A row that leads up has none. */
+    label?: string
     /** The sub line is a Path, whose end says more than its start. */
     path?: boolean
     /** The Contributions, shown at the end, and the bar for the Heat, from 0 to 100. */
@@ -253,6 +255,9 @@
       tabindex="-1"
       aria-selected={row.selected}
       aria-disabled={row.gone}
+      aria-label={row.label}
+      aria-setsize={found.length}
+      aria-posinset={from + i + 1}
       style:top="{topOf(from + i)}px"
       onclick={row.pick}
     >
