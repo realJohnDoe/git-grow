@@ -1,0 +1,5 @@
+# Git mailmap, applied on top of the repository's own by scripts/examples.ts.
+# Each entry says why the addresses are one person; a shared name alone is not enough.
+
+# A machine address whose user is the login of the upstream, mitsuhiko/flask.
+Armin Ronacher <armin.ronacher@active-4.com> <mitsuhiko@nausicaa.local>
