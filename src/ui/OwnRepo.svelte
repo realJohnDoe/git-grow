@@ -75,6 +75,7 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
     <button>Close</button>
     <a href="https://github.com/realJohnDoe/git-grow#readme" target="_blank" rel="noopener">README on GitHub</a>
   </form>
+  <p class="home">by <a href="https://realjohndoe.github.io/" target="_blank" rel="noopener">Johannes Döllinger</a></p>
 </dialog>
 
 <style>
