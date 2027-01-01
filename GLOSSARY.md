@@ -37,6 +37,10 @@ _Avoid_: diff, edit, status
 Several repositories seen together, each a top-level Directory named after its History File. They share one Timeline. One History File alone is not a Project.
 _Avoid_: workspace, organization, group
 
+**End Date**:
+The day, entered by the user, on which a repository left the Project. As that day ends (UTC) its Directory is deleted. Its work up to then still counts, later Commits are left out, and leaving is no one's work. The Timeline reaches it.
+_Avoid_: archive date, removal date
+
 **Lifespan**:
 The stretches of history during which a Node exists. A File has one stretch; a Directory can have several, when it empties and later gains Files again.
 _Avoid_: lifetime, age

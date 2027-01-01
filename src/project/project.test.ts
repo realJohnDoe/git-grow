@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildContributions } from '../contributions'
 import { loadHistory, OtherVersionError } from '../history'
-import { FileError, mergeHistories, SameNameError } from './index.ts'
+import { buildTimeline } from '../timeline'
+import { addRepos, FileError, mergeHistories, movedPath, repoRow, SameNameError } from './index.ts'
 
 const date = (day: number) => `2024-01-${String(day).padStart(2, '0')}T00:00:00Z`
 const by = (hash: string, day: number, name = 'Ada') => ({ hash, date: date(day), email: `${name.toLowerCase()}@x.org`, name })
@@ -75,5 +76,68 @@ describe('mergeHistories', () => {
 
   it('refuses two files that name a repository alike', () => {
     expect(() => mergeHistories([...files, { name: 'web.history.json', json: web }])).toThrow(new SameNameError('web'))
+  })
+})
+
+describe('an End Date', () => {
+  const ended = (end: string, extra = files) => loadHistory(mergeHistories(extra.map((f) => (f.name === 'web.json' ? { ...f, end } : f))))
+  const project = loadHistory(mergeHistories(files))
+  const shape = (c: (typeof project.contributions)[number]) => [c.hash, c.email, c.files]
+  const webAt = (history: typeof project, time: string) => {
+    const index = buildTimeline(history.commits.map((c) => c.date.getTime())).commitAt(Date.parse(time))
+    return pathsAt(history, index).filter((p) => p.startsWith('web/'))
+  }
+
+  it('keeps the repository on that day and deletes it as the day ends', () => {
+    const history = ended('2024-01-12')
+    expect(webAt(history, '2024-01-12T23:59:59.999Z')).toEqual(['web/d.ts', 'web/old.ts'])
+    expect(webAt(history, '2024-01-13T00:00:00Z')).toEqual([])
+  })
+
+  it('leaves Contributions up to then as they were, adds none, and leaves out later Commits', () => {
+    const history = ended('2024-01-12')
+    expect(history.contributions.map(shape)).toEqual(project.contributions.filter((c) => c.hash !== 'w3').map(shape))
+    expect(history.commits.filter((c) => !c.left).map((c) => c.hash)).toEqual(['w1', 'a1', 'a2', 'w2', 'a3'])
+    expect(buildContributions(history).query({}).places.map((p) => p.path)).toEqual(['api'])
+  })
+
+  it('works after the last Commit of all repositories', () => {
+    const history = ended('2024-03-01')
+    expect(history.contributions.map(shape)).toEqual(project.contributions.map(shape))
+    expect(history.commits.at(-1)).toMatchObject({ left: true, date: new Date('2024-03-02T00:00:00Z') })
+    expect(webAt(history, '2024-03-01T12:00:00Z')).toHaveLength(2)
+    expect(webAt(history, '2024-03-02T00:00:00Z')).toEqual([])
+  })
+
+  it('also ends a repository alone', () => {
+    const history = ended('2024-01-12', [files[0]!])
+    expect(history.filesAt(history.commits.length - 1)).toEqual([])
+    expect(history.contributions).toHaveLength(2)
+  })
+})
+
+describe('changing the repositories', () => {
+  it('is the History File itself when one is left', () => {
+    expect(mergeHistories([files[0]!])).toEqual(web)
+  })
+
+  it('replaces one of the same name and keeps its End Date', () => {
+    const repos = [{ name: 'api', v: 1 }, { name: 'web', v: 1, end: '2024-01-12' }]
+    expect(addRepos(repos, [{ name: 'web', v: 2 }])).toEqual([{ name: 'api', v: 1 }, { name: 'web', v: 2, end: '2024-01-12' }])
+  })
+
+  it.each([
+    ['src/a.ts', ['api'], ['api', 'web'], 'api/src/a.ts'],
+    ['api/src/a.ts', ['api', 'web'], ['api'], 'src/a.ts'],
+    ['api', ['api', 'web'], ['api'], ''],
+    ['web/d.ts', ['api', 'web'], ['api'], ''],
+    ['web/d.ts', ['api', 'web'], ['web', 'x'], 'web/d.ts'],
+    ['', ['api'], ['api', 'web'], ''],
+  ])('moves the Path %s from %j to %j', (path, before, after, to) => {
+    expect(movedPath(path, before, after)).toBe(to)
+  })
+
+  it('lists a repository by its History File', () => {
+    expect(repoRow('api.history.json', api)).toEqual({ name: 'api', files: 2, first: '2024-01-02', last: '2024-01-20' })
   })
 })

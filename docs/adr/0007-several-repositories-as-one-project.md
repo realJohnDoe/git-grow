@@ -7,4 +7,14 @@ A team often works in more than one repository, and the question is "where is th
 - **With one History File, nothing changes**: no outer circle and no prefix on Paths.
 - **Authors are matched by email**, as within one repository, never by name.
 - **Commits are ordered by time**, but each repository keeps its own order, as its Commit Dates can run backwards.
-- **The files replace what is shown.** If one is bad, or two have the same name, none is opened.
+- **Opened over an Example Repo, the files replace it; over the user's own files, they are added**, where one with the name of a repository already there takes its place. If one is bad, or two chosen together have the same name, nothing changes.
+
+## End Date
+
+Git does not record that a repository left the Project, so the user enters an End Date for it.
+
+- As that day ends (UTC), the repository leaves like a deleted Directory, with the same effect. Commits after it are left out.
+- Its work up to then still counts in Who, the Timeline and the totals.
+- The merged history says this with one more entry that deletes its Files. It is not a Commit: it is no one's Contribution, and changes no Heat, count, "Commit n / total" or "last changed".
+- The Timeline reaches the End Date, also after the last Commit of all repositories.
+- There is no start date.

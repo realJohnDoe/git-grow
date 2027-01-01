@@ -1,6 +1,7 @@
 <script lang="ts">
   import Name from './Name.svelte'
   import OwnRepo from './OwnRepo.svelte'
+  import Repos from './Repos.svelte'
   import ShadeKey from './ShadeKey.svelte'
   import Sheet from './Sheet.svelte'
   import { screen } from './screen.svelte.ts'
@@ -52,6 +53,9 @@
 
   let page = $state<HTMLElement>()
   let repos = $state<HTMLSelectElement>()
+  let help = $state<OwnRepo>()
+  // A phone has no room for both buttons, so "Show all" takes the place of "Repos" or "Open yours".
+  const crowded = $derived(!screen.wide && filtered)
 
   /** For a button that goes with what it does: the repository menu takes over the focus, if the button had it. */
   function leave(button: HTMLButtonElement) {
@@ -91,9 +95,9 @@
           <option value="">{view.timeline ? view.repoName : 'Choose a repository'}</option>
         {/if}
       </select>
-      <!-- A phone has no room for both buttons, so "Show all" takes the place of "Open yours". -->
       {#if !screen.wide}{@render reset('Show all')}{/if}
-      <OwnRepo phone={!screen.wide} hidden={!screen.wide && filtered} />
+      <OwnRepo bind:this={help} phone={!screen.wide} hidden={crowded || view.own !== undefined} />
+      {#if view.own}<Repos hidden={crowded} help={() => help!.open()} />{/if}
       {#if screen.wide}{@render reset('Show everything')}{/if}
     </div>
 

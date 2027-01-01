@@ -192,7 +192,7 @@
       <input type="date" class="control" aria-label="Jump to date" value={day(view.time)} min={day(view.timeline.start)} max={day(view.timeline.end)} onchange={jump} />
     {/if}
     <span id="label">
-      {view.timeline && view.index >= 0 ? `Commit ${view.index + 1} / ${view.total} · ${view.files} files` : ''}
+      {view.timeline && view.index >= 0 ? `Commit ${view.commit} / ${view.commits} · ${view.files} files` : ''}
     </span>
   </div>
 </div>

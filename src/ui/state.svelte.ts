@@ -1,4 +1,5 @@
 import type { Answer, Author, Found } from '../contributions'
+import type { RepoRow } from '../project'
 import type { Period, Timeline } from '../timeline'
 import type { Tab } from './words.ts'
 
@@ -14,7 +15,13 @@ export const view = $state<{
   period: Period | undefined
   /** The Commit shown, -1 before the first. */
   index: number
+  /** The entries of the history. */
   total: number
+  /** The number of the Commit shown, and how many there are: a repository leaving the Project is not one. */
+  commit: number
+  commits: number
+  /** The repositories of the user's own files shown, by name; `undefined` with an Example Repo. */
+  own: RepoRow[] | undefined
   files: number
   playing: boolean
   /** The speed of the first load's playback, while it runs. */
@@ -48,7 +55,7 @@ export const view = $state<{
   sent: boolean
   /** The px at the bottom of the tree that the sheet with the lists covers where it last came to rest with some of the tree in view. */
   covered: number
-}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, files: 0, playing: false, intro: undefined, dragging: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', file: false, tab: 'where', sent: false, covered: 0 })
+}>({ timeline: undefined, time: 0, period: undefined, index: -1, total: 0, commit: 0, commits: 0, own: undefined, files: 0, playing: false, intro: undefined, dragging: false, moved: false, up: '', repos: [], repo: '', loading: undefined, error: undefined, repoName: 'the repository', author: undefined, path: '', file: false, tab: 'where', sent: false, covered: 0 })
 
 /** An Author or a Path is selected. */
 export const anySelected = () => view.author !== undefined || view.path !== ''
@@ -89,6 +96,10 @@ export const actions: {
   showTree(): void
   openRepo(name: string): void
   chooseFile(): void
+  removeRepo(name: string): void
+  /** Sets or, with `undefined`, clears the End Date of a repository. */
+  setEnd(name: string, end: string | undefined): void
+  renameProject(name: string): void
 } = {
   moveEnd() {},
   catchUp() {},
@@ -103,4 +114,7 @@ export const actions: {
   showTree() {},
   openRepo() {},
   chooseFile() {},
+  removeRepo() {},
+  setEnd() {},
+  renameProject() {},
 }
