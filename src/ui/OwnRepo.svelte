@@ -26,16 +26,18 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
     copyTimer = setTimeout(() => (copyStatus = ''), 2000)
   }
 
+  export const open = () => dialog!.showModal()
+
   function choose() {
     dialog!.close()
     actions.chooseFile()
   }
 </script>
 
-<button type="button" class="control own" {hidden} aria-haspopup="dialog" onclick={() => dialog!.showModal()}>{phone ? 'Open yours' : 'Open your own repo'}</button>
+<button type="button" class="control own" {hidden} aria-haspopup="dialog" onclick={open}>{phone ? 'Open yours' : 'Open your own repo'}</button>
 
 <!-- A file dropped on the open panel is read like one dropped on the page. -->
-<dialog bind:this={dialog} aria-labelledby="own-title" ondrop={() => dialog!.close()}>
+<dialog class="panel" bind:this={dialog} aria-labelledby="own-title" ondrop={() => dialog!.close()}>
   {#if phone}<p class="slogan">Watch a repo grow: who, where, when.</p>{/if}
   <h2 id="own-title">Open your own repo</h2>
   <p>
@@ -67,31 +69,9 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
     flex: none;
     white-space: nowrap;
   }
-  dialog {
-    box-sizing: border-box;
-    width: min(560px, calc(100vw - 24px));
-    max-height: calc(100dvh - 24px);
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.45;
-  }
-  dialog::backdrop {
-    background: #13171dcc;
-  }
   .slogan {
     margin: 0 0 8px;
     font-size: var(--small-size);
-  }
-  h2 {
-    margin: 0;
-    font-size: 18px;
-  }
-  p {
-    margin: 12px 0 0;
-    color: var(--text-2);
   }
   pre {
     margin: 12px 0 0;

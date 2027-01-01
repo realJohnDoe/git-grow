@@ -11,6 +11,8 @@ export interface HistoryCommit {
   /** The Author's email (their identity) and name, after `.mailmap`. */
   email: string
   name: string
+  /** Not a commit but where a repository left the Project at its End Date: its Changes are nobody's work. */
+  left?: true
 }
 
 export interface HistoryFileEntry {
@@ -34,7 +36,7 @@ interface RawCommit {
 export interface RawHistory {
   format: number
   /** `merged` is there on merges only. */
-  commits: (RawCommit & { changes: RawChange[]; merged?: (RawCommit & { files: number[] })[] })[]
+  commits: (RawCommit & { left?: true; changes: RawChange[]; merged?: (RawCommit & { files: number[] })[] })[]
 }
 
 /** What one Commit does to one File (a Change). */
@@ -93,6 +95,7 @@ function contributionsOf(commits: RawHistory['commits']): Contribution[] {
     else all.push({ ...work, email: name, name })
   }
   commits.forEach((c, i) => {
+    if (c.left) return
     const changed = c.changes.map((ch) => ch.file)
     if (!c.merged) {
       add(c, i, changed)
@@ -137,7 +140,7 @@ export function loadHistory(json: unknown): History {
   let last: { index: number; files: HistoryFileEntry[] } | undefined
 
   return {
-    commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date), email: c.email, name: c.name })),
+    commits: raw.commits.map((c) => ({ hash: c.hash, date: new Date(c.date), email: c.email, name: c.name, left: c.left })),
     contributions: contributionsOf(raw.commits),
     paths: () => new Set(raw.commits.flatMap((c) => c.changes.map((ch) => ch.path))),
     changesAt: (index) => raw.commits[index]?.changes ?? [],

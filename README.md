@@ -20,7 +20,7 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \
 
 Then choose the file under "Open your own repo" ("Open yours" on a phone) on the site, or drop it anywhere on the page. It is read in your browser and never uploaded.
 
-To see several repositories together, make a History File for each and choose or drop them all at once. Each is shown as a circle of its own, named after its file.
+To see several repositories together, make a History File for each and choose or drop them all at once. Each is shown as a circle of its own, named after its file. To change them later, use "Repos" in the header: add, update or remove one, or set an end date for one that has left the project.
 
 If one person shows up as several Authors, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to your repository that merges their addresses, and make the History File again. Where Authors share a name, their email addresses are shown to tell them apart.
 

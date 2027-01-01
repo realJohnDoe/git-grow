@@ -17,7 +17,7 @@ import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { readLink, writeLink, type Link } from './link'
 import { placeNames, type Name, type NameSize } from './names'
-import { FileError, mergeHistories, PROJECT_NAME, repoName, SameNameError } from './project'
+import { addRepos, FileError, mergeHistories, movedPath, PROJECT_NAME, repoName, repoRow, SameNameError } from './project'
 import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './select'
 import { advance, buildTimeline, lastStretch, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
@@ -27,10 +27,21 @@ import { actions, shown, view } from './ui/state.svelte.ts'
 import { colorFor, parentOf, rgb } from './ui/words.ts'
 import { filling, out, step } from './zoom'
 
-/** An own History File, or several as one Project. It is only in memory, so that an address or a reload never has it. */
-interface Own {
+/** One of the user's own History Files. */
+interface Repo {
   name: string
+  file: string
   read: () => Promise<unknown>
+  /** Its End Date, as `YYYY-MM-DD`. */
+  end?: string
+}
+/**
+ * One own History File, or several as a Project. It is only in memory, so that an address or a reload never has it.
+ * A change to its repositories makes another one, which shares the Project's name.
+ */
+interface Own {
+  repos: Repo[]
+  project: { name: string }
 }
 /** What an entry of the browser's history shows: an own History File, or else the Example Repo of the link. */
 interface Target {
@@ -120,6 +131,8 @@ const MAX_NEAR_FIT = 3
 const MAX_SCALE = 8
 
 let history: History | undefined
+/** For each entry of the history, how many Commits there are up to it. */
+let numbers: number[] = []
 /** The Path of every File of the whole history. */
 let filePaths = new Set<string>()
 /** The Heat of each File, counting what is selected. */
@@ -179,6 +192,7 @@ function seek(time: number, now = reducedMotion.matches ? -Infinity : performanc
   const forward = now > -Infinity && index > view.index && view.index >= 0
   const { filesAt, changesAt } = history
   view.index = index
+  view.commit = numbers[index] ?? 0
   timed('layout', () => {
     const files = filesAt(index)
     view.files = files.length
@@ -247,6 +261,8 @@ function uncover() {
 
 /** The own History File shown, if it is not an Example Repo. */
 let own: Own | undefined
+/** `own`, or what is being loaded to take its place: what a change to the repositories is made to. */
+let wanted: Own | undefined
 /** The link last written for what is shown, or `undefined` while the browser's current history entry is not for it. */
 let written: string | undefined
 /** What the browser's current history entry shows is still being loaded, over what was there before. */
@@ -628,6 +644,8 @@ function lastChange(path: string, index: number): string | undefined {
   const { filesAt, changesAt, commits } = history!
   const file = filesAt(index).find((f) => f.path === path)
   for (let i = index; i >= 0; i--) {
+    // A repository leaving the Project is not a Change to it.
+    if (commits[i]!.left) continue
     const hit = changesAt(i).some((c) => (file ? c.file === file.id : !path || c.path === path || c.path.startsWith(`${path}/`)))
     if (hit) return day(commits[i]!.date)
   }
@@ -803,6 +821,9 @@ function show(next: History, link: Link) {
   const time = select(link)
   mark('parse-done')
   view.total = history.commits.length
+  let commits = 0
+  numbers = history.commits.map((c) => (c.left ? commits : ++commits))
+  view.commits = commits
   view.index = -2 // so the first seek always lays out
   seek(time, -Infinity)
   // Utility priority runs after the renderer, so this is when the frame is on screen.
@@ -837,12 +858,15 @@ async function load(target: Target, entry: 'new' | 'same') {
   const choice = ++latest
   const { link } = target
   const repo = target.own ? OWN : link.repo!
-  const name = target.own?.name ?? repo
+  const files = target.own?.repos
+  const ownName = files && (files.length > 1 ? target.own!.project.name : files[0]!.name)
+  const name = ownName ?? repo
+  wanted = target.own
   // What the current entry shows is given up for a new one.
   if (entry === 'new') opening = false
   view.loading = repo || undefined
   try {
-    const json = await (target.own ? target.own.read() : readExample(repo))
+    const { json, rows } = target.own ? await readOwn(target.own) : { json: await readExample(repo), rows: undefined }
     if (choice !== latest) return
     const next = loadHistory(json)
     await loadFonts(next.paths())
@@ -851,8 +875,10 @@ async function load(target: Target, entry: 'new' | 'same') {
     show(next, link)
     written = undefined
     own = target.own
+    view.own = rows
     view.repo = repo
-    view.repoName = repo || repoName(name)
+    // It can have been renamed while loading.
+    view.repoName = files && files.length > 1 ? target.own!.project.name : name
     view.error = undefined
     opening = false
     if (entry === 'new') write('new')
@@ -864,28 +890,56 @@ async function load(target: Target, entry: 'new' | 'same') {
     const [bad, cause] = e instanceof FileError ? [e.file, e.cause] : [name, e]
     view.error = e instanceof SameNameError ? { name: e.message, own: true, otherVersion: false, twice: true } : { name: bad, own: repo === OWN, otherVersion: cause instanceof OtherVersionError }
     opening = false
+    wanted = own
   }
   view.loading = undefined
 }
 
+async function readOwn({ repos }: Own) {
+  const files = await Promise.all(
+    repos.map(async ({ file, read, end }) => ({
+      name: file,
+      end,
+      json: await read().catch((e: unknown) => {
+        throw new FileError(file, e)
+      }),
+    })),
+  )
+  const json = mergeHistories(files)
+  return { json, rows: files.map((f) => repoRow(f.name, f.json, f.end)).sort((a, b) => (a.name < b.name ? -1 : 1)) }
+}
+
+/** Shows these repositories in place of those shown, keeping what is selected and where the Timeline is. */
+function change(repos: Repo[]) {
+  const names = (list: Repo[]) => list.map((repo) => repo.name)
+  const link: Link = {}
+  // While something else is loading, what is selected is still of what is shown.
+  if (own && view.timeline) {
+    link.path = movedPath(view.path, names(own.repos), names(repos))
+    link.author = view.author?.email
+    if (view.period) link.until = view.time
+  }
+  void load({ link, own: { repos, project: wanted!.project } }, 'new')
+}
+
+/** Opens the files, or adds them to the user's own files that are shown. */
 function showFiles(chosen: Iterable<File> = []) {
-  const files = Array.from(chosen, (file): Own => {
+  const added = Array.from(chosen, (file): Repo => {
     // A copy, as Back can ask for it again after the file has been made anew.
     let copy: Blob | undefined
-    return { name: file.name, read: async () => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text()) }
+    return { name: repoName(file.name), file: file.name, read: async () => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text()) }
   })
-  if (!files.length) return
-  const parsed = () =>
-    Promise.all(
-      files.map(async ({ name, read }) => ({
-        name,
-        json: await read().catch((e: unknown) => {
-          throw new FileError(name, e)
-        }),
-      })),
-    )
-  const project: Own = { name: PROJECT_NAME, read: async () => mergeHistories(await parsed()) }
-  void load({ link: {}, own: files.length > 1 ? project : files[0]! }, 'new')
+  if (!added.length) return
+  if (wanted) change(addRepos(wanted.repos, added))
+  else void load({ link: {}, own: { repos: added, project: { name: PROJECT_NAME } } }, 'new')
+}
+
+actions.removeRepo = (name) => change(wanted!.repos.filter((repo) => repo.name !== name))
+actions.setEnd = (name, end) => change(wanted!.repos.map((repo) => (repo.name === name ? { ...repo, end } : repo)))
+actions.renameProject = (name) => {
+  own!.project.name = view.repoName = name.trim() || PROJECT_NAME
+  info = undefined
+  dirty = true
 }
 
 async function readExample(name: string): Promise<unknown> {
@@ -900,6 +954,7 @@ async function readExample(name: string): Promise<unknown> {
 /** Gives up what is loading. */
 function stay() {
   latest++
+  wanted = own
   view.loading = undefined
   opening = false
 }
