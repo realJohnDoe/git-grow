@@ -48,7 +48,9 @@
     <p>One person listed twice? Set the same <code>mailmap.file</code> in git for every repository, and make the History Files again.</p>
   {/if}
   <div class="actions">
-    <button type="button" class="control primary" bind:this={add} onclick={actions.chooseFile}>Add repos</button>
+    <!-- Else the dialog focuses the name field first, which opens a phone's keyboard. -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <button type="button" class="control primary" autofocus bind:this={add} onclick={actions.chooseFile}>Add repos</button>
     <button type="button" class="control" aria-haspopup="dialog" onclick={help}>How to make a History File</button>
     <button type="button" class="control" onclick={() => dialog!.close()}>Close</button>
   </div>
