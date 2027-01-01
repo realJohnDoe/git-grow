@@ -345,11 +345,16 @@
     left: env(safe-area-inset-left);
     right: env(safe-area-inset-right);
     border-radius: 14px 14px 0 0;
-    background: var(--color-background);
+    background: var(--bg);
     box-shadow: 0 -6px 20px #0008;
   }
+  :global(.phone) .lists {
+    box-sizing: border-box;
+    border-inline: 1px solid var(--line);
+  }
   :global(.phone) .bar {
-    border-top: 1px solid var(--color-border);
+    border: 1px solid var(--line);
+    border-bottom: 0;
     border-radius: inherit;
     touch-action: none;
     user-select: none;
@@ -365,7 +370,7 @@
     border: solid transparent;
     border-width: 6px 0;
     border-radius: 8px;
-    background: #6c7c8d content-box;
+    background: var(--track) content-box;
   }
   .level {
     flex: none;
@@ -377,12 +382,12 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
     cursor: pointer;
   }
   .segs {
     display: flex;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--line);
   }
   .seg {
     flex: 1 1 0;
@@ -395,8 +400,7 @@
     flex-basis: 34px;
   }
   .seg.on {
-    background: var(--color-surface);
-    box-shadow: inset 0 -3px 0 var(--color-text);
+    box-shadow: inset 0 -3px 0 var(--accent);
   }
   .open {
     flex: 1;
@@ -421,16 +425,16 @@
     white-space: nowrap;
   }
   .label {
-    font-size: 13px;
-    color: var(--color-text-muted);
+    font-size: var(--small-size);
+    color: var(--muted);
   }
   .value {
-    font-size: 15px;
+    font-size: var(--text-size);
     font-weight: 600;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
   }
   .value.set {
-    color: var(--color-text);
+    color: var(--text);
   }
   .clear {
     flex: none;
@@ -442,8 +446,12 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
     cursor: pointer;
+  }
+  /* The bar and the lists would clip an outline around their controls. */
+  .segs button:focus-visible {
+    outline-offset: -2px;
   }
   .lists {
     /* The height stays bounded, so the list draws only the rows in view. */
@@ -465,7 +473,7 @@
   :global(.low) .bar {
     grid-area: tabs;
     min-width: 0;
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--line);
   }
   :global(.low) :is(.open, .clear, .level) {
     height: 44px;
@@ -490,8 +498,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 8px;
+    --row-pad: 8px;
   }
   /* Narrower than on a phone, to leave room for the names. */
   section :global(.track) {

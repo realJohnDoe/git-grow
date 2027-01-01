@@ -1,8 +1,8 @@
 <script lang="ts">
   import { actions } from './state.svelte.ts'
 
-  /** On a phone the row has no room for the button, which moves into a "⋯" menu, and the slogan moves into the dialog. */
-  let { phone }: { phone: boolean } = $props()
+  /** On a phone the button's name is shorter, and the slogan, which the header has no room for, is in the dialog. */
+  let { phone, hidden }: { phone: boolean; hidden: boolean } = $props()
 
   /** Shown and copied as they are: the backslash joins the last two lines, so nothing may follow it. */
   const commands = `git clone https://github.com/realJohnDoe/git-grow
@@ -12,8 +12,6 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   -o your-repo.history.json`
 
   let dialog = $state<HTMLDialogElement>()
-  let more = $state<HTMLButtonElement>()
-  let menu = $state<HTMLDivElement>()
   let copyStatus = $state('')
   let copyTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -28,27 +26,13 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
     copyTimer = setTimeout(() => (copyStatus = ''), 2000)
   }
 
-  function openFromMenu() {
-    menu!.hidePopover()
-    // The dialog gives the focus back to what has it now; the menu item is hidden by then.
-    more!.focus()
-    dialog!.showModal()
-  }
-
   function choose() {
     dialog!.close()
     actions.chooseFile()
   }
 </script>
 
-{#if phone}
-  <button bind:this={more} type="button" class="more" aria-label="More" popovertarget="more">⋯</button>
-  <div bind:this={menu} id="more" popover>
-    <button type="button" aria-haspopup="dialog" onclick={openFromMenu}>Open your repo</button>
-  </div>
-{:else}
-  <button type="button" class="own" aria-haspopup="dialog" onclick={() => dialog!.showModal()}>Open your own repo</button>
-{/if}
+<button type="button" class="control own" {hidden} aria-haspopup="dialog" onclick={() => dialog!.showModal()}>{phone ? 'Open yours' : 'Open your own repo'}</button>
 
 <!-- A file dropped on the open panel is read like one dropped on the page. -->
 <dialog bind:this={dialog} aria-labelledby="own-title" ondrop={() => dialog!.close()}>
@@ -60,7 +44,7 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   </p>
   <pre><code>{commands}</code></pre>
   <div class="copy">
-    <button type="button" onclick={copy}>Copy</button>
+    <button type="button" class="control" onclick={copy}>Copy</button>
     <span role="status">{copyStatus}</span>
   </div>
   <p>Cloned git-grow before? Run <code>git pull</code> first: a History File only works with the version of git-grow that made it.</p>
@@ -71,71 +55,35 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   <form method="dialog">
     <!-- Else the dialog focuses the scrolling code block first. -->
     <!-- svelte-ignore a11y_autofocus -->
-    <button type="button" class="choose" autofocus onclick={choose}>Choose file</button>
-    <button>Close</button>
+    <button type="button" class="control primary" autofocus onclick={choose}>Choose file</button>
+    <button class="control">Close</button>
     <a href="https://github.com/realJohnDoe/git-grow#readme" target="_blank" rel="noopener">README on GitHub</a>
   </form>
   <p class="home">by <a href="https://realjohndoe.github.io/" target="_blank" rel="noopener">Johannes Döllinger</a></p>
 </dialog>
 
 <style>
-  button {
-    height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--color-text);
-    font-size: 14px;
-    cursor: pointer;
-  }
   .own {
     flex: none;
     white-space: nowrap;
-  }
-  .more {
-    flex: none;
-    width: 44px;
-    padding: 0;
-    font-size: 20px;
-  }
-  /* Under the "⋯" button, at the right of the top row. */
-  [popover] {
-    inset: calc(52px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) auto auto;
-    margin: 0;
-    padding: 4px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: var(--color-surface);
-  }
-  [popover] button {
-    border: 0;
-    font-family: system-ui, sans-serif;
-  }
-  .choose {
-    border-color: var(--color-text);
-    background: var(--color-text);
-    color: var(--color-background);
-    font-weight: 600;
   }
   dialog {
     box-sizing: border-box;
     width: min(560px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
     padding: 20px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-family: system-ui, sans-serif;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
     line-height: 1.45;
   }
   dialog::backdrop {
-    background: #0c0f13cc;
+    background: #13171dcc;
   }
   .slogan {
     margin: 0 0 8px;
-    font-size: 13px;
+    font-size: var(--small-size);
   }
   h2 {
     margin: 0;
@@ -143,14 +91,14 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   }
   p {
     margin: 12px 0 0;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
   }
   pre {
     margin: 12px 0 0;
     padding: 10px 12px;
-    border-radius: 6px;
-    background: var(--color-background);
-    font-size: 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: var(--small-size);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
@@ -161,8 +109,8 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
     margin-top: 8px;
   }
   .copy span {
-    color: var(--color-text-secondary);
-    font-size: 13px;
+    color: var(--text-2);
+    font-size: var(--small-size);
   }
   form {
     display: flex;
@@ -174,10 +122,6 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   a {
     margin-left: auto;
     padding: 12px 0;
-    color: var(--color-text-secondary);
-  }
-  button:focus-visible,
-  a:focus-visible {
-    outline-offset: 2px;
+    color: var(--text-2);
   }
 </style>

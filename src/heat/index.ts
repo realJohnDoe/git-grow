@@ -9,7 +9,7 @@ export const SATURATION = 8
 
 /** The colour of a File nothing counted has touched. */
 export const NONE_COLOR = 0x434e5b
-const GROUND = 0x0c0f13
+const GROUND = 0x13171d
 const WHITE = 0xffffff
 
 /** The colour `f` of the way from `a` to `b`. It allocates nothing, as it is called for every Node on every frame. */

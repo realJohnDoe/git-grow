@@ -1,14 +1,24 @@
 /* The colours and control styles that the whole UI shares. Canvas colours are in TypeScript, as `var()` does not work there. */
+@import './family.css';
+
 :root {
-  --color-background: #0c0f13;
-  --color-surface: #161d25;
-  --color-border: #2f3b48;
-  --color-border-subtle: #1d2630;
-  --color-text: #f2f6fa;
-  --color-text-secondary: #c3ceda;
-  --color-text-muted: #a9b7c6;
+  color-scheme: dark;
+  --accent: #70e97a;
+  --on-accent: #0c0f13;
   /* The height that a notch and the home indicator leave free. */
   --screen: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-height: var(--control-height-touch);
+  }
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--text-size);
+  color: var(--text);
 }
 
 button,
@@ -17,8 +27,34 @@ input {
   font: inherit;
 }
 
-/* A component whose outline goes outside its controls sets its own `outline-offset`. */
+code {
+  font-family: var(--font-code);
+}
+
+/* Buttons, selects and date fields. `primary` is the main button. */
+.control {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-width: 0;
+  padding: 0 var(--control-pad);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background-color: var(--raised);
+  color: var(--text);
+  font-size: var(--text-size);
+  cursor: pointer;
+}
+.control:hover {
+  border-color: var(--muted);
+}
+.control.primary {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* A component that clips the outline around its controls sets a negative `outline-offset`. */
 :is(button, select, input, a, [role='slider']):focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: -2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

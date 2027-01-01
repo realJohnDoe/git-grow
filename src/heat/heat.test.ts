@@ -81,8 +81,8 @@ describe('buildHeat', () => {
 
 describe('heatColor', () => {
   it('goes from the first shade to the last, which it keeps', () => {
-    expect(shades(0x338ced)).toEqual([0x21548b, 0x2a71bd, 0x338ced, 0xadd1f8])
-    expect(heatColor(0x338ced, 0)).toBe(0x21548b)
+    expect(shades(0x338ced)).toEqual([0x25578f, 0x2c72bf, 0x338ced, 0xadd1f8])
+    expect(heatColor(0x338ced, 0)).toBe(0x25578f)
     expect(heatColor(0x338ced, 8)).toBe(0xadd1f8)
     expect(heatColor(0x338ced, 100)).toBe(0xadd1f8)
   })

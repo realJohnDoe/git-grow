@@ -67,7 +67,7 @@
 
 {#snippet reset(label: string)}
   {#if filtered}
-    <button type="button" class="plain" onclick={(e) => { leave(e.currentTarget); actions.reset() }}>{label}</button>
+    <button type="button" class="control plain" onclick={(e) => { leave(e.currentTarget); actions.reset() }}>{label}</button>
   {/if}
 {/snippet}
 
@@ -80,16 +80,10 @@
   style:padding-bottom={screen.phone ? `${sheet.bar}px` : undefined}
 >
   <div class="head-row">
-    {#if screen.wide}
-      <p class="intro">
-        <strong>git-grow</strong>
-        Watch a repository grow, and see who worked where and when.
-      </p>
-    {/if}
-
     <div class="top">
-      {#if !screen.wide}<strong class="name">git-grow</strong>{/if}
-      <select id="repo" bind:this={repos} aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
+      <strong class="brand"><img src="{import.meta.env.BASE_URL}favicon.svg" alt="" />git-grow</strong>
+      {#if screen.wide}<p class="tag">Watch a repository grow, and see who worked where and when.</p>{/if}
+      <select id="repo" class="control" bind:this={repos} aria-label="Repository" value={view.loading ?? view.repo} onchange={(e) => actions.openRepo(e.currentTarget.value)}>
         {#each view.repos as repo (repo.name)}
           <option value={repo.name}>{repo.label}</option>
         {/each}
@@ -97,9 +91,9 @@
           <option value="">{view.timeline ? view.repoName : 'Choose a repository'}</option>
         {/if}
       </select>
-      <!-- "Show all" comes before the "⋯" button on a phone, and after "Open your own repo" otherwise. -->
+      <!-- A phone has no room for both buttons, so "Show all" takes the place of "Open yours". -->
       {#if !screen.wide}{@render reset('Show all')}{/if}
-      <OwnRepo phone={!screen.wide} />
+      <OwnRepo phone={!screen.wide} hidden={!screen.wide && filtered} />
       {#if screen.wide}{@render reset('Show everything')}{/if}
     </div>
 
@@ -131,9 +125,9 @@
               <p><strong>{name}</strong> is not a History File. Make one with the git-grow CLI, then open it again.</p>
             {:else}
               <p>Could not load <strong>{name}</strong>. Check your connection and try again.</p>
-              <button type="button" onclick={() => actions.openRepo(name)}>Try again</button>
+              <button type="button" class="control" onclick={() => actions.openRepo(name)}>Try again</button>
             {/if}
-            <button type="button" onclick={(e) => { leave(e.currentTarget); view.error = undefined }}>Dismiss</button>
+            <button type="button" class="control" onclick={(e) => { leave(e.currentTarget); view.error = undefined }}>Dismiss</button>
           </div>
         {/if}
       </div>
@@ -146,14 +140,14 @@
   <div id="stage" bind:clientHeight={sheet.stage} inert={sheet.buried}>
     <div id="panel" hidden></div>
     {#if screen.wide ? view.up : view.path}
-      <button type="button" class="whole up" onclick={(e) => { if (!view.up) leave(e.currentTarget); actions.pickPath(view.up) }}>↑ {lastPart(view.up) || view.repoName}</button>
+      <button type="button" class="control whole up" onclick={(e) => { if (!view.up) leave(e.currentTarget); actions.pickPath(view.up) }}>↑ {lastPart(view.up) || view.repoName}</button>
     {/if}
     {#if screen.wide && (view.moved || view.path)}
-      <button type="button" class="whole" onclick={actions.showTree}>Whole tree</button>
+      <button type="button" class="control whole" onclick={actions.showTree}>Whole tree</button>
     {:else if view.moved}
-      <button type="button" class="whole" onclick={(e) => { leave(e.currentTarget); actions.goBack() }}>{view.path ? `Back to ${lastPart(view.path)}` : 'Whole tree'}</button>
+      <button type="button" class="control whole" onclick={(e) => { leave(e.currentTarget); actions.goBack() }}>{view.path ? `Back to ${lastPart(view.path)}` : 'Whole tree'}</button>
     {/if}
-    {#if !screen.wide}<ShadeKey lift={lifted(sheet.push)} />{/if}
+    {#if screen.layout === 'low'}<ShadeKey lift={lifted(sheet.push)} />{/if}
   </div>
 
   <Timeline />
@@ -169,71 +163,53 @@
     flex-direction: column;
     /* A very low screen has no room for everything, so the page scrolls. */
     overflow: hidden auto;
-    font-family: system-ui, sans-serif;
-    color: var(--color-text);
+  }
+  #app:not(.wide) {
+    --control-height: var(--control-height-touch);
+    --control-pad: 12px;
   }
   #app > :global(*) {
     min-width: 0;
   }
-  /* The name and three controls share a row on a phone, and the menu takes what is left. */
-  #app:not(.wide) .plain {
-    padding: 0 10px;
-  }
   #app:not(.wide) select {
     flex: 1;
+    padding-right: 4px;
   }
-  .name {
+  .brand {
     flex: none;
-    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--brand-size-phone);
+    font-weight: 600;
   }
-  .intro {
-    flex: none;
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--color-text-muted);
+  .brand img {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
   }
-  .intro strong {
-    margin-right: 4px;
-    color: var(--color-text);
+  .tag {
+    min-width: 0;
+    font-size: var(--small-size);
+    color: var(--muted);
   }
   .top {
     flex: none;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 16px 0;
-  }
-  select,
-  .plain,
-  .whole {
-    height: 44px;
-    min-width: 0;
-    padding: 0 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: 15px;
-    font-weight: 600;
+    min-height: var(--header-height-phone);
+    padding: 0 var(--gutter-phone);
   }
   .plain {
     flex: none;
     margin-left: auto;
-    padding: 0 14px;
-    background: transparent;
-    font-size: 14px;
-    font-weight: 400;
-    cursor: pointer;
   }
   .whole {
     position: absolute;
     z-index: 1;
     top: 8px;
     right: 8px;
-    padding: 0 14px;
-    font-size: 14px;
-    font-weight: 400;
-    cursor: pointer;
     max-width: 45%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -245,25 +221,25 @@
   }
   .words {
     flex: none;
-    min-height: 82px;
-    padding: 12px 16px 0;
+    min-height: 85px;
+    padding: 4px var(--gutter-phone) 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
   h1 {
     margin: 0;
-    font-size: 20px;
-    line-height: 25px;
+    font-size: var(--title-size-phone);
+    line-height: 27px;
     font-weight: 600;
     text-wrap: pretty;
     overflow-wrap: anywhere;
   }
   p {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--small-size);
     line-height: 19px;
-    color: var(--color-text-secondary);
+    color: var(--muted);
   }
   /* Keeps its height when empty. */
   .slot {
@@ -300,16 +276,6 @@
   .error p {
     flex: 1 1 240px;
   }
-  .error button {
-    height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--color-text);
-    font-size: 14px;
-    cursor: pointer;
-  }
   #stage {
     position: relative;
     flex: 1 0 180px;
@@ -329,11 +295,12 @@
     right: 8px;
     bottom: 4px;
     padding: 6px 10px;
-    border-radius: 6px;
-    background: #1b222a;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
     /* Above the canvas, which main.ts appends after it. */
     z-index: 1;
-    font-size: 13px;
+    font-size: var(--small-size);
     white-space: pre-line;
     overflow-wrap: anywhere;
     pointer-events: none;
@@ -371,13 +338,14 @@
   }
   .low .top {
     grid-area: top;
+    min-height: 0;
     padding-top: 4px;
   }
   /* The totals share the line of the place, to save one, and are cut short first. */
   .low .words {
     grid-area: words;
     min-height: auto;
-    padding: 4px 16px;
+    padding: 4px var(--gutter-phone);
     display: grid;
     grid-template-columns: fit-content(75%) minmax(0, 1fr);
     gap: 0 8px;
@@ -392,7 +360,6 @@
   }
   .low .words > p {
     min-width: 0;
-    font-size: 13px;
     line-height: 18px;
   }
   .low .words > h1 {
@@ -410,41 +377,51 @@
     grid-template-areas: 'head head' 'tree tree' 'when when' 'where who';
     grid-template-rows: auto clamp(200px, 50dvh, 560px) auto 420px;
     align-content: start;
-    gap: 14px 16px;
+    gap: var(--gap);
     box-sizing: border-box;
-    padding: 16px 24px 20px;
+    padding: 0 var(--gutter) 20px;
   }
   #app.wide {
     display: grid;
     overflow: hidden auto;
   }
+  /* The header's row, and under it the headline with "Show everything" beside it. */
   .wide .head-row {
     grid-area: head;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(var(--header-height), auto) auto;
     align-items: center;
-    gap: 12px 24px;
+    column-gap: 14px;
   }
   .wide .top {
     display: contents;
   }
-  .wide .intro {
-    order: -1;
-    flex-basis: 100%;
-    margin-bottom: -4px;
+  .wide .brand {
+    gap: 10px;
+    font-size: var(--brand-size);
+  }
+  .wide .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .wide select {
+    min-width: 190px;
   }
   .wide .words {
-    order: 1;
-    flex: 1 1 320px;
-    min-width: 0;
+    grid-area: 2 / 1 / auto / -1;
     min-height: 83px;
     justify-content: center;
     gap: 2px;
     padding: 0;
   }
+  .wide .head-row:has(.plain) .words {
+    grid-column-end: 4;
+  }
   .wide .plain {
-    order: 2;
-    margin-left: 0;
+    grid-area: 2 / 4;
+    justify-self: end;
+    margin: 0;
   }
   /* Holds its line while loading, so that the headline stays put when the answer arrives. */
   .wide .words > p {
@@ -454,8 +431,8 @@
     display: flex;
     flex-wrap: wrap;
     column-gap: 0.25em;
-    font-size: 24px;
-    line-height: 30px;
+    font-size: var(--title-size);
+    line-height: 32px;
   }
   .wide h1 > .slot {
     max-width: 100%;
@@ -464,11 +441,10 @@
     grid-area: tree;
     height: auto;
   }
-  /* Too little is left beside the buttons for the names. */
-  @media (max-width: 1439px) {
-    .wide .words {
-      order: 3;
-      flex-basis: 100%;
+  /* Else the menu leaves the slogan a narrow column. */
+  @media (max-width: 1023px) {
+    .wide select {
+      width: 190px;
     }
   }
   @media (min-width: 1280px) {

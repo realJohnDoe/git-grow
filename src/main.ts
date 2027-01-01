@@ -1,3 +1,8 @@
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/600.css'
+import '@fontsource/ibm-plex-sans/400.css'
+import '@fontsource/ibm-plex-sans/500.css'
+import '@fontsource/ibm-plex-sans/600.css'
 import './ui/theme.css'
 import { flushSync, mount } from 'svelte'
 import { Application, CanvasTextMetrics, Container, Graphics, Text, TextStyle, UPDATE_PRIORITY } from 'pixi.js'
@@ -52,7 +57,7 @@ let key: Point = { x: Infinity, y: Infinity }
 const page = document.querySelector<HTMLElement>('#app')!
 const stage = document.querySelector<HTMLElement>('#stage')!
 const app = new Application()
-await app.init({ resizeTo: stage, background: '#0c0f13', antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true })
+await app.init({ resizeTo: stage, background: '#13171d', antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true })
 stage.appendChild(app.canvas)
 // The box changes size without the window doing so, when the controls around it change.
 new ResizeObserver(() => {
@@ -86,15 +91,15 @@ app.stage.addChild(names)
  * copy leaves 1.4:1 next to the letters on white, `HALOS` of them more than 4.5:1.
  */
 const HALOS = 4
-function nameStyles(fontSize: number, fontWeight: '500' | '600' | '700', fill: string) {
-  const font = { fontSize, fontWeight, fontFamily: ['system-ui', 'sans-serif'] }
+function nameStyles(fontSize: number, fontWeight: '500' | '600', fill: string) {
+  const font = { fontSize, fontWeight, fontFamily: ['IBM Plex Sans', 'system-ui', 'sans-serif'] }
   return {
     ink: new TextStyle({ ...font, fill }),
-    halo: new TextStyle({ ...font, fill: '#0c0f13', padding: 6, dropShadow: { color: '#0c0f13', alpha: 1, blur: 3, distance: 0 } }),
+    halo: new TextStyle({ ...font, fill: '#13171d', padding: 6, dropShadow: { color: '#13171d', alpha: 1, blur: 3, distance: 0 } }),
   }
 }
 const NAME_STYLES: Record<NameSize, ReturnType<typeof nameStyles>> = {
-  large: nameStyles(17, '700', '#ffffff'),
+  large: nameStyles(17, '600', '#ffffff'),
   medium: nameStyles(14, '600', '#e3eaf0'),
   small: nameStyles(12, '600', '#e3eaf0'),
   file: nameStyles(12, '500', '#e3eaf0'),
@@ -771,8 +776,17 @@ function select({ path = '', author, until: end = Infinity }: Link): number {
   return time
 }
 
-function show(json: unknown, link: Link) {
-  history = loadHistory(json)
+/**
+ * Loads what the names are drawn in, before their widths are measured and kept. Each script has its own font file,
+ * so it goes by the text. Without them the names are in the fallback font.
+ */
+async function loadFonts(paths: Set<string>) {
+  const text = [...new Set([...paths].join(''))].join('')
+  await Promise.all([500, 600].map((weight) => document.fonts.load(`${weight} 12px "IBM Plex Sans"`, text))).catch(console.warn)
+}
+
+function show(next: History, link: Link) {
+  history = next
   framed = cover
   built = info = saidBy = aimed = undefined
   flight = new Flight()
@@ -829,8 +843,11 @@ async function load(target: Target, entry: 'new' | 'same') {
   try {
     const json = await (target.own ? target.own.read() : readExample(repo))
     if (choice !== latest) return
+    const next = loadHistory(json)
+    await loadFonts(next.paths())
+    if (choice !== latest) return
     if (entry === 'new') settle()
-    show(json, link)
+    show(next, link)
     written = undefined
     own = target.own
     view.repo = repo

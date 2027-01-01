@@ -50,7 +50,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 - **Logo:** a tree growing outwards, green `#70e97a` on the page's background: `public/logo.svg`, and with fewer, thicker branches at small sizes `public/favicon.svg`. Drawn after the maintainer's own design.
 - **Description:** "Watch a repository grow, and see who worked where and when."
 - **Voice:** short, plain sentences that say what happened and what to do next, with the glossary's terms.
-- A shared look with structra and meridian is not a commitment.
+- **Family look**, shared with Structra and Trace Map: IBM Plex, one flat dark surface separated by space and hairlines, and large rounded controls. The tokens are in `src/ui/family.css`, the same file in all three; each tool keeps its accent, logo and drawing.
 
 ## Evidence on Hand
 
