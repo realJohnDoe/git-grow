@@ -15,7 +15,7 @@ One file tracked by git, followed across its whole life. A File keeps its identi
 _Avoid_: blob, entry
 
 **Path**:
-Where a File or Directory lives at one point in history, relative to the Root.
+Where a File or Directory lives at one point in history, relative to the Root. In a Project it starts with the repository's name.
 _Avoid_: filename, location
 
 **Directory**:
@@ -23,7 +23,7 @@ A folder that exists exactly while at least one living File is under it. It neve
 _Avoid_: folder, tree (for a single directory)
 
 **Root**:
-The repository's top-level Directory. It always exists, and in the tree its circle is around everything else.
+The top-level Directory: the repository's, or in a Project the one around the repositories. It always exists, and in the tree its circle is around everything else.
 
 **Move**:
 A change that gives a File a new Path while it stays the same File, as detected by git's rename detection.
@@ -32,6 +32,10 @@ _Avoid_: rename (as a separate concept), copy
 **Change**:
 What one Commit does to one File: it is added, modified, deleted or moved. A Move that also edits the File's content counts as moved.
 _Avoid_: diff, edit, status
+
+**Project**:
+Several repositories seen together, each a top-level Directory named after its History File. They share one Timeline. One History File alone is not a Project.
+_Avoid_: workspace, organization, group
 
 **Lifespan**:
 The stretches of history during which a Node exists. A File has one stretch; a Directory can have several, when it empties and later gains Files again.
@@ -78,7 +82,7 @@ _Avoid_: credit, work, merged commit
 ### Inputs
 
 **History File**:
-The Commits of one repository up to one commit, with the File changes of each and the commits each merge brought in, as written by the CLI and read by the app.
+The Commits of one repository up to one commit, with the File changes of each and the commits each merge brought in, as written by the CLI and read by the app. A Project is made of one per repository, merged in the browser.
 _Avoid_: data file, log, JSON
 
 **Example Repo**:

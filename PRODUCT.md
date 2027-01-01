@@ -31,6 +31,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 - The site is static, on GitHub Pages: <https://realjohndoe.github.io/git-grow/>. It opens on the first repository in `examples/repos.toml`.
 - To see their own repository, a user clones git-grow, runs the CLI on a local clone, then chooses the History File on the site or drops it on the page.
+- Several History Files chosen or dropped together are shown as one Project, with a circle per repository ([ADR 0007](docs/adr/0007-several-repositories-as-one-project.md)).
 - If one person shows up as several Authors, a `.mailmap` in the repository merges them.
 - The reference device is the maintainer's Pixel 7a.
 

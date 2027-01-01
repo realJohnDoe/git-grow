@@ -51,11 +51,11 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \\
   <p>
     One person listed twice? Add a <a href="https://git-scm.com/docs/gitmailmap" target="_blank" rel="noopener"><code>.mailmap</code></a> file to your repository that merges their addresses, and make the History File again.
   </p>
-  <p>Choose the file here or drop it anywhere on the page. It is read in your browser and never uploaded.</p>
+  <p>Choose the file here or drop it anywhere on the page, or several together to see their repositories side by side. Files are read in your browser and never uploaded.</p>
   <form method="dialog">
     <!-- Else the dialog focuses the scrolling code block first. -->
     <!-- svelte-ignore a11y_autofocus -->
-    <button type="button" class="control primary" autofocus onclick={choose}>Choose file</button>
+    <button type="button" class="control primary" autofocus onclick={choose}>Choose files</button>
     <button class="control">Close</button>
     <a href="https://github.com/realJohnDoe/git-grow#readme" target="_blank" rel="noopener">README on GitHub</a>
   </form>
