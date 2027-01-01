@@ -1,0 +1,35 @@
+/* The family look shared by git-grow, Structra and Trace Map: light, then dark.
+   The same file is in all three repos; change it in all three. Each tool sets --accent and --on-accent itself. */
+:root {
+  --bg: light-dark(#ffffff, #13171d);
+  --raised: light-dark(#e3e7ec, #252d38);
+  --line: light-dark(#d5dbe2, #2a323e);
+  --text: light-dark(#1a222d, #e9edf2);
+  --text-2: light-dark(#46515f, #b7c1cd);
+  --muted: light-dark(#566170, #98a5b5);
+
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-code: "IBM Plex Mono", "IBM Plex Sans", ui-monospace, monospace;
+  --text-size: 15px;
+  --small-size: 14px;
+  --title-size: 25px;
+  --title-size-phone: 21px;
+  --brand-size: 20px;
+  --brand-size-phone: 17px;
+
+  --header-height: 76px;
+  --header-height-phone: 60px;
+  --gutter: 32px;
+  --gutter-phone: 16px;
+  --gap: 28px;
+  --gap-phone: 14px;
+  --row-height: 48px;
+
+  --control-height: 42px;
+  --control-height-touch: 44px;
+  --control-pad: 16px;
+  --radius: 10px;
+  --track: color-mix(in srgb, var(--text) 26%, var(--bg));
+  --track-height: 4px;
+  --knob-size: 20px;
+}

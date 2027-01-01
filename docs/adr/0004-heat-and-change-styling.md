@@ -105,6 +105,10 @@ The headline named the two Authors with the most Contributions, so it could name
 - **It says "last active", not "now"**, as Heat never reaches zero: a repository nobody has touched for years still has a first person. For a period it adds the month the period ends in.
 - **The people and the place are named apart**, as the first place need not be where the first people worked most.
 
+## Amendment: the family look's ground (issue #192)
+
+With the look shared with Structra and Trace Map, the ground is `#13171d`. The darker two of the four shades are mixed from the new ground. Colours, scale and effects stay.
+
 ## Considered Options
 
 - **Blackbody palette** (slate, red, orange, yellow-white): reads as temperature to everyone, but doesn't fit the brand. The icon colours were picked over it, so "hot = green" was judged readable enough.

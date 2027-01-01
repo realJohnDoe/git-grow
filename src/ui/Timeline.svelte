@@ -143,10 +143,11 @@
 </script>
 
 <div class="when" bind:offsetHeight={sheet.when} style:transform={lifted(sheet.push)}>
-  {#if screen.wide}
+  <!-- On a phone on its side there is no room: the colour key is over the tree. -->
+  {#if screen.layout !== 'low'}
     <div class="when-head">
       <h2>When</h2>
-      <span class="tip">{tip}</span>
+      {#if screen.wide}<span class="tip">{tip}</span>{/if}
       <ShadeKey />
     </div>
   {/if}
@@ -188,7 +189,7 @@
   </div>
   <div class="date">
     {#if view.timeline}
-      <input type="date" aria-label="Jump to date" value={day(view.time)} min={day(view.timeline.start)} max={day(view.timeline.end)} onchange={jump} />
+      <input type="date" class="control" aria-label="Jump to date" value={day(view.time)} min={day(view.timeline.start)} max={day(view.timeline.end)} onchange={jump} />
     {/if}
     <span id="label">
       {view.timeline && view.index >= 0 ? `Commit ${view.index + 1} / ${view.total} · ${view.files} files` : ''}
@@ -202,14 +203,14 @@
     position: relative;
     z-index: 2;
     flex: none;
-    background: var(--color-background);
+    background: var(--bg);
   }
   .time {
     flex: none;
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 0 16px;
+    padding: 0 var(--gutter-phone);
   }
   .play {
     flex: none;
@@ -222,8 +223,8 @@
     justify-content: center;
     border: 0;
     border-radius: 50%;
-    background: var(--color-text);
-    color: var(--color-background);
+    background: var(--accent);
+    color: var(--on-accent);
     cursor: pointer;
   }
   .play:disabled {
@@ -237,7 +238,7 @@
     position: relative;
     touch-action: none;
     cursor: ew-resize;
-    border-bottom: 1px solid #3a4756;
+    border-bottom: 1px solid var(--line);
   }
   canvas {
     position: absolute;
@@ -248,7 +249,7 @@
     top: 0;
     bottom: 0;
     right: 0;
-    background: #0c0f13b3;
+    background: #13171db3;
     pointer-events: none;
   }
   .head {
@@ -258,15 +259,15 @@
     width: 2px;
     margin-left: -1px;
     border-radius: 1px;
-    background: #7fd1ae;
+    background: var(--accent);
     pointer-events: none;
   }
   .ticks {
     position: relative;
     height: 20px;
-    font-size: 13px;
+    font-size: var(--small-size);
     line-height: 20px;
-    color: var(--color-text-muted);
+    color: var(--muted);
   }
   .ticks span {
     position: absolute;
@@ -277,19 +278,9 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 0 16px 6px;
-    font-size: 13px;
-    color: var(--color-text-muted);
-  }
-  .date input {
-    height: 44px;
-    box-sizing: border-box;
-    padding: 0 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-surface);
-    color: var(--color-text);
-    color-scheme: dark;
+    padding: 0 var(--gutter-phone) 6px;
+    font-size: var(--small-size);
+    color: var(--muted);
   }
   #label {
     min-width: 0;
@@ -304,21 +295,22 @@
   }
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--text-size);
     font-weight: 600;
   }
   .when-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 6px 24px;
-    padding-bottom: 6px;
+    padding: 0 var(--gutter-phone) 6px;
   }
   .tip {
     flex: 1;
     min-width: 160px;
-    font-size: 14px;
-    color: var(--color-text-secondary);
+    font-size: var(--small-size);
+    color: var(--text-2);
   }
   .when-head > :global(.shades) {
     position: static;
@@ -335,6 +327,9 @@
   }
   :global(.low) .date {
     padding-bottom: 4px;
+  }
+  :global(.wide) :is(.when-head, .time) {
+    padding-inline: 0;
   }
   :global(.wide) .time,
   :global(.wide) .date {

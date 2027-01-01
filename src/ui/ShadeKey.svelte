@@ -21,8 +21,8 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-size: 13px;
-    color: var(--color-text-muted);
+    font-size: var(--small-size);
+    color: var(--muted);
     pointer-events: none;
   }
   .shades i {

@@ -66,7 +66,7 @@
   } = $props()
 
   /** Rows are a fixed height, so only the ones in view are in the DOM: a repository can have thousands of Authors. */
-  const ROW = 52
+  const ROW = 48
   /** The height of the heading above the bots. */
   const HEADING = 36
   let box = $state<HTMLDivElement>()
@@ -259,6 +259,7 @@
       aria-setsize={found.length}
       aria-posinset={from + i + 1}
       style:top="{topOf(from + i)}px"
+      style:height="{ROW}px"
       onclick={row.pick}
     >
       {#if row.up}
@@ -366,27 +367,26 @@
     flex: none;
     height: 28px;
     box-sizing: border-box;
-    padding: 0 16px;
+    padding: 0 var(--row-pad, 16px);
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
     overflow: hidden;
     scrollbar-gutter: stable;
-    border-bottom: 1px solid var(--color-border-subtle);
-    font-size: 13px;
-    color: var(--color-text-muted);
+    border-bottom: 1px solid var(--line);
+    font-size: var(--small-size);
+    color: var(--muted);
   }
   .heads.titled {
-    height: 46px;
-    border-color: var(--color-border);
+    height: 34px;
   }
   h2 {
     flex: 1;
     margin: 0;
-    font-size: 16px;
+    font-size: var(--text-size);
     font-weight: 600;
-    color: var(--color-text);
+    color: var(--text);
   }
   /* The name and its button then take the room before the columns. */
   h2:has(+ .picked) {
@@ -403,7 +403,7 @@
     overflow: hidden;
     font-size: 15px;
     font-weight: 600;
-    color: var(--color-text);
+    color: var(--text);
   }
   .clear {
     flex: none;
@@ -415,8 +415,11 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
     cursor: pointer;
+  }
+  .heads .clear:focus-visible {
+    outline-offset: -2px;
   }
   .heads .track {
     height: auto;
@@ -427,7 +430,7 @@
   .find {
     flex: none;
     display: flex;
-    padding: 4px 8px;
+    padding: 8px var(--row-pad, 8px) 2px;
   }
   .first {
     order: -1;
@@ -435,18 +438,21 @@
   input {
     flex: 1;
     min-width: 0;
-    height: 44px;
+    height: var(--control-height);
     box-sizing: border-box;
-    padding: 0 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-surface);
-    color: var(--color-text);
+    padding: 0 var(--control-pad);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: var(--text);
     /* Below 16px, iOS zooms the page in on focus. */
     font-size: 16px;
   }
+  input:hover {
+    border-color: var(--muted);
+  }
   input::placeholder {
-    color: var(--color-text-muted);
+    color: var(--muted);
   }
   .list {
     flex: 1;
@@ -462,13 +468,12 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 52px;
     box-sizing: border-box;
-    padding: 0 16px;
+    padding: 0 var(--row-pad, 16px);
     display: flex;
     align-items: center;
     gap: 12px;
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--line);
     cursor: pointer;
     outline: none;
   }
@@ -477,25 +482,25 @@
     left: 0;
     right: 0;
     box-sizing: border-box;
-    padding: 0 16px;
+    padding: 0 var(--row-pad, 16px);
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--color-border-subtle);
-    background: var(--color-surface);
-    font-size: 13px;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+    font-size: var(--small-size);
     font-weight: 600;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
   }
   .row.gone {
     opacity: 0.4;
     cursor: default;
   }
   .row.selected {
-    background: #1d2733;
-    box-shadow: inset 3px 0 0 var(--color-text);
+    background: var(--raised);
+    box-shadow: inset 3px 0 0 var(--text);
   }
   .row.active {
-    outline: 2px solid var(--color-text);
+    outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
   .dot {
@@ -532,8 +537,8 @@
     font-weight: 500;
   }
   .sub {
-    font-size: 13px;
-    color: var(--color-text-muted);
+    font-size: var(--small-size);
+    color: var(--muted);
   }
   .track {
     flex: none;
@@ -554,9 +559,9 @@
   }
   .empty {
     margin: 0;
-    padding: 16px;
-    font-size: 14px;
+    padding: 16px var(--row-pad, 16px);
+    font-size: var(--small-size);
     line-height: 20px;
-    color: var(--color-text-secondary);
+    color: var(--text-2);
   }
 </style>
