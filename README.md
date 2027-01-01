@@ -20,6 +20,8 @@ pnpm exec tsx cli/main.ts --repo ../your-repo \
 
 Then choose the file under "Open your own repo" ("Open yours" on a phone) on the site, or drop it anywhere on the page. It is read in your browser and never uploaded.
 
+To see several repositories together, make a History File for each and choose or drop them all at once. Each is shown as a circle of its own, named after its file.
+
 If one person shows up as several Authors, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to your repository that merges their addresses, and make the History File again. Where Authors share a name, their email addresses are shown to tell them apart.
 
 A History File only works with the version of git-grow that made it, so if you cloned git-grow before, run `git pull` first.

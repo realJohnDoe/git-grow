@@ -17,6 +17,7 @@ import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { readLink, writeLink, type Link } from './link'
 import { placeNames, type Name, type NameSize } from './names'
+import { FileError, mergeHistories, PROJECT_NAME, repoName, SameNameError } from './project'
 import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './select'
 import { advance, buildTimeline, lastStretch, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
@@ -26,7 +27,7 @@ import { actions, shown, view } from './ui/state.svelte.ts'
 import { colorFor, parentOf, rgb } from './ui/words.ts'
 import { filling, out, step } from './zoom'
 
-/** An own History File. It is only in memory, so that an address or a reload never has it. */
+/** An own History File, or several as one Project. It is only in memory, so that an address or a reload never has it. */
 interface Own {
   name: string
   read: () => Promise<unknown>
@@ -851,7 +852,7 @@ async function load(target: Target, entry: 'new' | 'same') {
     written = undefined
     own = target.own
     view.repo = repo
-    view.repoName = repo || name.replace(/(\.history)?\.json$/, '')
+    view.repoName = repo || repoName(name)
     view.error = undefined
     opening = false
     if (entry === 'new') write('new')
@@ -859,18 +860,32 @@ async function load(target: Target, entry: 'new' | 'same') {
   } catch (e) {
     if (choice !== latest) return
     console.error(e)
-    view.error = { name, own: repo === OWN, otherVersion: e instanceof OtherVersionError }
+    // One of several files is named itself.
+    const [bad, cause] = e instanceof FileError ? [e.file, e.cause] : [name, e]
+    view.error = e instanceof SameNameError ? { name: e.message, own: true, otherVersion: false, twice: true } : { name: bad, own: repo === OWN, otherVersion: cause instanceof OtherVersionError }
     opening = false
   }
   view.loading = undefined
 }
 
-function showFile(file: File | undefined) {
-  if (!file) return
-  // A copy, as Back can ask for it again after the file has been made anew.
-  let copy: Blob | undefined
-  const read = async (): Promise<unknown> => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text())
-  void load({ link: {}, own: { name: file.name, read } }, 'new')
+function showFiles(chosen: Iterable<File> = []) {
+  const files = Array.from(chosen, (file): Own => {
+    // A copy, as Back can ask for it again after the file has been made anew.
+    let copy: Blob | undefined
+    return { name: file.name, read: async () => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text()) }
+  })
+  if (!files.length) return
+  const parsed = () =>
+    Promise.all(
+      files.map(async ({ name, read }) => ({
+        name,
+        json: await read().catch((e: unknown) => {
+          throw new FileError(name, e)
+        }),
+      })),
+    )
+  const project: Own = { name: PROJECT_NAME, read: async () => mergeHistories(await parsed()) }
+  void load({ link: {}, own: files.length > 1 ? project : files[0]! }, 'new')
 }
 
 async function readExample(name: string): Promise<unknown> {
@@ -920,12 +935,12 @@ actions.chooseFile = () => {
   picker.value = ''
   picker.click()
 }
-picker.addEventListener('change', () => showFile(picker.files?.[0]))
+picker.addEventListener('change', () => showFiles(picker.files ?? []))
 // Dropped files are read in the browser and never uploaded.
 window.addEventListener('dragover', (e) => e.preventDefault())
 window.addEventListener('drop', (e) => {
   e.preventDefault()
-  showFile(e.dataTransfer?.files[0])
+  showFiles(e.dataTransfer?.files)
 })
 
 startFps()
