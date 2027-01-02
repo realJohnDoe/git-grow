@@ -7,8 +7,14 @@
 #   History File (`pnpm run examples:regen <name>`), generated with the git of
 #   the CI `ubuntu-latest` runner: rename detection differs between git
 #   versions, so a local git can produce different bytes. See CLAUDE.md.
-# - `license` is the upstream SPDX license expression. See NOTICE.md.
+# - `license` is the upstream SPDX license expression, `NONE` where the
+#   repository has no license file. See NOTICE.md.
 # - The first entry is the one the app shows on first load.
+#
+# An Example Project (`[[project]]`) is several repositories seen together, each
+# with its own pin and named after the end of its URL. It ships as one Project
+# file (examples/<name>.project.json), and `examples/mailmaps/<name>` applies to
+# all of its repositories. In the menu it follows the first Example Repo.
 
 [[repo]]
 name = "excalidraw"
@@ -20,7 +26,7 @@ commit = "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c"
 [[repo]]
 name = "git-grow"
 url = "https://github.com/realJohnDoe/git-grow"
-license = "MIT"
+license = "NONE"
 release = "main (no releases yet)"
 commit = "8d10ec226a7a6d60daa116d91324d84ea25d04be"
 
@@ -58,3 +64,47 @@ url = "https://github.com/facebook/react"
 license = "MIT"
 release = "v19.3.1"
 commit = "61aa00df822d0eb76d0362eb8b6fdd3527693efe"
+
+[[project]]
+name = "joes-workshop"
+label = "Joe's workshop"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/time-lines"
+license = "NONE"
+commit = "5b83b071dc1bbcdcd4f8ea444a14a9fb8ec15d9b"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/scale-of-economy"
+license = "NONE"
+commit = "15e27e49d9640e851e8926ead10af89084a9b39f"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/structra"
+license = "MIT"
+commit = "4c0bc650463758ec633361f91a04ae688ef2bfb5"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/meridian"
+license = "MIT"
+commit = "2b0a4aa6b60ed53e22e0219818b8806463614b37"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/rentenluecke"
+license = "NONE"
+commit = "7c3848d075e34ddc17aadf01da10d6563d2f1417"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/tracemap"
+license = "MIT"
+commit = "cd29c74020ef55570fd7c9f48af73adea32a44c9"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/joes-workshop"
+license = "NONE"
+commit = "d57ee98229b5901fb01a1752f0df5ad2774637d3"
+
+[[project.repo]]
+url = "https://github.com/realJohnDoe/git-grow"
+license = "NONE"
+commit = "cd102272559c1c1d3766fd3e615e5ba6f0be748c"

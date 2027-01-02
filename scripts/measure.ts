@@ -11,9 +11,10 @@
  * Then, at full CPU speed, the fps and the work per move while the Timeline is dragged.
  * The numbers depend on the machine that runs this, so compare runs from one machine.
  */
-import { statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { chromium, type Page } from 'playwright'
 import { preview } from 'vite'
+import { mergeHistories, readProjectFile } from '../src/project/index.ts'
 
 const THROTTLE = 4
 const STEP_MS = 250 // 4 Commits per second, so a tween (350 ms) is always running
@@ -204,7 +205,9 @@ try {
       Object.fromEntries(performance.getEntriesByType('mark').map((m) => [m.name, m.startTime])),
     )
     const [start, fetched, parsed, frame] = ['fetch-start', 'fetch-done', 'parse-done', 'first-frame'].map((m) => marks[m] ?? NaN)
-    const file = statSync(`examples/${name}.history.json`).size
+    const own = `examples/${name}.history.json`
+    const source = existsSync(own) ? own : `examples/${name}.project.json`
+    const file = statSync(source).size
 
     // The app opens on the last Commit.
     const files = await page.evaluate(() => Number(document.querySelector('#label')?.textContent?.match(/(\d+) files/)?.[1] ?? 0))
@@ -249,7 +252,8 @@ try {
     const fps = (1000 / mean(samples.frame)).toFixed(1)
     const p95 = percentile(samples.frame, 0.95)
     // Files: distinct Files over the whole history (File ids), read from the History File.
-    const history = (await import(`../examples/${name}.history.json`, { with: { type: 'json' } })).default as {
+    const json = JSON.parse(readFileSync(source, 'utf8')) as unknown
+    const history = (source === own ? json : mergeHistories(readProjectFile(json).repos.map((r) => ({ name: r.name, json: r.history })))) as {
       commits: { changes: { file: number }[] }[]
     }
     const distinct = new Set(history.commits.flatMap((c) => c.changes.map((ch) => ch.file))).size

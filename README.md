@@ -6,6 +6,8 @@ Watch a repository grow, and see who worked where and when.
 
 **[Open git-grow](https://realjohndoe.github.io/git-grow/)**
 
+Its menu has example repositories, and "Joe's workshop", an Example Project of eight of the maintainer's, to see several together.
+
 ## Open your own repo
 
 git-grow draws a History File: the commits of your repository, with their authors and changed paths, but not the files' contents. To make one you need git, Node.js and pnpm:

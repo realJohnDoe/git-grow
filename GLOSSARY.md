@@ -96,5 +96,8 @@ _Avoid_: save file, export, workspace file
 **Example Repo**:
 A well-known repository pinned at a specific commit, shipped with a precomputed History File.
 
+**Example Project**:
+A Project shipped as a precomputed Project File, so that several repositories can be seen without the CLI: Joe's workshop, the maintainer's side projects.
+
 **Example Repo List**:
-The committed list of all Example Repos, naming each one's repository and the full commit it is pinned at, so its History File can be regenerated from the list alone.
+The committed list of all Example Repos and Example Projects, naming each repository and the full commit it is pinned at, so its History File or Project File can be regenerated from the list alone.
