@@ -32,7 +32,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 - The site is static, on GitHub Pages: <https://realjohndoe.github.io/git-grow/>. It opens on the first repository in `examples/repos.toml`.
 - To see their own repository, a user clones git-grow, runs the CLI on a local clone, then chooses the History File on the site or drops it on the page.
 - Several History Files chosen or dropped together are shown as one Project, with a circle per repository ([ADR 0007](docs/adr/0007-several-repositories-as-one-project.md)).
-- While own files are shown, a Repos panel adds, updates and removes repositories, renames the Project and takes an End Date for one that has left it.
+- While own files are shown, a Repos panel adds, updates and removes repositories, renames the Project, takes an End Date for one that has left it and saves the Project as one file.
 - If one person shows up as several Authors, a `.mailmap` in the repository merges them.
 - The reference device is the maintainer's Pixel 7a.
 
@@ -41,7 +41,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 - Playback, a Timeline to drag or tap, a date field, selection of an Author, Directory or File from the lists, which find a Directory or File by name at any depth, or a Directory or File from the tree with a tap that goes one level in or out, and pan and zoom. The Period always starts at the first Commit.
 - The address holds the Example Repo and what is selected in it, so an answer can be shared as a link, and Back undoes a choice. An Author is in it by name, and by email address only where several share the name. Nothing of a user's own History File is in the address.
 - **No server, accounts or cloning by URL.** The browser downloads or reads a whole History File, so its size matters on a phone.
-- A History File works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.
+- A History File, and so a Project File, works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.
 - Only first-parent Commits are replayed. A squash merge counts as one Contribution by its Author, because git no longer knows who else worked on it.
 - Repositories range from a handful of Authors to thousands: django has 3,427. Names and lists must cope with both.
 - Authors have no colours of their own. One colour shows Heat, another what is selected ([ADR 0004](docs/adr/0004-heat-and-change-styling.md)).

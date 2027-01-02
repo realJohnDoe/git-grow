@@ -39,9 +39,10 @@ export const view = $state<{
   loading: string | undefined
   /**
    * The last load, if it failed: the name of the file or of the Example Repo. `otherVersion`: it is a History File in
-   * another format. `twice`: the name is that of two repositories chosen together.
+   * another format. `twice`: the name is that of two repositories chosen together. `project`: the file is a Project
+   * file, which is `bad` (damaged, or of another version) or was chosen with other files.
    */
-  error: { name: string; own: boolean; otherVersion: boolean; twice?: boolean } | undefined
+  error: { name: string; own: boolean; otherVersion: boolean; twice?: boolean; project?: 'bad' | 'alone' } | undefined
   /** What the headline calls the repository. */
   repoName: string
   /** The selected Author, if any. */
@@ -100,6 +101,8 @@ export const actions: {
   /** Sets or, with `undefined`, clears the End Date of a repository. */
   setEnd(name: string, end: string | undefined): void
   renameProject(name: string): void
+  /** Downloads the Project shown as a Project file. */
+  saveProject(): void
 } = {
   moveEnd() {},
   catchUp() {},
@@ -117,4 +120,5 @@ export const actions: {
   removeRepo() {},
   setEnd() {},
   renameProject() {},
+  saveProject() {},
 }

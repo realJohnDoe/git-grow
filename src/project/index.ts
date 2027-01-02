@@ -1,6 +1,6 @@
 /** Several History Files seen together as one Project, each repository a top-level Directory of it. No DOM, no Pixi. */
 
-import { rawHistory, type RawHistory } from '../history'
+import { OtherVersionError, rawHistory, type RawHistory } from '../history'
 import { FORMAT } from '../history/format.ts'
 
 export const PROJECT_NAME = 'My project'
@@ -49,6 +49,40 @@ export function movedPath(path: string, before: readonly string[], after: readon
   if (!path || before.length > 1 === after.length > 1) return path
   if (after.length > 1) return `${before[0]}/${path}`
   return path.startsWith(`${after[0]}/`) ? path.slice(after[0]!.length + 1) : ''
+}
+
+/** One repository as a Project file has it. */
+export interface SavedRepo {
+  name: string
+  /** Its End Date, as `YYYY-MM-DD`. */
+  end?: string
+  /** Its History File as it was read. */
+  history: unknown
+}
+
+/** What a Project file holds. */
+export function projectFile(name: string, repos: readonly SavedRepo[]) {
+  return { format: FORMAT, project: name, repos }
+}
+
+/** Whether a file's contents are meant as a Project file, which may be damaged, rather than as a History File. */
+export function isProjectFile(json: unknown): boolean {
+  return typeof json === 'object' && json !== null && !('commits' in json) && ('project' in json || 'repos' in json)
+}
+
+/** The Project a Project file holds. Throws `OtherVersionError`, or an `Error` if it is damaged. */
+export function readProjectFile(json: unknown): { name: string; repos: SavedRepo[] } {
+  const { format, project, repos } = json as Partial<ReturnType<typeof projectFile>>
+  if (typeof format === 'number' && format !== FORMAT) throw new OtherVersionError('Made with another version of git-grow')
+  const damaged = new Error('Damaged Project file')
+  if (format !== FORMAT || typeof project !== 'string' || !Array.isArray(repos) || !repos.length) throw damaged
+  for (const repo of repos as SavedRepo[]) {
+    if (typeof repo?.name !== 'string' || !repo.name) throw damaged
+    if (repo.end !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(repo.end) && Date.parse(repo.end))) throw damaged
+    rawHistory(repo.history)
+  }
+  if (new Set(repos.map((repo) => repo.name)).size < repos.length) throw damaged
+  return { name: project, repos: [...repos] }
 }
 
 /** What is wrong with one of the files, named here. */
