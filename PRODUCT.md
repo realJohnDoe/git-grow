@@ -12,7 +12,7 @@ web
 
 **Primary: people on a team's repository.** Maintainers, leads and team members who open their own repository to learn who worked where and when, and come back with new questions.
 
-They need git, Node.js and pnpm to make a History File. The Example Repos let anyone look around before doing that.
+They need git, Node.js and pnpm to make a History File. The Example Repos, and Joe's workshop, an Example Project of several repositories, let anyone look around before doing that.
 
 ## Product Purpose
 
@@ -39,7 +39,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 ## Capabilities and Constraints
 
 - Playback, a Timeline to drag or tap, a date field, selection of an Author, Directory or File from the lists, which find a Directory or File by name at any depth, or a Directory or File from the tree with a tap that goes one level in or out, and pan and zoom. The Period always starts at the first Commit.
-- The address holds the Example Repo and what is selected in it, so an answer can be shared as a link, and Back undoes a choice. An Author is in it by name, and by email address only where several share the name. Nothing of a user's own History File is in the address.
+- The address holds the Example Repo or Example Project and what is selected in it, so an answer can be shared as a link, and Back undoes a choice. An Author is in it by name, and by email address only where several share the name. Nothing of a user's own History File is in the address.
 - **No server, accounts or cloning by URL.** The browser downloads or reads a whole History File, so its size matters on a phone.
 - A History File, and so a Project File, works only with the version of git-grow that made it. It holds commit hashes, dates, author names and email addresses, and file paths, but no file contents.
 - Only first-parent Commits are replayed. A squash merge counts as one Contribution by its Author, because git no longer knows who else worked on it.
@@ -56,7 +56,7 @@ It succeeds when someone on a team can open their own repository and get a clear
 
 ## Evidence on Hand
 
-- **Real data:** History Files of excalidraw, git-grow, meridian, flask, express, django and react in `examples/`, pinned in `examples/repos.toml`, with sources and licenses in `examples/NOTICE.md`.
+- **Real data:** History Files of excalidraw, git-grow, meridian, flask, express, django and react and a Project File of Joe's workshop in `examples/`, pinned in `examples/repos.toml`, with sources and licenses in `examples/NOTICE.md`.
 - **Performance:** measurement runs in `docs/measurements/`.
 - **Design reviews:** critiques of 2026-12-22 in [#71](https://github.com/realJohnDoe/git-grow/issues/71) and [#91](https://github.com/realJohnDoe/git-grow/issues/91), including the findings not filed as issues.
 - **Absent, and not to be invented:** testimonials, usage numbers, user research.

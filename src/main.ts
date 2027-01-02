@@ -846,9 +846,9 @@ app.ticker.add((ticker) => {
   }
 })
 app.renderer.on('resize', draw)
-const urls = import.meta.glob<string>('../examples/*.history.json', { query: '?url', import: 'default', eager: true })
+const urls = import.meta.glob<string>('../examples/*.{history,project}.json', { query: '?url', import: 'default', eager: true })
 const OWN = ''
-view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${release}` }))
+view.repos = __EXAMPLES__
 
 /** Counts the choices: only the latest one counts, so one that answers late is ignored. */
 let latest = 0
@@ -869,7 +869,7 @@ async function load(target: Target, entry: 'new' | 'same', opened?: string) {
   if (entry === 'new') opening = false
   view.loading = repo || undefined
   try {
-    const { json, rows } = target.own ? await readOwn(target.own) : { json: await readExample(repo), rows: undefined }
+    const { json, rows, title } = target.own ? await readOwn(target.own) : await readExample(repo)
     if (choice !== latest) return
     const next = loadHistory(json)
     await loadFonts(next.paths())
@@ -881,7 +881,7 @@ async function load(target: Target, entry: 'new' | 'same', opened?: string) {
     view.own = rows
     view.repo = repo
     // It can have been renamed while loading.
-    view.repoName = files && files.length > 1 ? target.own!.project.name : name
+    view.repoName = files && files.length > 1 ? target.own!.project.name : (title ?? name)
     view.error = undefined
     opening = false
     if (entry === 'new') write('new')
@@ -914,7 +914,7 @@ async function readOwn({ repos }: Own) {
     })),
   )
   const json = mergeHistories(files)
-  return { json, rows: files.map((f) => repoRow(f.name, f.json, f.end)).sort((a, b) => (a.name < b.name ? -1 : 1)) }
+  return { json, rows: files.map((f) => repoRow(f.name, f.json, f.end)).sort((a, b) => (a.name < b.name ? -1 : 1)), title: undefined }
 }
 
 /** Shows these repositories in place of those shown, keeping what is selected and where the Timeline is. */
@@ -1000,13 +1000,16 @@ actions.renameProject = (name) => {
   dirty = true
 }
 
-async function readExample(name: string): Promise<unknown> {
+/** An Example Repo's History File, or an Example Project's repositories merged, with its name as `title`. */
+async function readExample(name: string) {
   mark('fetch-start')
-  const res = await fetch(urls[`../examples/${name}.history.json`] ?? '')
+  const res = await fetch(urls[`../examples/${name}.history.json`] ?? urls[`../examples/${name}.project.json`] ?? '')
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const json: unknown = await res.json()
   mark('fetch-done')
-  return json
+  if (!isProjectFile(json)) return { json, rows: undefined, title: undefined }
+  const { name: title, repos } = readProjectFile(json)
+  return { json: mergeHistories(repos.map(({ name, end, history }) => ({ name, end, json: history }))), rows: undefined, title }
 }
 
 /** Gives up what is loading. */
