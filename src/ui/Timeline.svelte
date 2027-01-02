@@ -2,7 +2,7 @@
   import { barEnd, barMonths } from '../timeline'
   import ShadeKey from './ShadeKey.svelte'
   import { screen } from './screen.svelte.ts'
-  import { lifted, sheet } from './sheet.svelte.ts'
+  import { sheet } from './sheet.svelte.ts'
   import { actions, anySelected, shown, view } from './state.svelte.ts'
   import { colorFor, count } from './words.ts'
 
@@ -142,7 +142,7 @@
   }
 </script>
 
-<div class="when" bind:offsetHeight={sheet.when} style:transform={lifted(sheet.push)}>
+<div class="when" bind:offsetHeight={sheet.when}>
   <!-- On a phone on its side there is no room: the colour key is over the tree. -->
   {#if screen.layout !== 'low'}
     <div class="when-head">
@@ -198,12 +198,8 @@
 </div>
 
 <style>
-  /* Above the canvas, and under the sheet. */
   :global(#app.phone) .when {
-    position: relative;
-    z-index: 2;
     flex: none;
-    background: var(--bg);
   }
   .time {
     flex: none;
