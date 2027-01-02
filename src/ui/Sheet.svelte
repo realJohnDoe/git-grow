@@ -364,13 +364,11 @@
   :global(.phone) .bar::before {
     content: '';
     display: block;
-    width: 40px;
+    width: 36px;
     height: 4px;
-    margin: 0 auto;
-    border: solid transparent;
-    border-width: 6px 0;
-    border-radius: 8px;
-    background: var(--track) content-box;
+    margin: 6px auto;
+    border-radius: 2px;
+    background: var(--track);
   }
   .level {
     flex: none;
