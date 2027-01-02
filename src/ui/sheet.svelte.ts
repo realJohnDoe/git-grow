@@ -5,7 +5,7 @@ import { screen } from './screen.svelte.ts'
 /** As long as the transition in Controls. */
 const MOVE_MS = 280
 
-/** Moves up by `px` what the sheet pushes up. */
+/** Moves the sheet up by `px`. */
 export const lifted = (px: number) => (!screen.phone || !px ? undefined : `translateY(${-px}px)`)
 
 const calm = new MediaQuery('prefers-reduced-motion: reduce')
@@ -35,8 +35,6 @@ class Sheet {
   /** How much of the sheet is above the bottom of the screen. */
   readonly seen = $derived(this.dragged ?? this.at)
   readonly moving = $derived(this.gliding || this.dragged !== undefined)
-  /** How far it is pulled up, which pushes up the Timeline and covers as much of the tree. */
-  readonly push = $derived(this.seen - this.bar)
   /** Room for the lists. It changes only when the sheet starts or stops, so that they are not laid out on every frame. */
   readonly room = $derived((this.moving ? this.heights.full : this.at) - this.bar)
   /** How much of the tree the camera has to keep off, `undefined` while there is no tree to see. */

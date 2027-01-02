@@ -18,8 +18,12 @@ describe('heightsFor', () => {
     expect(heightsFor({ ...PHONE, screen: 600, stage: 250 }).half).toBe(76 + 130)
   })
 
-  it('leaves the Timeline on the screen of a phone on its side', () => {
-    const { down, half, full } = heightsFor({ screen: 360, stage: 180, when: 131, bar: 76 })
+  it('covers no more than a small tree at the full height, so not the Timeline above it', () => {
+    expect(heightsFor({ ...PHONE, screen: 568, stage: 190 }).full).toBe(76 + 190)
+  })
+
+  it('leaves the Timeline on a screen too low for everything', () => {
+    const { down, half, full } = heightsFor({ screen: 360, stage: 220, when: 131, bar: 76 })
     expect(full).toBe(360 - 131)
     expect(half).toBeLessThan(full)
     expect(down).toBeLessThan(half)

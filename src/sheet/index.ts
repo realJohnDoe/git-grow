@@ -18,10 +18,10 @@ const FLICK = 0.4
 /** Only the end of a drag counts as a flick, in ms. */
 const RECENT = 100
 
-/** The Timeline is above the sheet at every height, so no height leaves less than its room. */
+/** The Timeline is above the tree, and the sheet covers only the tree, so that the Timeline stays in view. */
 export function heightsFor({ screen, stage, when, bar }: Sizes): Heights {
-  // The whole tree, or on a low screen, such as a phone on its side, some of the headline too.
-  const full = Math.max(bar, Math.min(screen - when, bar + Math.max(stage, 240)))
+  // The whole tree. The other limit is for a screen too low for everything, whose page scrolls.
+  const full = Math.max(bar, Math.min(screen - when, bar + stage))
   // Keeps two fifths of the tree in view, or enough for its buttons and some of it below them.
   const half = Math.min(full, bar + Math.max(0, stage - Math.max(120, 0.42 * stage)))
   return { down: bar, half, full }

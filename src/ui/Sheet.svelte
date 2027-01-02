@@ -337,7 +337,7 @@
 </div>
 
 <style>
-  /* The sheet and what it pushes up move by transforms only, so that nothing is laid out meanwhile, least of all the tree's canvas. */
+  /* The sheet moves by transforms only, so that nothing is laid out meanwhile, least of all the tree's canvas. */
   :global(#app.phone) .sheet {
     position: fixed;
     z-index: 3;

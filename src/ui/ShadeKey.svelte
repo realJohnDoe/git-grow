@@ -3,12 +3,11 @@
   import { anySelected, view } from './state.svelte.ts'
   import { colorFor, rgb } from './words.ts'
 
-  const { lift }: { lift?: string } = $props()
   // The key shows the shades of what the tree is in.
   const keyShades = $derived(shades(rgb(colorFor(anySelected()))).map((c) => `#${c.toString(16).padStart(6, '0')}`))
 </script>
 
-<div class="shades" style:transform={lift}>
+<div class="shades">
   Older {#each keyShades as c (c)}<i style:background={c}></i>{/each} Recent
 </div>
 

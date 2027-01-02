@@ -5,7 +5,7 @@
   import ShadeKey from './ShadeKey.svelte'
   import Sheet from './Sheet.svelte'
   import { screen } from './screen.svelte.ts'
-  import { lifted, sheet } from './sheet.svelte.ts'
+  import { sheet } from './sheet.svelte.ts'
   import { actions, shown, view } from './state.svelte.ts'
   import Timeline from './Timeline.svelte'
   import { headlineLines, headlineText, lastPart, slotLines, subText } from './words.ts'
@@ -149,6 +149,9 @@
     </div>
   </div>
 
+  <!-- Above the tree on a phone, where the sheet covers what is below it. Elsewhere the tree is first. -->
+  {#if screen.phone}<Timeline />{/if}
+
   <div id="stage" bind:clientHeight={sheet.stage} inert={sheet.buried}>
     <div id="panel" hidden></div>
     {#if screen.wide ? view.up : view.path}
@@ -159,10 +162,10 @@
     {:else if view.moved}
       <button type="button" class="control whole" onclick={(e) => { leave(e.currentTarget); actions.goBack() }}>{view.path ? `Back to ${lastPart(view.path)}` : 'Whole tree'}</button>
     {/if}
-    {#if screen.layout === 'low'}<ShadeKey lift={lifted(sheet.push)} />{/if}
+    {#if screen.layout === 'low'}<ShadeKey />{/if}
   </div>
 
-  <Timeline />
+  {#if !screen.phone}<Timeline />{/if}
 
   <Sheet {page} />
 </div>
@@ -324,7 +327,7 @@
   #panel:not([hidden]) ~ :global(.shades) {
     display: none;
   }
-  .phone.gliding :global(:is(.sheet, .when, .shades)) {
+  .phone.gliding :global(.sheet) {
     transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   #app.raised {
