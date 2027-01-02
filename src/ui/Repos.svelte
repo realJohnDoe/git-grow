@@ -47,6 +47,12 @@
   {#if rows.length > 1}
     <p>One person listed twice? Set the same <code>mailmap.file</code> in git for every repository, and make the History Files again.</p>
   {/if}
+  {#if rows.length > 1}
+    <div class="save">
+      <button type="button" class="control" onclick={actions.saveProject}>Save Project</button>
+      <p>The file holds names, email addresses and file paths, but not the files' contents. Open it to see this Project again.</p>
+    </div>
+  {/if}
   <div class="actions">
     <!-- Else the dialog focuses the name field first, which opens a phone's keyboard. -->
     <!-- svelte-ignore a11y_autofocus -->
@@ -101,6 +107,17 @@
   button:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+  .save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 16px;
+  }
+  .save p {
+    flex: 1 1 240px;
+    margin: 0;
   }
   .actions {
     display: flex;

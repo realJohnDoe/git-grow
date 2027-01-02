@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildContributions } from '../contributions'
 import { loadHistory, OtherVersionError } from '../history'
 import { buildTimeline } from '../timeline'
-import { addRepos, FileError, mergeHistories, movedPath, repoRow, SameNameError } from './index.ts'
+import { addRepos, FileError, isProjectFile, mergeHistories, movedPath, projectFile, readProjectFile, repoRow, SameNameError } from './index.ts'
 
 const date = (day: number) => `2024-01-${String(day).padStart(2, '0')}T00:00:00Z`
 const by = (hash: string, day: number, name = 'Ada') => ({ hash, date: date(day), email: `${name.toLowerCase()}@x.org`, name })
@@ -139,5 +139,50 @@ describe('changing the repositories', () => {
 
   it('lists a repository by its History File', () => {
     expect(repoRow('api.history.json', api)).toEqual({ name: 'api', files: 2, first: '2024-01-02', last: '2024-01-20' })
+  })
+})
+
+describe('Project file', () => {
+  const repos = [
+    { name: 'api', end: '2024-01-12', history: api },
+    { name: 'web', history: web },
+  ]
+  const saved = () => JSON.parse(JSON.stringify(projectFile('Shop', repos))) as ReturnType<typeof projectFile>
+  const merged = (list: typeof repos | ReturnType<typeof readProjectFile>['repos']) =>
+    mergeHistories(list.map(({ name, end, history }) => ({ name, end, json: history })))
+
+  it('loads what was saved, with and without an End Date', () => {
+    const loaded = readProjectFile(saved())
+    expect(loaded.name).toBe('Shop')
+    expect(loaded.repos).toStrictEqual([repos[0], { name: 'web', history: web }])
+    expect(merged(loaded.repos)).toEqual(merged(repos))
+  })
+
+  it('is told apart from a History File by what is in it', () => {
+    expect(isProjectFile(saved())).toBe(true)
+    expect(isProjectFile({ format: 1, repos: 3 })).toBe(true)
+    for (const json of [web, {}, null, undefined, 'text']) expect(isProjectFile(json)).toBe(false)
+  })
+
+  it('refuses one of another version', () => {
+    expect(() => readProjectFile({ ...saved(), format: 0 })).toThrow(OtherVersionError)
+    const old = [{ name: 'web', history: { ...web, format: 0 } }]
+    expect(() => readProjectFile(projectFile('Shop', old))).toThrow(OtherVersionError)
+  })
+
+  it('refuses a damaged one', () => {
+    const [one] = saved().repos
+    for (const damage of [
+      { format: undefined },
+      { project: undefined },
+      { repos: [] },
+      { repos: [null] },
+      { repos: [one, one] },
+      { repos: [{ ...one, name: '' }] },
+      { repos: [{ ...one, end: 'soon' }] },
+      { repos: [{ ...one, history: {} }] },
+    ]) {
+      expect(() => readProjectFile({ ...saved(), ...damage })).toThrow()
+    }
   })
 })

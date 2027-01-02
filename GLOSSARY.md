@@ -89,6 +89,10 @@ _Avoid_: credit, work, merged commit
 The Commits of one repository up to one commit, with the File changes of each and the commits each merge brought in, as written by the CLI and read by the app. A Project is made of one per repository, merged in the browser.
 _Avoid_: data file, log, JSON
 
+**Project File**:
+A Project saved as one file to open again or share: its name and, for each repository, its name, End Date and History File. It is not the merged history.
+_Avoid_: save file, export, workspace file
+
 **Example Repo**:
 A well-known repository pinned at a specific commit, shipped with a precomputed History File.
 

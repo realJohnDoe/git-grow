@@ -22,6 +22,8 @@ Then choose the file under "Open your own repo" ("Open yours" on a phone) on the
 
 To see several repositories together, make a History File for each and choose or drop them all at once. Each is shown as a circle of its own, named after its file. To change them later, use "Repos" in the header: add, update or remove one, or set an end date for one that has left the project.
 
+"Save Project" under "Repos" downloads the Project as one file, `<name>.project.json`, as a reload forgets your files. Choose or drop it like a History File, on its own, to see the Project again or to share it. It holds the authors' names and email addresses and the file paths, but not the files' contents, and only works with the version of git-grow that made it.
+
 If one person shows up as several Authors, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to your repository that merges their addresses, and make the History File again. Where Authors share a name, their email addresses are shown to tell them apart.
 
 A History File only works with the version of git-grow that made it, so if you cloned git-grow before, run `git pull` first.

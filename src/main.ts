@@ -17,7 +17,7 @@ import { buildLayouts, type Box, type Layout } from './layout'
 import { Motion, type Circle, type Circles } from './layout/motion.ts'
 import { readLink, writeLink, type Link } from './link'
 import { placeNames, type Name, type NameSize } from './names'
-import { addRepos, FileError, mergeHistories, movedPath, PROJECT_NAME, repoName, repoRow, SameNameError } from './project'
+import { addRepos, FileError, isProjectFile, mergeHistories, movedPath, PROJECT_NAME, projectFile, readProjectFile, repoName, repoRow, SameNameError } from './project'
 import { Gestures, MIN_ZOOM, nodeAt, targetAt, type Point, type Spot } from './select'
 import { advance, buildTimeline, lastStretch, type Period, type Timeline } from './timeline'
 import { Scene } from './scene'
@@ -853,8 +853,11 @@ view.repos = __EXAMPLES__.map(({ name, release }) => ({ name, label: `${name} ${
 /** Counts the choices: only the latest one counts, so one that answers late is ignored. */
 let latest = 0
 
-/** Reads and shows a repository, or says that it could not. The old view stays whole until it has loaded. */
-async function load(target: Target, entry: 'new' | 'same') {
+/**
+ * Reads and shows a repository, or says that it could not. The old view stays whole until it has loaded.
+ * `opened` is the name of the Project file that is being opened.
+ */
+async function load(target: Target, entry: 'new' | 'same', opened?: string) {
   const choice = ++latest
   const { link } = target
   const repo = target.own ? OWN : link.repo!
@@ -888,7 +891,12 @@ async function load(target: Target, entry: 'new' | 'same') {
     console.error(e)
     // One of several files is named itself.
     const [bad, cause] = e instanceof FileError ? [e.file, e.cause] : [name, e]
-    view.error = e instanceof SameNameError ? { name: e.message, own: true, otherVersion: false, twice: true } : { name: bad, own: repo === OWN, otherVersion: cause instanceof OtherVersionError }
+    const otherVersion = cause instanceof OtherVersionError
+    view.error = opened
+      ? { name: opened, own: true, otherVersion, project: 'bad' }
+      : e instanceof SameNameError
+        ? { name: e.message, own: true, otherVersion: false, twice: true }
+        : { name: bad, own: repo === OWN, otherVersion }
     opening = false
     wanted = own
   }
@@ -922,16 +930,66 @@ function change(repos: Repo[]) {
   void load({ link, own: { repos, project: wanted!.project } }, 'new')
 }
 
-/** Opens the files, or adds them to the user's own files that are shown. */
+/** One of the chosen files, and what is in it, unless it could not be read. */
+async function readChosen(file: File) {
+  // A copy, as Back can ask for it again after the file has been made anew.
+  let copy: Blob | undefined
+  const parse = async (): Promise<unknown> => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text())
+  const json = await parse().catch(() => undefined)
+  // The first read takes what is parsed already.
+  let parsed = json
+  const read = async () => {
+    const next = parsed ?? (await parse())
+    parsed = undefined
+    return next
+  }
+  return { json, repo: { name: repoName(file.name), file: file.name, read } satisfies Repo }
+}
+
+/** Opens a Project file, or History Files, which are added to the user's own files that are shown. */
+async function openFiles(files: File[]) {
+  const chosen = await Promise.all(files.map(readChosen))
+  const project = chosen.find(({ json }) => isProjectFile(json))
+  if (!project) {
+    const added = chosen.map(({ repo }) => repo)
+    if (wanted) change(addRepos(wanted.repos, added))
+    else void load({ link: {}, own: { repos: added, project: { name: PROJECT_NAME } } }, 'new')
+    return
+  }
+  const { file } = project.repo
+  if (chosen.length > 1) {
+    view.error = { name: file, own: true, otherVersion: false, project: 'alone' }
+    return
+  }
+  try {
+    const { name, repos } = readProjectFile(project.json)
+    const own: Own = {
+      project: { name },
+      repos: repos.map(({ name, end, history }) => ({ name, end, file: `${name}.history.json`, read: async () => history })),
+    }
+    void load({ link: {}, own }, 'new', file)
+  } catch (e) {
+    console.error(e)
+    view.error = { name: file, own: true, otherVersion: e instanceof OtherVersionError, project: 'bad' }
+  }
+}
+
+/** The files chosen so far, opened in the order they were chosen in, however long each takes to read. */
+let choosing = Promise.resolve()
 function showFiles(chosen: Iterable<File> = []) {
-  const added = Array.from(chosen, (file): Repo => {
-    // A copy, as Back can ask for it again after the file has been made anew.
-    let copy: Blob | undefined
-    return { name: repoName(file.name), file: file.name, read: async () => JSON.parse(await (copy ??= new Blob([await file.arrayBuffer()])).text()) }
-  })
-  if (!added.length) return
-  if (wanted) change(addRepos(wanted.repos, added))
-  else void load({ link: {}, own: { repos: added, project: { name: PROJECT_NAME } } }, 'new')
+  // Copied at once, as the list of a drop or of the picker does not last.
+  const files = Array.from(chosen)
+  if (files.length) choosing = choosing.then(() => openFiles(files)).catch(console.error)
+}
+
+actions.saveProject = async () => {
+  const { repos, project } = own!
+  const saved = await Promise.all(repos.map(async ({ name, end, read }) => ({ name, end, history: await read() })))
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(projectFile(project.name, saved))], { type: 'application/json' }))
+  link.download = `${project.name}.project.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href))
 }
 
 actions.removeRepo = (name) => change(wanted!.repos.filter((repo) => repo.name !== name))

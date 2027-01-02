@@ -121,14 +121,20 @@
       <!-- Always in the page, so that a screen reader announces what appears in it. -->
       <div role="alert">
         {#if view.error}
-          {@const { name, own, otherVersion, twice } = view.error}
+          {@const { name, own, otherVersion, twice, project } = view.error}
           <div class="error">
-            {#if twice}
+            {#if project === 'alone'}
+              <p><strong>{name}</strong> is a Project file, which is opened alone. Choose it without the other files.</p>
+            {:else if project && otherVersion}
+              <p><strong>{name}</strong> was made with another version of git-grow. Run <code>git pull</code> in git-grow, make its History Files again and save the Project anew.</p>
+            {:else if project}
+              <p><strong>{name}</strong> is a damaged Project file. Open its History Files and save the Project anew.</p>
+            {:else if twice}
               <p>Two of the files are named <strong>{name}</strong>. Rename one and choose them again.</p>
             {:else if own && otherVersion}
               <p><strong>{name}</strong> was made with another version of git-grow. Run <code>git pull</code> in git-grow and make it again.</p>
             {:else if own}
-              <p><strong>{name}</strong> is not a History File. Make one with the git-grow CLI, then open it again.</p>
+              <p><strong>{name}</strong> is damaged, or not a History File or Project file. Make a History File with the git-grow CLI or save the Project again, then open it.</p>
             {:else}
               <p>Could not load <strong>{name}</strong>. Check your connection and try again.</p>
               <button type="button" class="control" onclick={() => actions.openRepo(name)}>Try again</button>

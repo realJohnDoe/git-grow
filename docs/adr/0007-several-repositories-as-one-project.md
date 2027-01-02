@@ -18,3 +18,10 @@ Git does not record that a repository left the Project, so the user enters an En
 - The merged history says this with one more entry that deletes its Files. It is not a Commit: it is no one's Contribution, and changes no Heat, count, "Commit n / total" or "last changed".
 - The Timeline reaches the End Date, also after the last Commit of all repositories.
 - There is no start date.
+
+## Project File
+
+A reload forgets own files, so a Project can be saved as one file, downloaded, which opens it again and can be shared. Nothing is stored in the browser or uploaded.
+
+- It holds the format version, the Project's name, and each repository's name, End Date and History File as it was read, not the merged history, so a repository can still be updated or removed. What is selected is not in it.
+- It is opened wherever a History File is, told apart by its contents. It is a whole Project, so it replaces what is shown and is opened alone.
